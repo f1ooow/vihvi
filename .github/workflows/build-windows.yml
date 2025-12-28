@@ -48,14 +48,42 @@ jobs:
         run: |
           cd backend
           pyinstaller backend.spec --clean --noconfirm
+        shell: bash
+
+      - name: Verify backend build
+        run: |
+          echo "=== Checking backend build output ==="
+          ls -la backend/dist/
+          ls -la backend/dist/backend/
+          echo "=== Backend executable exists ==="
+          test -f backend/dist/backend/backend.exe && echo "backend.exe found!" || echo "ERROR: backend.exe NOT FOUND!"
+        shell: bash
 
       - name: Build frontend
         run: npm run build
+
+      - name: Verify files before electron-builder
+        run: |
+          echo "=== Backend files to be packaged ==="
+          ls -la backend/dist/backend/ | head -20
+          echo "=== Database files to be packaged ==="
+          ls -la database/
+          echo "=== dist folder (frontend) ==="
+          ls -la dist/
+        shell: bash
 
       - name: Build Electron app
         run: npx electron-builder --win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify final package contents
+        run: |
+          echo "=== Output files ==="
+          ls -la dist_electron/
+          echo "=== Package size ==="
+          du -h dist_electron/*.exe 2>/dev/null || echo "No exe found"
+        shell: bash
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

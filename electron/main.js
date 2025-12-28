@@ -1,0 +1,192 @@
+const { app, BrowserWindow, ipcMain, dialog } = require('electron')
+const path = require('path')
+const { spawn, execFile } = require('child_process')
+const fs = require('fs')
+
+let mainWindow
+let backendProcess
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    minWidth: 1200,
+    minHeight: 700,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      nodeIntegration: false,
+      contextIsolation: true
+    },
+    title: '智慧物流与供应链仿真系统',
+    icon: path.join(__dirname, '../public/icon.png')
+  })
+
+  // 开发模式加载本地服务器，生产模式加载打包文件
+  if (process.env.NODE_ENV === 'development' || !app.isPackaged) {
+    mainWindow.loadURL('http://localhost:5173')
+    mainWindow.webContents.openDevTools()
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+}
+
+// 启动Python后端
+function startBackend() {
+  if (app.isPackaged) {
+    // 生产模式：启动打包后的 backend.exe
+    const backendExe = process.platform === 'win32'
+      ? path.join(process.resourcesPath, 'backend', 'backend.exe')
+      : path.join(process.resourcesPath, 'backend', 'backend')
+
+    // 确保数据库目录存在
+    const dbDir = path.join(process.resourcesPath, 'database')
+    if (!fs.existsSync(dbDir)) {
+      fs.mkdirSync(dbDir, { recursive: true })
+    }
+
+    console.log('Starting backend from:', backendExe)
+
+    backendProcess = execFile(backendExe, [], {
+      cwd: path.join(process.resourcesPath, 'backend'),
+      env: {
+        ...process.env,
+        DATABASE_PATH: path.join(process.resourcesPath, 'database', 'simulation.db')
+      }
+    }, (error) => {
+      if (error) {
+        console.error('Backend error:', error)
+      }
+    })
+
+    backendProcess.stdout?.on('data', (data) => {
+      console.log('Backend:', data.toString())
+    })
+
+    backendProcess.stderr?.on('data', (data) => {
+      console.error('Backend Error:', data.toString())
+    })
+  } else {
+    // 开发模式：直接用 Python 运行
+    const backendPath = path.join(__dirname, '../backend')
+    const pythonPath = process.platform === 'win32' ? 'python' : 'python3'
+
+    backendProcess = spawn(pythonPath, ['main.py'], {
+      cwd: backendPath,
+      stdio: 'inherit'
+    })
+
+    backendProcess.on('error', (err) => {
+      console.error('Failed to start backend:', err)
+    })
+  }
+}
+
+// 等待后端启动
+function waitForBackend(retries = 30, interval = 500) {
+  return new Promise((resolve, reject) => {
+    const http = require('http')
+    let attempts = 0
+
+    const check = () => {
+      attempts++
+      const req = http.get('http://localhost:8000/api/v1/health', (res) => {
+        if (res.statusCode === 200) {
+          resolve()
+        } else if (attempts < retries) {
+          setTimeout(check, interval)
+        } else {
+          reject(new Error('Backend health check failed'))
+        }
+      })
+
+      req.on('error', () => {
+        if (attempts < retries) {
+          setTimeout(check, interval)
+        } else {
+          reject(new Error('Backend not responding'))
+        }
+      })
+
+      req.end()
+    }
+
+    check()
+  })
+}
+
+app.whenReady().then(async () => {
+  startBackend()
+
+  try {
+    await waitForBackend()
+    createWindow()
+  } catch (err) {
+    console.error('Failed to start backend:', err)
+    // 仍然创建窗口，但显示错误
+    createWindow()
+  }
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow()
+    }
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (backendProcess) {
+    // Windows 上需要 kill 整个进程树
+    if (process.platform === 'win32') {
+      const { exec } = require('child_process')
+      exec(`taskkill /pid ${backendProcess.pid} /T /F`, (err) => {
+        if (err) console.error('Failed to kill backend:', err)
+      })
+    } else {
+      backendProcess.kill()
+    }
+  }
+  if (process.platform !== 'darwin') {
+    app.quit()
+  }
+})
+
+app.on('before-quit', () => {
+  if (backendProcess) {
+    if (process.platform === 'win32') {
+      const { exec } = require('child_process')
+      exec(`taskkill /pid ${backendProcess.pid} /T /F`)
+    } else {
+      backendProcess.kill()
+    }
+  }
+})
+
+// IPC处理：文件保存对话框
+ipcMain.handle('save-file-dialog', async (event, options) => {
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: options.title || '保存文件',
+    defaultPath: options.defaultPath || 'export.xlsx',
+    filters: options.filters || [
+      { name: 'Excel文件', extensions: ['xlsx'] },
+      { name: '所有文件', extensions: ['*'] }
+    ]
+  })
+  return result
+})
+
+// IPC处理：文件打开对话框
+ipcMain.handle('open-file-dialog', async (event, options) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: options.title || '选择文件',
+    filters: options.filters || [
+      { name: 'Excel文件', extensions: ['xlsx'] },
+      { name: '所有文件', extensions: ['*'] }
+    ],
+    properties: ['openFile']
+  })
+  return result
+})

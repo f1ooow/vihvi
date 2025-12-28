@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>物流路线规划仿真系统</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- 主内容区 -->
+    <main class="main-content no-header">
+        <!-- 左侧面板 - 待配送订单 -->
+        <aside class="left-panel">
+            <div class="panel-header">
+                <h2>待配送订单</h2>
+                <span class="subtitle">(拖拽分配到车辆)</span>
+            </div>
+            <div class="filter-bar">
+                <select id="regionFilter">
+                    <option value="all">全部区域</option>
+                    <option value="芗城北">芗城北</option>
+                    <option value="芗城南">芗城南</option>
+                    <option value="龙文西">龙文西</option>
+                    <option value="龙文东">龙文东</option>
+                </select>
+                <select id="sortBy">
+                    <option value="timeWindow">按时间窗排序</option>
+                    <option value="priority">按优先级排序</option>
+                </select>
+            </div>
+            <div class="order-list" id="orderList">
+                <!-- 订单列表将通过JS动态生成 -->
+            </div>
+            <div class="order-stats">
+                <div class="stat-item">
+                    <span class="stat-label">总订单:</span>
+                    <span class="stat-value" id="totalOrders">20</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">已分配:</span>
+                    <span class="stat-value" id="assignedOrders">0</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 中央区域 - 地图 -->
+        <section class="map-section">
+            <!-- 地图工具栏 -->
+            <div class="map-toolbar">
+                <div class="zoom-controls">
+                    <button class="tool-btn" id="zoomOutBtn" title="缩小">-</button>
+                    <input type="number" class="zoom-input" id="zoomLevel" value="100" min="50" max="300" step="10">
+                    <span class="zoom-unit">%</span>
+                    <button class="tool-btn" id="zoomInBtn" title="放大">+</button>
+                    <button class="tool-btn" id="zoomResetBtn" title="重置视图">⟲</button>
+                </div>
+                <div class="map-info">
+                    <span>漳州市 芗城区·龙文区</span>
+                </div>
+            </div>
+
+            <!-- 车辆配置悬浮框 -->
+            <div class="vehicle-config-panel" id="vehicleConfigPanel">
+                <div class="config-header">
+                    <span class="config-title">正在规划:</span>
+                    <span class="vehicle-name" id="currentVehicleName">车辆1</span>
+                    <div class="vehicle-color" id="vehicleColorIndicator" style="background-color: #3498db;"></div>
+                </div>
+                <div class="config-row">
+                    <span class="config-label">里程估算:</span>
+                    <span class="config-value"><span id="estimatedDistance">0</span> km</span>
+                </div>
+                <div class="config-row">
+                    <span class="config-label">预计耗时:</span>
+                    <span class="config-value" id="estimatedDuration">0 分钟</span>
+                </div>
+                <div class="config-row">
+                    <span class="config-label">预计成本:</span>
+                    <span class="config-value" id="estimatedCost">¥0.00</span>
+                </div>
+                <div class="config-row">
+                    <span class="config-label">出发时间:</span>
+                    <input type="time" id="departureTime" value="06:00" min="06:00" max="16:00" class="time-input">
+                </div>
+                <div class="config-row">
+                    <span class="config-label">预计返回:</span>
+                    <span class="config-value" id="estimatedEndTime">--:--</span>
+                </div>
+
+                <!-- 当前车辆路线面板（移至此处） -->
+                <div class="route-section">
+                    <div class="route-header">
+                        <span>当前车辆配送顺序</span>
+                        <button class="clear-route-btn" id="clearRouteBtn" title="清空当前路线">清空</button>
+                    </div>
+                    <div class="route-list" id="routeList">
+                        <div class="route-start">DC (配送中心)</div>
+                        <!-- 配送点将动态添加 -->
+                    </div>
+                    <div class="route-drop-zone" id="routeDropZone">
+                        拖拽客户点到此处添加
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas地图容器 -->
+            <div class="canvas-container" id="canvasContainer">
+                <canvas id="mapCanvas"></canvas>
+            </div>
+
+            <!-- 图例 -->
+            <div class="map-legend">
+                <div class="legend-section">
+                    <span class="legend-title">节点类型</span>
+                    <div class="legend-item">
+                        <div class="legend-icon depot"></div>
+                        <span>配送中心</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-icon customer"></div>
+                        <span>客户点</span>
+                    </div>
+                </div>
+                <div class="legend-section">
+                    <span class="legend-title">拥堵等级</span>
+                    <div class="legend-item">
+                        <div class="legend-icon congestion-free"></div>
+                        <span>畅通 &gt;30km/h</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-icon congestion-slow"></div>
+                        <span>缓行 20-30km/h</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-icon congestion-medium"></div>
+                        <span>拥堵 10-20km/h</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-icon congestion-severe"></div>
+                        <span>严重 &lt;10km/h</span>
+                    </div>
+                </div>
+                <div class="legend-section">
+                    <span class="legend-title">特殊区域</span>
+                    <div class="legend-item">
+                        <div class="legend-icon restricted"></div>
+                        <span>限行区域</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 客户详情浮窗 -->
+            <div class="customer-tooltip" id="customerTooltip" style="display: none;">
+                <div class="tooltip-header" id="tooltipHeader"></div>
+                <div class="tooltip-content" id="tooltipContent"></div>
+            </div>
+
+            <!-- 路段详情浮窗 -->
+            <div class="segment-tooltip" id="segmentTooltip" style="display: none;">
+                <div class="tooltip-header" id="segmentTooltipHeader">路段信息</div>
+                <div class="tooltip-content" id="segmentTooltipContent"></div>
+            </div>
+        </section>
+
+        <!-- 右侧面板 - 控制台 -->
+        <aside class="right-panel">
+            <!-- 时间控制 - 从header移过来 -->
+            <div class="control-section time-control-section">
+                <h3>时间控制</h3>
+                <div class="time-info">
+                    <span class="sim-time" id="simTime">当前时间: 06:00</span>
+                </div>
+                <div class="setting-row">
+                    <label>查看时段:</label>
+                    <select id="timeViewSelect">
+                        <option value="current">当前时间</option>
+                        <option value="morning">早高峰 (07:00-09:00)</option>
+                        <option value="evening">晚高峰 (17:00-19:00)</option>
+                        <option value="normal">非高峰时段</option>
+                    </select>
+                </div>
+                <div class="time-slider-row">
+                    <input type="range" id="timeSlider" min="360" max="1080" value="360" step="10">
+                    <span class="time-display" id="sliderTimeDisplay">06:00</span>
+                </div>
+            </div>
+
+            <!-- 车辆设置 -->
+            <div class="control-section">
+                <h3>车辆设置</h3>
+                <div class="vehicle-settings">
+                    <div class="setting-row">
+                        <label>车辆类型:</label>
+                        <span class="setting-value">冷藏面包车</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>车辆数量:</label>
+                        <select id="vehicleCountSelect">
+                            <option value="1">1辆</option>
+                            <option value="2">2辆</option>
+                            <option value="3">3辆</option>
+                            <option value="4">4辆</option>
+                            <option value="5" selected>5辆</option>
+                        </select>
+                    </div>
+                    <div class="setting-row">
+                        <label>车辆载重:</label>
+                        <span class="setting-value">1吨(1000kg)</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>配送时段:</label>
+                        <span class="setting-value">06:00-16:00</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>工作时长:</label>
+                        <span class="setting-value">10小时/天</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>平均车速:</label>
+                        <span class="setting-value">25 km/h</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>停靠时间:</label>
+                        <span class="setting-value">15分钟/次</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>燃油消耗:</label>
+                        <span class="setting-value">0.12升/km</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>油价:</label>
+                        <span class="setting-value">¥7.5/升</span>
+                    </div>
+                    <div class="setting-row">
+                        <label>里程成本:</label>
+                        <span class="setting-value">¥0.9/km</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 车辆选择 -->
+            <div class="control-section">
+                <h3>选择车辆</h3>
+                <div class="vehicle-tabs" id="vehicleTabs">
+                    <!-- 动态生成 -->
+                </div>
+            </div>
+
+            <!-- 规划控制按钮 -->
+            <div class="control-section">
+                <h3>规划控制</h3>
+                <button class="control-btn primary" id="calculateRouteBtn">
+                    <span class="btn-icon">📍</span>
+                    计算路线
+                </button>
+                <button class="control-btn" id="confirmRouteBtn">
+                    <span class="btn-icon">✓</span>
+                    确认本车路线(下一辆)
+                </button>
+                <button class="control-btn" id="undoBtn">
+                    <span class="btn-icon">↩</span>
+                    撤销上一步
+                </button>
+                <button class="control-btn success" id="startSimBtn">
+                    <span class="btn-icon">▶</span>
+                    仿真试运行
+                </button>
+                <button class="control-btn danger" id="resetBtn">
+                    <span class="btn-icon">↻</span>
+                    重置数据
+                </button>
+            </div>
+
+            <!-- 仿真控制 -->
+            <div class="control-section" id="simControlSection" style="display: none;">
+                <h3>仿真控制</h3>
+                <div class="sim-controls">
+                    <button class="sim-btn" id="pauseBtn">⏸ 暂停</button>
+                    <button class="sim-btn" id="resumeBtn" style="display: none;">▶ 继续</button>
+                    <div class="speed-control">
+                        <label>速度:</label>
+                        <select id="simSpeed">
+                            <option value="0.5">0.5x</option>
+                            <option value="1" selected>1x</option>
+                            <option value="2">2x</option>
+                            <option value="5">5x</option>
+                            <option value="10">10x</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- 底部路线详情面板 -->
+    <div class="route-details-panel" id="routeDetailsPanel">
+        <div class="panel-toggle" id="panelToggle">
+            <span>路线详情</span>
+            <button class="toggle-btn" id="toggleDetailsBtn">▼</button>
+        </div>
+        <div class="panel-content" id="routeDetailContent">
+            <div class="route-details-list" id="routeDetailsList">
+                <!-- 动态生成车辆路线详情 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部操作指南 -->
+    <footer class="footer">
+        <div class="guide-content">
+            <span class="guide-title">操作指南：</span>
+            <span class="guide-text">1. 从左侧列表拖拽客户点到地图或路线面板 </span>
+            <span class="guide-text">2. 点击地图上的客户点添加至当前车辆 </span>
+            <span class="guide-text">3. 注意时间窗约束，合理安排配送顺序 </span>
+            <span class="guide-text">4. 红色区域为高峰期拥堵区域，虚线为限行区域</span>
+        </div>
+    </footer>
+
+    <!-- 结果展示弹窗 -->
+    <div class="modal-overlay" id="resultModal" style="display: none;">
+        <div class="modal-content result-modal">
+            <div class="modal-header">
+                <h2>配送结果评估</h2>
+                <button class="modal-close" id="closeResultModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="score-display">
+                    <div class="score-circle" id="scoreCircle">
+                        <span class="score-value" id="finalScore">0</span>
+                        <span class="score-label">综合评分</span>
+                    </div>
+                    <div class="score-grade" id="scoreGrade">-</div>
+                </div>
+                <div class="result-stats">
+                    <div class="result-item">
+                        <span class="result-label">配送完成率</span>
+                        <span class="result-value" id="completionRate">0%</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">时间窗满足率</span>
+                        <span class="result-value" id="timeWindowRate">0%</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">总行驶里程</span>
+                        <span class="result-value" id="totalMileage">0 km</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">总配送时长</span>
+                        <span class="result-value" id="totalDuration">0 分钟</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">车辆利用率</span>
+                        <span class="result-value" id="vehicleUtilization">0%</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">燃油消耗</span>
+                        <span class="result-value" id="totalFuel">0 升</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">总配送成本</span>
+                        <span class="result-value" id="totalCost">¥0</span>
+                    </div>
+                </div>
+                <div class="diagnosis-section">
+                    <h3>路线规划诊断结果</h3>
+                    <div class="diagnosis-list" id="diagnosisList">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="retryBtn">重新规划</button>
+                <button class="btn btn-secondary" id="viewRouteBtn">查看路线</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 限行警告弹窗 -->
+    <div class="modal-overlay" id="restrictionModal" style="display: none;">
+        <div class="modal-content restriction-modal">
+            <div class="modal-header warning">
+                <h2>⚠️ 限行区域提醒</h2>
+                <button class="modal-close" id="closeRestrictionModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="restriction-info" id="restrictionInfo">
+                    <!-- 动态生成 -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="confirmRestrictionBtn">我已了解，继续规划</button>
+                <button class="btn btn-secondary" id="cancelRestrictionBtn">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示消息 -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

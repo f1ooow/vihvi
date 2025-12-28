@@ -1,0 +1,1098 @@
+<template>
+  <div class="sales-data-page">
+    <!-- 面包屑 -->
+    <div class="breadcrumb">
+      数据中心 / <span class="current">销售数据</span>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stat-cards">
+      <template v-if="activeTab === 'items'">
+        <div class="stat-card">
+          <div class="stat-label">销售总额</div>
+          <div class="stat-value">{{ formatCurrency(itemsStats.total_amount) }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">销售记录数</div>
+          <div class="stat-value">{{ formatNumber(itemsStats.record_count) }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">销售数量</div>
+          <div class="stat-value">{{ formatNumber(itemsStats.total_quantity) }}</div>
+          <div class="stat-trend">件</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">涉及单品数</div>
+          <div class="stat-value">{{ formatNumber(itemsStats.product_count) }}</div>
+          <div class="stat-trend">个</div>
+        </div>
+      </template>
+      <template v-else>
+        <div class="stat-card">
+          <div class="stat-label">订单总额</div>
+          <div class="stat-value">{{ formatCurrency(orderStats.total_amount) }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">订单总数</div>
+          <div class="stat-value">{{ formatNumber(orderStats.order_count) }}</div>
+          <div class="stat-trend">笔</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">平均客单价</div>
+          <div class="stat-value">{{ formatCurrency(orderStats.avg_order_amount) }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">商品销量</div>
+          <div class="stat-value">{{ formatNumber(orderStats.total_quantity) }}</div>
+          <div class="stat-trend">件</div>
+        </div>
+      </template>
+    </div>
+
+    <!-- 数据卡片 -->
+    <el-card class="data-card">
+      <template #header>
+        <div class="card-header">
+          <el-tabs v-model="activeTab" @tab-change="handleTabChange">
+            <el-tab-pane label="商品销售明细" name="items" />
+            <el-tab-pane label="订单管理" name="orders" />
+          </el-tabs>
+        </div>
+      </template>
+
+      <!-- 筛选条件 -->
+      <div class="filter-bar">
+        <el-form :inline="true" :model="filters" class="filter-form">
+          <el-form-item label="时间范围">
+            <el-select v-model="filters.dateRange" @change="handleDateRangeChange" style="width: 120px">
+              <el-option label="近7天" value="7" />
+              <el-option label="近30天" value="30" />
+              <el-option label="近3个月" value="90" />
+              <el-option label="近6个月" value="180" />
+              <el-option label="自定义" value="custom" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="开始日期">
+            <el-date-picker
+              v-model="filters.startDate"
+              type="date"
+              placeholder="选择日期"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              style="width: 140px"
+            />
+          </el-form-item>
+          <el-form-item label="结束日期">
+            <el-date-picker
+              v-model="filters.endDate"
+              type="date"
+              placeholder="选择日期"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              style="width: 140px"
+            />
+          </el-form-item>
+          <el-form-item label="一级类目" v-if="activeTab === 'items'">
+            <el-select v-model="filters.category" clearable placeholder="全部类目" style="width: 120px">
+              <el-option label="生鲜食品" value="生鲜食品" />
+              <el-option label="粮油调味" value="粮油调味" />
+              <el-option label="干货特产" value="干货特产" />
+              <el-option label="加工食品" value="加工食品" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="订单状态" v-if="activeTab === 'orders'">
+            <el-select v-model="filters.status" clearable placeholder="全部状态" style="width: 120px">
+              <el-option label="已完成" value="已完成" />
+              <el-option label="配送中" value="配送中" />
+              <el-option label="待配送" value="待配送" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="客户类型">
+            <el-select v-model="filters.customerType" clearable placeholder="全部类型" style="width: 130px">
+              <el-option label="大型超市" value="大型超市" />
+              <el-option label="酒店" value="酒店" />
+              <el-option label="学校食堂" value="学校食堂" />
+              <el-option label="连锁餐饮" value="连锁餐饮" />
+              <el-option label="企事业单位" value="企事业单位" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="handleSearch">查询</el-button>
+            <el-button @click="handleReset">重置</el-button>
+            <el-button v-if="activeTab === 'orders'" type="success" @click="handleCreateOrder">
+              <el-icon><Plus /></el-icon>新增订单
+            </el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <!-- 显示字段选择 -->
+      <div class="field-selector" :class="{ expanded: fieldSelectorExpanded }">
+        <div class="field-header" @click="fieldSelectorExpanded = !fieldSelectorExpanded">
+          <div class="field-title-wrap">
+            <el-icon class="expand-icon"><ArrowRight /></el-icon>
+            <span class="field-title">显示字段</span>
+            <span class="field-count">已选 {{ displayFields.length }} 项</span>
+          </div>
+          <div class="field-actions" @click.stop>
+            <el-button size="small" link @click="selectAllDisplayFields">全选</el-button>
+            <el-button size="small" link @click="selectDefaultFields">默认</el-button>
+            <el-button type="success" size="small" @click="showExportDialog">
+              <el-icon><Download /></el-icon>导出Excel
+            </el-button>
+          </div>
+        </div>
+        <div class="field-content">
+          <el-checkbox-group v-model="displayFields" @change="handleDisplayFieldsChange">
+            <template v-if="activeTab === 'items'">
+              <el-checkbox v-for="field in allItemFieldsConfig" :key="field.key" :label="field.key">
+                {{ field.label }}
+              </el-checkbox>
+            </template>
+            <template v-else>
+              <el-checkbox v-for="field in allOrderFieldsConfig" :key="field.key" :label="field.key">
+                {{ field.label }}
+              </el-checkbox>
+            </template>
+          </el-checkbox-group>
+        </div>
+      </div>
+
+      <!-- 商品销售明细表格 - 动态列 -->
+      <el-table
+        v-if="activeTab === 'items'"
+        :data="itemsData"
+        v-loading="loading"
+        stripe
+        border
+        show-overflow-tooltip
+        style="width: 100%"
+        max-height="500"
+      >
+        <el-table-column v-if="displayFields.includes('销售日期')" prop="销售日期" label="销售日期" width="110" fixed />
+        <el-table-column v-if="displayFields.includes('订单编号')" prop="订单编号" label="订单编号" width="130" />
+        <el-table-column v-if="displayFields.includes('产品编码')" prop="产品编码" label="产品编码" width="100" />
+        <el-table-column v-if="displayFields.includes('一级类目')" prop="一级类目" label="一级类目" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" type="info">{{ row.一级类目 }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="displayFields.includes('二级类目')" prop="二级类目" label="二级类目" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" type="warning">{{ row.二级类目 }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="displayFields.includes('单品名称')" prop="单品名称" label="单品名称" min-width="160" />
+        <el-table-column v-if="displayFields.includes('产地')" prop="产地" label="产地" width="100" />
+        <el-table-column v-if="displayFields.includes('单位')" prop="单位" label="单位" width="60" align="center" />
+        <el-table-column v-if="displayFields.includes('存储条件')" prop="存储条件" label="存储条件" width="80" />
+        <el-table-column v-if="displayFields.includes('销售数量(件)')" prop="销售数量(件)" label="销售数量" width="90" align="right" />
+        <el-table-column v-if="displayFields.includes('单价(元)')" prop="单价(元)" label="单价(元)" width="100" align="right">
+          <template #default="{ row }">{{ formatCurrency(row['单价(元)']) }}</template>
+        </el-table-column>
+        <el-table-column v-if="displayFields.includes('销售额(元)')" prop="销售额(元)" label="销售额(元)" width="110" align="right">
+          <template #default="{ row }">{{ formatCurrency(row['销售额(元)']) }}</template>
+        </el-table-column>
+        <el-table-column v-if="displayFields.includes('客户名称')" prop="客户名称" label="客户名称" min-width="160" />
+        <el-table-column v-if="displayFields.includes('客户类型')" prop="客户类型" label="客户类型" width="120">
+          <template #default="{ row }">
+            <el-tag size="small" :type="getCustomerTypeTag(row.客户类型)">{{ row.客户类型 }}</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <!-- 订单管理表格 -->
+      <el-table
+        v-else
+        :data="ordersData"
+        v-loading="loading"
+        stripe
+        border
+        style="width: 100%"
+      >
+        <el-table-column prop="order_no" label="订单编号" width="140" fixed />
+        <el-table-column prop="customer_name" label="客户名称" min-width="160" />
+        <el-table-column prop="customer_type" label="客户类型" width="120">
+          <template #default="{ row }">
+            <el-tag size="small" :type="getCustomerTypeTag(row.customer_type)">{{ row.customer_type }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="order_date" label="订单日期" width="120" />
+        <el-table-column prop="total_amount" label="订单金额" width="120" align="right">
+          <template #default="{ row }">
+            {{ formatCurrency(row.total_amount) }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="getStatusType(row.status)" size="small">{{ row.status }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="delivery_date" label="预计配送" width="120" />
+        <el-table-column label="操作" width="160" fixed="right" align="center">
+          <template #default="{ row }">
+            <el-button type="primary" link size="small" @click="showOrderDetail(row)">详情</el-button>
+            <el-button type="primary" link size="small" @click="handleEditOrder(row)">
+              <el-icon><Edit /></el-icon>编辑
+            </el-button>
+            <el-button type="danger" link size="small" @click="handleDeleteOrder(row)">
+              <el-icon><Delete /></el-icon>删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <!-- 分页 -->
+      <div class="pagination-bar">
+        <div class="pagination-info">共 {{ pagination.total }} 条记录</div>
+        <el-pagination
+          v-model:current-page="pagination.page"
+          v-model:page-size="pagination.pageSize"
+          :page-sizes="[10, 20, 50, 100]"
+          :total="pagination.total"
+          layout="sizes, prev, pager, next, jumper"
+          @size-change="handleSizeChange"
+          @current-change="handlePageChange"
+        />
+      </div>
+    </el-card>
+
+    <!-- 订单详情对话框 -->
+    <el-dialog v-model="detailDialogVisible" title="订单详情" width="800px">
+      <div v-if="currentOrder" class="order-detail">
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="订单编号">{{ currentOrder.order_no }}</el-descriptions-item>
+          <el-descriptions-item label="订单状态">
+            <el-tag :type="getStatusType(currentOrder.status)">{{ currentOrder.status }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="客户名称">{{ currentOrder.customer_name }}</el-descriptions-item>
+          <el-descriptions-item label="客户类型">{{ currentOrder.customer_type }}</el-descriptions-item>
+          <el-descriptions-item label="订单日期">{{ currentOrder.order_date }}</el-descriptions-item>
+          <el-descriptions-item label="预计配送">{{ currentOrder.delivery_date }}</el-descriptions-item>
+          <el-descriptions-item label="订单金额" :span="2">
+            <span class="amount-highlight">{{ formatCurrency(currentOrder.total_amount) }}</span>
+          </el-descriptions-item>
+        </el-descriptions>
+        <div class="order-items-title">订单明细</div>
+        <el-table :data="currentOrder.items || []" border size="small">
+          <el-table-column prop="product_code" label="商品编码" width="100" />
+          <el-table-column prop="product_name" label="商品名称" min-width="160" />
+          <el-table-column prop="category" label="品类" width="100" />
+          <el-table-column prop="quantity" label="数量" width="80" align="right" />
+          <el-table-column prop="unit_price" label="单价" width="100" align="right">
+            <template #default="{ row }">{{ formatCurrency(row.unit_price) }}</template>
+          </el-table-column>
+          <el-table-column prop="amount" label="金额" width="120" align="right">
+            <template #default="{ row }">{{ formatCurrency(row.amount) }}</template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </el-dialog>
+
+    <!-- 导出字段选择对话框 -->
+    <el-dialog v-model="exportDialogVisible" title="导出Excel" width="500px">
+      <div class="export-dialog-content">
+        <div class="export-tip">请选择要导出的字段：</div>
+        <el-checkbox-group v-model="exportFields">
+          <template v-if="activeTab === 'items'">
+            <div class="export-field-group">
+              <div class="export-group-title">基础信息</div>
+              <el-checkbox label="销售日期">销售日期</el-checkbox>
+              <el-checkbox label="订单编号">订单编号</el-checkbox>
+              <el-checkbox label="产品编码">产品编码</el-checkbox>
+            </div>
+            <div class="export-field-group">
+              <div class="export-group-title">商品分类</div>
+              <el-checkbox label="一级类目">一级类目</el-checkbox>
+              <el-checkbox label="二级类目">二级类目</el-checkbox>
+            </div>
+            <div class="export-field-group">
+              <div class="export-group-title">商品信息</div>
+              <el-checkbox label="单品名称">单品名称</el-checkbox>
+              <el-checkbox label="产地">产地</el-checkbox>
+              <el-checkbox label="单位">单位</el-checkbox>
+              <el-checkbox label="存储条件">存储条件</el-checkbox>
+            </div>
+            <div class="export-field-group">
+              <div class="export-group-title">销售数据</div>
+              <el-checkbox label="销售数量(件)">销售数量</el-checkbox>
+              <el-checkbox label="单价(元)">单价</el-checkbox>
+              <el-checkbox label="销售额(元)">销售额</el-checkbox>
+            </div>
+            <div class="export-field-group">
+              <div class="export-group-title">客户信息</div>
+              <el-checkbox label="客户名称">客户名称</el-checkbox>
+              <el-checkbox label="客户类型">客户类型</el-checkbox>
+            </div>
+          </template>
+          <template v-else>
+            <el-checkbox label="order_no">订单编号</el-checkbox>
+            <el-checkbox label="customer_name">客户名称</el-checkbox>
+            <el-checkbox label="customer_type">客户类型</el-checkbox>
+            <el-checkbox label="order_date">订单日期</el-checkbox>
+            <el-checkbox label="total_amount">订单金额</el-checkbox>
+            <el-checkbox label="status">订单状态</el-checkbox>
+          </template>
+        </el-checkbox-group>
+        <div class="export-summary">已选择 {{ exportFields.length }} 个字段，共 {{ pagination.total }} 条数据</div>
+      </div>
+      <template #footer>
+        <el-button @click="selectAllExportFields">全选</el-button>
+        <el-button @click="exportFields = []">清空</el-button>
+        <el-button type="primary" @click="handleExport" :loading="exporting">确认导出</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 编辑/新增订单对话框 -->
+    <el-dialog v-model="editOrderDialogVisible" :title="editingOrderId ? '编辑订单' : '新增订单'" width="900px" destroy-on-close>
+      <el-form ref="orderFormRef" :model="orderFormData" :rules="orderFormRules" label-width="90px">
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="订单编号" v-if="editingOrderId">
+              <el-input v-model="orderFormData.order_no" disabled />
+            </el-form-item>
+            <el-form-item label="客户" prop="customer_id" v-else>
+              <el-select v-model="orderFormData.customer_id" filterable placeholder="请选择客户" style="width: 100%" @change="handleCustomerChange">
+                <el-option v-for="c in customerList" :key="c.id" :label="c.name" :value="c.id">
+                  <span>{{ c.name }}</span>
+                  <span style="float: right; color: #999; font-size: 12px">{{ c.type }}</span>
+                </el-option>
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="客户类型" prop="customer_type">
+              <el-select v-model="orderFormData.customer_type" style="width: 100%">
+                <el-option label="大型超市" value="大型超市" />
+                <el-option label="酒店" value="酒店" />
+                <el-option label="学校食堂" value="学校食堂" />
+                <el-option label="连锁餐饮" value="连锁餐饮" />
+                <el-option label="企事业单位" value="企事业单位" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="订单日期" prop="order_date">
+              <el-date-picker v-model="orderFormData.order_date" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="预计配送">
+              <el-date-picker v-model="orderFormData.delivery_date" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="订单状态" prop="status">
+              <el-select v-model="orderFormData.status" style="width: 100%">
+                <el-option label="待处理" value="待处理" />
+                <el-option label="待配送" value="待配送" />
+                <el-option label="配送中" value="配送中" />
+                <el-option label="已完成" value="已完成" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <!-- 订单商品明细 -->
+        <div class="order-items-section">
+          <div class="section-header">
+            <span class="section-title">订单商品</span>
+            <el-button type="primary" size="small" @click="addOrderItem">
+              <el-icon><Plus /></el-icon>添加商品
+            </el-button>
+          </div>
+          <el-table :data="orderFormData.items" border size="small" style="width: 100%">
+            <el-table-column label="商品" min-width="220">
+              <template #default="{ row, $index }">
+                <el-select v-model="row.product_id" filterable remote :remote-method="(q) => searchProducts(q, $index)" placeholder="搜索商品" style="width: 100%" @change="(val) => handleProductSelect(val, $index)">
+                  <el-option v-for="p in row.productOptions || productList" :key="p.id" :label="`${p.code} - ${p.name}`" :value="p.id">
+                    <span>{{ p.code }}</span>
+                    <span style="margin-left: 8px; color: #666">{{ p.name }}</span>
+                    <span style="float: right; color: #999">{{ formatCurrency(p.price) }}</span>
+                  </el-option>
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="数量" width="120">
+              <template #default="{ row }">
+                <el-input-number v-model="row.quantity" :min="1" :controls="false" style="width: 100%" @change="calcItemAmount(row)" />
+              </template>
+            </el-table-column>
+            <el-table-column label="单价" width="120">
+              <template #default="{ row }">
+                <el-input-number v-model="row.unit_price" :precision="2" :min="0" :controls="false" style="width: 100%" @change="calcItemAmount(row)" />
+              </template>
+            </el-table-column>
+            <el-table-column label="金额" width="100" align="right">
+              <template #default="{ row }">
+                <span class="amount-text">{{ formatCurrency(row.amount) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="60" align="center">
+              <template #default="{ $index }">
+                <el-button type="danger" link size="small" @click="removeOrderItem($index)">
+                  <el-icon><Delete /></el-icon>
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div class="order-summary">
+            <span>商品数量: {{ orderFormData.items.length }} 种</span>
+            <span>总数量: {{ orderTotalQuantity }} 件</span>
+            <span class="total-amount">订单金额: {{ formatCurrency(orderTotalAmount) }}</span>
+          </div>
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="editOrderDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleSubmitOrder" :loading="submitting">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Download, ArrowRight, Edit, Delete, Plus } from '@element-plus/icons-vue'
+import * as XLSX from 'xlsx'
+
+const API_BASE = 'http://localhost:8000/api/v1'
+
+const loading = ref(false)
+const exporting = ref(false)
+const submitting = ref(false)
+const fieldSelectorExpanded = ref(false)
+const activeTab = ref('items')
+const itemsData = ref([])
+const ordersData = ref([])
+const detailDialogVisible = ref(false)
+const exportDialogVisible = ref(false)
+const editOrderDialogVisible = ref(false)
+const currentOrder = ref(null)
+const editingOrderId = ref(null)
+const orderFormRef = ref(null)
+
+const orderFormData = reactive({
+  order_no: '',
+  customer_id: null,
+  order_date: '',
+  delivery_date: '',
+  customer_type: '',
+  status: '',
+  freight_cost: 0,
+  items: []  // 订单商品明细
+})
+
+const orderFormRules = {
+  order_date: [{ required: true, message: '请选择订单日期', trigger: 'change' }],
+  customer_type: [{ required: true, message: '请选择客户类型', trigger: 'change' }],
+  status: [{ required: true, message: '请选择订单状态', trigger: 'change' }],
+  customer_id: [{ required: true, message: '请选择客户', trigger: 'change' }]
+}
+
+// 客户列表和商品列表
+const customerList = ref([])
+const productList = ref([])
+
+// 计算订单总量
+const orderTotalQuantity = computed(() => {
+  return orderFormData.items.reduce((sum, item) => sum + (item.quantity || 0), 0)
+})
+const orderTotalAmount = computed(() => {
+  return orderFormData.items.reduce((sum, item) => sum + (item.amount || 0), 0)
+})
+
+const itemsStats = reactive({ record_count: 0, total_quantity: 0, total_amount: 0, product_count: 0 })
+const orderStats = reactive({ order_count: 0, total_amount: 0, avg_order_amount: 0, total_quantity: 0 })
+
+const filters = reactive({
+  dateRange: '90',
+  startDate: '',
+  endDate: '',
+  category: '',
+  status: '',
+  customerType: ''
+})
+
+const pagination = reactive({ page: 1, pageSize: 20, total: 0 })
+
+// 字段配置
+const allItemFieldsConfig = [
+  { key: '销售日期', label: '销售日期' },
+  { key: '订单编号', label: '订单编号' },
+  { key: '产品编码', label: '产品编码' },
+  { key: '一级类目', label: '一级类目' },
+  { key: '二级类目', label: '二级类目' },
+  { key: '单品名称', label: '单品名称' },
+  { key: '产地', label: '产地' },
+  { key: '单位', label: '单位' },
+  { key: '存储条件', label: '存储条件' },
+  { key: '销售数量(件)', label: '销售数量' },
+  { key: '单价(元)', label: '单价' },
+  { key: '销售额(元)', label: '销售额' },
+  { key: '客户名称', label: '客户名称' },
+  { key: '客户类型', label: '客户类型' }
+]
+
+const allOrderFieldsConfig = [
+  { key: 'order_no', label: '订单编号' },
+  { key: 'customer_name', label: '客户名称' },
+  { key: 'customer_type', label: '客户类型' },
+  { key: 'order_date', label: '订单日期' },
+  { key: 'total_amount', label: '订单金额' },
+  { key: 'status', label: '订单状态' }
+]
+
+const defaultItemFields = ['销售日期', '一级类目', '二级类目', '单品名称', '销售数量(件)', '单价(元)', '销售额(元)', '客户类型']
+const defaultOrderFields = ['order_no', 'customer_name', 'customer_type', 'order_date', 'total_amount', 'status']
+
+// 显示字段（控制表格列）
+const displayFields = ref([...defaultItemFields])
+// 导出字段
+const exportFields = ref([...defaultItemFields])
+
+function selectAllDisplayFields() {
+  displayFields.value = activeTab.value === 'items'
+    ? allItemFieldsConfig.map(f => f.key)
+    : allOrderFieldsConfig.map(f => f.key)
+}
+
+function selectDefaultFields() {
+  displayFields.value = activeTab.value === 'items' ? [...defaultItemFields] : [...defaultOrderFields]
+}
+
+function handleDisplayFieldsChange() {
+  // 字段变化时可以做一些处理
+}
+
+function showExportDialog() {
+  exportFields.value = [...displayFields.value]
+  exportDialogVisible.value = true
+}
+
+function selectAllExportFields() {
+  exportFields.value = activeTab.value === 'items'
+    ? allItemFieldsConfig.map(f => f.key)
+    : allOrderFieldsConfig.map(f => f.key)
+}
+
+function formatCurrency(value) {
+  if (!value && value !== 0) return '-'
+  return '¥' + Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function formatNumber(value) {
+  if (!value && value !== 0) return '0'
+  return Number(value).toLocaleString('zh-CN')
+}
+
+function getStatusType(status) {
+  return { '已完成': 'success', '配送中': 'warning', '待配送': 'info' }[status] || 'info'
+}
+
+function getCustomerTypeTag(type) {
+  return { '大型超市': '', '酒店': 'warning', '学校食堂': 'success', '连锁餐饮': 'danger', '企事业单位': 'info' }[type] || ''
+}
+
+// 固定系统日期，与项目三教学场景一致
+const SYSTEM_DATE = new Date('2026-01-22')
+
+function calculateDateRange(days) {
+  const end = new Date(SYSTEM_DATE)
+  const start = new Date(SYSTEM_DATE)
+  start.setDate(start.getDate() - days)
+  return { startDate: start.toISOString().split('T')[0], endDate: end.toISOString().split('T')[0] }
+}
+
+function handleDateRangeChange(value) {
+  if (value !== 'custom') {
+    const { startDate, endDate } = calculateDateRange(parseInt(value))
+    filters.startDate = startDate
+    filters.endDate = endDate
+  }
+}
+
+function handleTabChange() {
+  pagination.page = 1
+  if (activeTab.value === 'items') {
+    displayFields.value = [...defaultItemFields]
+    exportFields.value = [...defaultItemFields]
+  } else {
+    displayFields.value = [...defaultOrderFields]
+    exportFields.value = [...defaultOrderFields]
+  }
+  fetchData()
+}
+
+async function fetchItemsStats() {
+  try {
+    const params = new URLSearchParams()
+    if (filters.startDate) params.append('start_date', filters.startDate)
+    if (filters.endDate) params.append('end_date', filters.endDate)
+    const response = await fetch(`${API_BASE}/sales/items/summary?${params}`)
+    const data = await response.json()
+    Object.assign(itemsStats, data)
+  } catch (error) {
+    console.error('获取商品统计失败:', error)
+  }
+}
+
+async function fetchOrderStats() {
+  try {
+    const params = new URLSearchParams()
+    if (filters.startDate) params.append('start_date', filters.startDate)
+    if (filters.endDate) params.append('end_date', filters.endDate)
+    const response = await fetch(`${API_BASE}/sales/statistics?${params}`)
+    const data = await response.json()
+    Object.assign(orderStats, data)
+  } catch (error) {
+    console.error('获取订单统计失败:', error)
+  }
+}
+
+async function fetchItems() {
+  loading.value = true
+  try {
+    const params = new URLSearchParams({ page: pagination.page.toString(), page_size: pagination.pageSize.toString() })
+    if (filters.startDate) params.append('start_date', filters.startDate)
+    if (filters.endDate) params.append('end_date', filters.endDate)
+    if (filters.category) params.append('category', filters.category)
+    if (filters.customerType) params.append('customer_type', filters.customerType)
+    const response = await fetch(`${API_BASE}/sales/items?${params}`)
+    const data = await response.json()
+    itemsData.value = data.items
+    pagination.total = data.total
+  } catch (error) {
+    console.error('获取商品明细失败:', error)
+    ElMessage.error('获取数据失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function fetchOrders() {
+  loading.value = true
+  try {
+    const params = new URLSearchParams({ page: pagination.page.toString(), page_size: pagination.pageSize.toString() })
+    if (filters.startDate) params.append('start_date', filters.startDate)
+    if (filters.endDate) params.append('end_date', filters.endDate)
+    if (filters.status) params.append('status', filters.status)
+    if (filters.customerType) params.append('customer_type', filters.customerType)
+    const response = await fetch(`${API_BASE}/sales/orders?${params}`)
+    const data = await response.json()
+    ordersData.value = data.items
+    pagination.total = data.total
+  } catch (error) {
+    console.error('获取订单数据失败:', error)
+    ElMessage.error('获取数据失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleSearch() {
+  pagination.page = 1
+  fetchData()
+}
+
+function handlePageChange() {
+  fetchData()
+}
+
+function handleSizeChange() {
+  pagination.page = 1
+  fetchData()
+}
+
+function fetchData() {
+  if (activeTab.value === 'items') {
+    fetchItems()
+    fetchItemsStats()
+  } else {
+    fetchOrders()
+    fetchOrderStats()
+  }
+}
+
+function handleReset() {
+  filters.dateRange = '90'
+  filters.category = ''
+  filters.status = ''
+  filters.customerType = ''
+  handleDateRangeChange('90')
+  handleSearch()
+}
+
+async function showOrderDetail(row) {
+  try {
+    const response = await fetch(`${API_BASE}/sales/orders/${row.id}`)
+    currentOrder.value = await response.json()
+    detailDialogVisible.value = true
+  } catch (error) {
+    ElMessage.error('获取订单详情失败')
+  }
+}
+
+async function handleExport() {
+  if (exportFields.value.length === 0) {
+    ElMessage.warning('请至少选择一个导出字段')
+    return
+  }
+  exporting.value = true
+  try {
+    const params = new URLSearchParams({ page: '1', page_size: '9999' })
+    if (filters.startDate) params.append('start_date', filters.startDate)
+    if (filters.endDate) params.append('end_date', filters.endDate)
+    if (activeTab.value === 'items') {
+      if (filters.category) params.append('category', filters.category)
+      if (filters.customerType) params.append('customer_type', filters.customerType)
+      const response = await fetch(`${API_BASE}/sales/items?${params}`)
+      const data = await response.json()
+      const exportData = data.items.map(item => {
+        const row = {}
+        exportFields.value.forEach(field => { row[field] = item[field] })
+        return row
+      })
+      const wb = XLSX.utils.book_new()
+      const ws = XLSX.utils.json_to_sheet(exportData)
+      ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))
+      XLSX.utils.book_append_sheet(wb, ws, '商品销售明细')
+      XLSX.writeFile(wb, `商品销售明细_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
+    } else {
+      if (filters.status) params.append('status', filters.status)
+      if (filters.customerType) params.append('customer_type', filters.customerType)
+      const response = await fetch(`${API_BASE}/sales/orders?${params}`)
+      const data = await response.json()
+      const fieldMap = { order_no: '订单编号', customer_name: '客户名称', customer_type: '客户类型', order_date: '订单日期', total_amount: '订单金额', status: '订单状态' }
+      const exportData = data.items.map(item => {
+        const row = {}
+        exportFields.value.forEach(field => { row[fieldMap[field]] = item[field] })
+        return row
+      })
+      const wb = XLSX.utils.book_new()
+      const ws = XLSX.utils.json_to_sheet(exportData)
+      ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))
+      XLSX.utils.book_append_sheet(wb, ws, '销售订单')
+      XLSX.writeFile(wb, `销售订单_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
+    }
+    exportDialogVisible.value = false
+    ElMessage.success('导出成功')
+  } catch (error) {
+    console.error('导出失败:', error)
+    ElMessage.error('导出失败')
+  } finally {
+    exporting.value = false
+  }
+}
+
+// ==================== 订单编辑/删除 ====================
+
+// 获取客户列表
+async function fetchCustomers() {
+  try {
+    const response = await fetch(`${API_BASE}/customers?page_size=100`)
+    const data = await response.json()
+    customerList.value = data.items || []
+  } catch (error) {
+    console.error('获取客户列表失败:', error)
+  }
+}
+
+// 获取商品列表
+async function fetchProducts(keyword = '') {
+  try {
+    const params = new URLSearchParams({ page_size: '50' })
+    if (keyword) params.append('keyword', keyword)
+    const response = await fetch(`${API_BASE}/products?${params}`)
+    const data = await response.json()
+    productList.value = data.items || []
+  } catch (error) {
+    console.error('获取商品列表失败:', error)
+  }
+}
+
+// 搜索商品（为每行单独搜索）
+async function searchProducts(query, index) {
+  if (!query) return
+  try {
+    const params = new URLSearchParams({ page_size: '20', keyword: query })
+    const response = await fetch(`${API_BASE}/products?${params}`)
+    const data = await response.json()
+    orderFormData.items[index].productOptions = data.items || []
+  } catch (error) {
+    console.error('搜索商品失败:', error)
+  }
+}
+
+// 选择商品后填充单价
+function handleProductSelect(productId, index) {
+  const item = orderFormData.items[index]
+  const options = item.productOptions || productList.value
+  const product = options.find(p => p.id === productId)
+  if (product) {
+    item.unit_price = product.price
+    item.quantity = item.quantity || 1
+    calcItemAmount(item)
+  }
+}
+
+// 选择客户后自动填充客户类型
+function handleCustomerChange(customerId) {
+  const customer = customerList.value.find(c => c.id === customerId)
+  if (customer) {
+    orderFormData.customer_type = customer.type
+  }
+}
+
+// 添加商品行
+function addOrderItem() {
+  orderFormData.items.push({
+    product_id: null,
+    quantity: 1,
+    unit_price: 0,
+    amount: 0,
+    productOptions: [...productList.value]
+  })
+}
+
+// 删除商品行
+function removeOrderItem(index) {
+  orderFormData.items.splice(index, 1)
+}
+
+// 计算单行金额
+function calcItemAmount(item) {
+  item.amount = (item.quantity || 0) * (item.unit_price || 0)
+}
+
+// 新增订单
+function handleCreateOrder() {
+  editingOrderId.value = null
+  orderFormData.order_no = ''
+  orderFormData.customer_id = null
+  orderFormData.order_date = SYSTEM_DATE.toISOString().split('T')[0]
+  orderFormData.delivery_date = ''
+  orderFormData.customer_type = ''
+  orderFormData.status = '待处理'
+  orderFormData.freight_cost = 0
+  orderFormData.items = []
+  // 添加一个空商品行
+  addOrderItem()
+  editOrderDialogVisible.value = true
+}
+
+// 编辑订单
+async function handleEditOrder(row) {
+  editingOrderId.value = row.id
+  // 先获取完整订单详情（含明细）
+  try {
+    const response = await fetch(`${API_BASE}/sales/orders/${row.id}`)
+    const order = await response.json()
+
+    orderFormData.order_no = order.order_no
+    orderFormData.customer_id = order.customer_id
+    orderFormData.order_date = order.order_date
+    orderFormData.delivery_date = order.delivery_date
+    orderFormData.customer_type = order.customer_type
+    orderFormData.status = order.status
+    orderFormData.freight_cost = order.freight_cost || 0
+
+    // 加载订单明细
+    orderFormData.items = (order.items || []).map(item => ({
+      product_id: item.product_id,
+      quantity: item.quantity,
+      unit_price: item.unit_price,
+      amount: item.amount,
+      productOptions: [{ id: item.product_id, code: item.product_code, name: item.product_name, price: item.unit_price }]
+    }))
+
+    editOrderDialogVisible.value = true
+  } catch (error) {
+    console.error('获取订单详情失败:', error)
+    ElMessage.error('获取订单详情失败')
+  }
+}
+
+async function handleSubmitOrder() {
+  if (!orderFormRef.value) return
+
+  // 验证商品明细
+  if (orderFormData.items.length === 0) {
+    ElMessage.warning('请至少添加一个商品')
+    return
+  }
+  const invalidItems = orderFormData.items.filter(item => !item.product_id || !item.quantity || item.quantity <= 0)
+  if (invalidItems.length > 0) {
+    ElMessage.warning('请完善商品信息（选择商品并填写数量）')
+    return
+  }
+
+  await orderFormRef.value.validate(async (valid) => {
+    if (!valid) return
+    submitting.value = true
+    try {
+      const items = orderFormData.items.map(item => ({
+        product_id: item.product_id,
+        quantity: item.quantity,
+        unit_price: item.unit_price
+      }))
+
+      let response
+      if (editingOrderId.value) {
+        // 更新订单
+        response = await fetch(`${API_BASE}/sales/orders/${editingOrderId.value}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            order_date: orderFormData.order_date,
+            delivery_date: orderFormData.delivery_date,
+            customer_type: orderFormData.customer_type,
+            status: orderFormData.status,
+            freight_cost: orderFormData.freight_cost,
+            items: items
+          })
+        })
+      } else {
+        // 新增订单
+        response = await fetch(`${API_BASE}/sales/orders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customer_id: orderFormData.customer_id,
+            order_date: orderFormData.order_date,
+            delivery_date: orderFormData.delivery_date,
+            customer_type: orderFormData.customer_type,
+            status: orderFormData.status,
+            freight_cost: orderFormData.freight_cost,
+            items: items
+          })
+        })
+      }
+
+      const result = await response.json()
+      if (response.ok) {
+        ElMessage.success(result.message || '保存成功')
+        editOrderDialogVisible.value = false
+        fetchOrders()
+        fetchOrderStats()
+      } else {
+        ElMessage.error(result.detail || '保存失败')
+      }
+    } catch (error) {
+      console.error('保存失败:', error)
+      ElMessage.error('保存失败')
+    } finally {
+      submitting.value = false
+    }
+  })
+}
+
+function handleDeleteOrder(row) {
+  ElMessageBox.confirm(`确定要删除订单 "${row.order_no}" 吗？删除后订单明细也会一并删除。`, '删除确认', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(async () => {
+    try {
+      const response = await fetch(`${API_BASE}/sales/orders/${row.id}`, { method: 'DELETE' })
+      const result = await response.json()
+      if (response.ok) {
+        ElMessage.success(result.message || '删除成功')
+        fetchOrders()
+        fetchOrderStats()
+      } else {
+        ElMessage.error(result.detail || '删除失败')
+      }
+    } catch (error) {
+      console.error('删除失败:', error)
+      ElMessage.error('删除失败')
+    }
+  }).catch(() => {})
+}
+
+onMounted(() => {
+  handleDateRangeChange('90')
+  handleSearch()
+  fetchCustomers()
+  fetchProducts()
+})
+</script>
+
+<style scoped>
+.sales-data-page { padding: 0; }
+.breadcrumb { margin-bottom: 16px; font-size: 14px; color: #666; }
+.breadcrumb .current { color: #1890ff; }
+
+.stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.stat-card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+.stat-label { font-size: 14px; color: #666; margin-bottom: 8px; }
+.stat-value { font-size: 28px; font-weight: 600; color: #333; }
+.stat-trend { font-size: 13px; margin-top: 8px; color: #999; }
+
+.data-card { border-radius: 8px; }
+.data-card :deep(.el-card__header) { padding: 0 20px; border-bottom: none; }
+.data-card :deep(.el-tabs__header) { margin: 0; }
+
+.filter-bar { background: #fafafa; padding: 16px; border-radius: 6px; margin-bottom: 16px; }
+.filter-form { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.field-selector { padding: 10px 16px; background: #fafafa; border: 1px solid #e8e8e8; border-radius: 6px; margin-bottom: 16px; }
+.field-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+.field-title-wrap { display: flex; align-items: center; gap: 6px; }
+.field-title { font-size: 14px; font-weight: 500; color: #333; }
+.field-count { font-size: 12px; color: #999; }
+.expand-icon { transition: transform 0.2s; color: #999; }
+.field-selector.expanded .expand-icon { transform: rotate(90deg); }
+.field-actions { display: flex; gap: 8px; }
+.field-content { max-height: 0; overflow: hidden; transition: max-height 0.25s ease-out, padding 0.25s; }
+.field-selector.expanded .field-content { max-height: 200px; padding-top: 12px; }
+.field-content .el-checkbox-group { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.field-content .el-checkbox { margin-right: 0; }
+
+.export-dialog-content { padding: 0 10px; }
+.export-tip { font-size: 14px; color: #666; margin-bottom: 16px; }
+.export-field-group { margin-bottom: 16px; padding: 12px; background: #f9f9f9; border-radius: 6px; }
+.export-group-title { font-size: 13px; color: #999; margin-bottom: 8px; }
+.export-field-group .el-checkbox { margin-right: 16px; margin-bottom: 4px; }
+.export-summary { margin-top: 16px; padding: 10px; background: #e6f7ff; border-radius: 4px; font-size: 13px; color: #1890ff; }
+
+.pagination-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid #f0f0f0; }
+.pagination-info { font-size: 14px; color: #666; }
+
+.order-items-title { font-size: 14px; font-weight: 600; color: #333; margin: 20px 0 12px; padding-bottom: 8px; border-bottom: 1px solid #f0f0f0; }
+.amount-highlight { font-size: 18px; font-weight: 600; color: #ff4d4f; }
+
+/* 订单编辑弹窗内的商品明细区域 */
+.order-items-section { margin-top: 20px; padding: 16px; background: #fafafa; border-radius: 8px; }
+.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.section-title { font-size: 14px; font-weight: 600; color: #333; }
+.order-summary { display: flex; gap: 24px; margin-top: 12px; padding: 10px 0; font-size: 13px; color: #666; }
+.order-summary .total-amount { font-weight: 600; color: #ff4d4f; font-size: 15px; }
+.amount-text { font-weight: 500; color: #333; }
+
+/* 表格单元格样式 */
+.data-card :deep(.el-table) {
+  --el-table-border-color: #ebeef5;
+}
+.data-card :deep(.el-table .cell) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 12px;
+  line-height: 40px;
+}
+.data-card :deep(.el-table .el-table__cell) {
+  padding: 0;
+  height: 40px;
+}
+/* 标签垂直居中 */
+.data-card :deep(.el-table .el-tag) {
+  vertical-align: middle;
+}
+
+@media (max-width: 1200px) { .stat-cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 768px) { .stat-cards { grid-template-columns: 1fr; } }
+</style>

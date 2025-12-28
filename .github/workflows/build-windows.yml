@@ -80,6 +80,8 @@ jobs:
       - name: Manually copy backend to resources
         run: |
           echo "=== Manually copying backend ==="
+          rm -rf dist_electron/win-unpacked/resources/backend
+          rm -rf dist_electron/win-unpacked/resources/database
           cp -r backend/dist/backend dist_electron/win-unpacked/resources/backend
           cp -r database dist_electron/win-unpacked/resources/database
           echo "=== Verify copy ==="

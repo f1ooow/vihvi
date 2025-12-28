@@ -61,9 +61,10 @@ function createWindow() {
 function startBackend() {
   if (app.isPackaged) {
     // 生产模式：启动打包后的 backend.exe
+    const backendDir = path.join(process.resourcesPath, 'backend')
     const backendExe = process.platform === 'win32'
-      ? path.join(process.resourcesPath, 'backend', 'backend.exe')
-      : path.join(process.resourcesPath, 'backend', 'backend')
+      ? path.join(backendDir, 'backend.exe')
+      : path.join(backendDir, 'backend')
 
     // 确保数据库目录存在
     const dbDir = path.join(process.resourcesPath, 'database')
@@ -71,18 +72,38 @@ function startBackend() {
       fs.mkdirSync(dbDir, { recursive: true })
     }
 
-    console.log('Starting backend from:', backendExe)
+    console.log('=== Backend startup ===')
+    console.log('Backend exe:', backendExe)
+    console.log('Backend dir:', backendDir)
+    console.log('Database dir:', dbDir)
+    console.log('Exe exists:', fs.existsSync(backendExe))
 
-    backendProcess = execFile(backendExe, [], {
-      cwd: path.join(process.resourcesPath, 'backend'),
+    // 列出 backend 目录内容
+    try {
+      const files = fs.readdirSync(backendDir)
+      console.log('Backend dir contents:', files.slice(0, 10))
+    } catch (e) {
+      console.error('Cannot read backend dir:', e.message)
+    }
+
+    // 使用 spawn 替代 execFile，更可靠
+    backendProcess = spawn(backendExe, [], {
+      cwd: backendDir,
       env: {
         ...process.env,
-        DATABASE_PATH: path.join(process.resourcesPath, 'database', 'simulation.db')
-      }
-    }, (error) => {
-      if (error) {
-        console.error('Backend error:', error)
-      }
+        DATABASE_PATH: path.join(dbDir, 'simulation.db')
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: false,  // 显示控制台窗口便于调试
+      detached: false
+    })
+
+    backendProcess.on('error', (error) => {
+      console.error('Backend spawn error:', error)
+    })
+
+    backendProcess.on('exit', (code, signal) => {
+      console.log('Backend exited with code:', code, 'signal:', signal)
     })
 
     backendProcess.stdout?.on('data', (data) => {

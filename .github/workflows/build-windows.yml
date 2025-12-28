@@ -59,6 +59,14 @@ jobs:
           test -f backend/dist/backend/backend.exe && echo "backend.exe found!" || echo "ERROR: backend.exe NOT FOUND!"
         shell: bash
 
+      - name: Test backend.exe runs
+        run: |
+          echo "=== Testing backend.exe startup ==="
+          cd backend/dist/backend
+          timeout 10 ./backend.exe || true
+          echo "=== Test complete (timeout is expected) ==="
+        shell: bash
+
       - name: Build frontend
         run: npm run build
 

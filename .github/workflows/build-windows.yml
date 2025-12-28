@@ -73,7 +73,22 @@ jobs:
         shell: bash
 
       - name: Build Electron app
-        run: npx electron-builder --win
+        run: npx electron-builder --win --dir
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Manually copy backend to resources
+        run: |
+          echo "=== Manually copying backend ==="
+          cp -r backend/dist/backend dist_electron/win-unpacked/resources/backend
+          cp -r database dist_electron/win-unpacked/resources/database
+          echo "=== Verify copy ==="
+          ls -la dist_electron/win-unpacked/resources/
+          ls -la dist_electron/win-unpacked/resources/backend/
+        shell: bash
+
+      - name: Create NSIS installer
+        run: npx electron-builder --win nsis --prepackaged dist_electron/win-unpacked
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

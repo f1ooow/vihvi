@@ -78,14 +78,12 @@
     },
     "extraResources": [
       {
-        "from": "backend/dist/backend",
-        "to": "backend",
-        "filter": ["**/*"]
+        "from": "./backend/dist/backend",
+        "to": "backend"
       },
       {
-        "from": "database",
-        "to": "database",
-        "filter": ["**/*"]
+        "from": "./database",
+        "to": "database"
       }
     ],
     "asar": true

@@ -83,6 +83,12 @@ jobs:
           ls -la dist_electron/
           echo "=== Package size ==="
           du -h dist_electron/*.exe 2>/dev/null || echo "No exe found"
+          echo "=== Check win-unpacked resources ==="
+          ls -la dist_electron/win-unpacked/resources/ || echo "No resources folder"
+          echo "=== Check if backend was copied ==="
+          ls -la dist_electron/win-unpacked/resources/backend/ 2>/dev/null || echo "ERROR: backend NOT in resources!"
+          echo "=== Total backend size ==="
+          du -sh backend/dist/backend/ || echo "Cannot calculate"
         shell: bash
 
       - name: Upload installer artifact

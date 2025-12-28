@@ -26,7 +26,10 @@ function createWindow() {
     mainWindow.loadURL('http://localhost:5173')
     mainWindow.webContents.openDevTools()
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
+    // 打包后从 app.asar 中加载
+    const indexPath = path.join(app.getAppPath(), 'dist', 'index.html')
+    console.log('Loading:', indexPath)
+    mainWindow.loadFile(indexPath)
   }
 
   mainWindow.on('closed', () => {

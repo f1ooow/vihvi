@@ -2,6 +2,7 @@
   "name": "zhangzhou-logistics-simulation",
   "version": "1.0.0",
   "description": "智慧物流与供应链仿真平台",
+  "author": "ZhuYu",
   "main": "electron/main.js",
   "scripts": {
     "dev": "vite",

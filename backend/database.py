@@ -3,14 +3,24 @@
 """
 import sqlite3
 import os
+import sys
 from pathlib import Path
+
+# 判断是否打包运行
+def get_base_path():
+    if getattr(sys, 'frozen', False):
+        # PyInstaller 打包后，数据库在 Resources/database 目录
+        # 可执行文件在 Resources/backend/backend
+        return Path(sys.executable).parent.parent / "database"
+    else:
+        return Path(__file__).parent.parent / "database"
 
 # 数据库路径 - 支持环境变量配置（用于打包后的应用）
 if os.environ.get('DATABASE_PATH'):
     DB_PATH = Path(os.environ.get('DATABASE_PATH'))
     DB_DIR = DB_PATH.parent
 else:
-    DB_DIR = Path(__file__).parent.parent / "database"
+    DB_DIR = get_base_path()
     DB_PATH = DB_DIR / "simulation.db"
 
 SCHEMA_PATH = DB_DIR / "schema.sql"

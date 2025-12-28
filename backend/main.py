@@ -49,4 +49,10 @@ async def health_check():
     return {"status": "ok"}
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    import sys
+    # 打包后不用 reload，且直接传 app 对象
+    is_frozen = getattr(sys, 'frozen', False)
+    if is_frozen:
+        uvicorn.run(app, host="0.0.0.0", port=8000)
+    else:
+        uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

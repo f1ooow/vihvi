@@ -594,7 +594,7 @@ function getStatusType(status) {
 }
 
 function getCustomerTypeTag(type) {
-  return { '大型超市': '', '酒店': 'warning', '学校食堂': 'success', '连锁餐饮': 'danger', '企事业单位': 'info' }[type] || ''
+  return { '大型超市': 'primary', '酒店': 'warning', '学校食堂': 'success', '连锁餐饮': 'danger', '企事业单位': 'info' }[type] || 'info'
 }
 
 // 固定系统日期，与项目三教学场景一致

@@ -9,12 +9,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
-    "electron:build": "vite build && electron-builder --win",
-    "backend": "cd backend && python main.py"
+    "electron:build": "vite build && electron-builder --win"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.0",
     "axios": "^1.6.0",
+    "better-sqlite3": "^11.0.0",
     "dayjs": "^1.11.0",
     "echarts": "^5.4.0",
     "element-plus": "^2.4.0",
@@ -29,6 +29,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@electron/rebuild": "^3.6.0",
     "@vitejs/plugin-vue": "^4.5.0",
     "autoprefixer": "^10.4.0",
     "concurrently": "^8.2.0",
@@ -77,10 +78,6 @@
       "runAfterFinish": true
     },
     "extraResources": [
-      {
-        "from": "./backend/dist/backend",
-        "to": "backend"
-      },
       {
         "from": "./database",
         "to": "database"

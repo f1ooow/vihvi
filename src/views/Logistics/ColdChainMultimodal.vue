@@ -567,6 +567,7 @@ const labelTypes = [
 const canvasWidth = ref(900)
 const canvasHeight = ref(550)
 const canvasWrapper = ref(null)
+const mainCanvas = ref(null)
 const statusText = ref('就绪 - 从左侧拖拽节点到画布开始设计')
 
 // 数据状态

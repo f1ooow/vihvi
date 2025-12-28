@@ -9,6 +9,9 @@ import App from './App.vue'
 import router from './router'
 import './assets/main.css'
 
+// Electron 环境下安装 fetch 拦截器
+import './api/electron-interceptor'
+
 const app = createApp(App)
 
 // 注册所有Element Plus图标

@@ -2,10 +2,11 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
 
-// 自定义插件：修复 Electron 打包后白屏问题
+// 自定义插件：修复 Electron 打包后白屏问题（仅在生产构建时生效）
 function fixElectronBuild() {
   return {
     name: 'fix-electron-build',
+    apply: 'build', // 仅在 build 时生效，不影响 dev 模式
     transformIndexHtml(html) {
       // 1. 移除 crossorigin 和 type="module"
       // 2. 把 script 从 head 移到 body 末尾

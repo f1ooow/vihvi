@@ -1,21 +1,11 @@
-const { app, BrowserWindow, ipcMain, dialog, protocol } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog } = require('electron')
 const path = require('path')
-const { spawn, execFile } = require('child_process')
 const fs = require('fs')
-const url = require('url')
+
+// 数据库模块
+const db = require('./db')
 
 let mainWindow
-let backendProcess
-
-// 注册自定义协议（用于加载本地文件，解决 ES modules CORS 问题）
-function registerLocalProtocol() {
-  protocol.registerFileProtocol('app', (request, callback) => {
-    const urlPath = request.url.replace('app://', '')
-    const decodedPath = decodeURIComponent(urlPath)
-    const filePath = path.join(app.getAppPath(), 'dist', decodedPath)
-    callback({ path: filePath })
-  })
-}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -27,27 +17,21 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      webSecurity: app.isPackaged ? false : true  // 打包后禁用 webSecurity 以支持本地 ES modules
+      webSecurity: app.isPackaged ? false : true
     },
     title: '智慧物流与供应链仿真系统',
     icon: path.join(__dirname, '../public/icon.png')
   })
 
-  // 开发模式加载本地服务器，生产模式加载打包文件
   if (process.env.NODE_ENV === 'development' || !app.isPackaged) {
     mainWindow.loadURL('http://localhost:5173')
     mainWindow.webContents.openDevTools()
   } else {
-    // 打包后加载 - 使用 __dirname 相对路径
-    // __dirname 在 asar 包内指向 electron 目录，所以需要向上一级找 dist
     const indexPath = path.join(__dirname, '..', 'dist', 'index.html')
-
     console.log('Loading index.html from:', indexPath)
-
     mainWindow.loadFile(indexPath)
   }
 
-  // 监听页面加载失败
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription) => {
     console.error('Page load failed:', errorCode, errorDescription)
   })
@@ -57,122 +41,16 @@ function createWindow() {
   })
 }
 
-// 启动Python后端
-function startBackend() {
-  if (app.isPackaged) {
-    // 生产模式：启动打包后的 backend.exe
-    const backendDir = path.join(process.resourcesPath, 'backend')
-    const backendExe = process.platform === 'win32'
-      ? path.join(backendDir, 'backend.exe')
-      : path.join(backendDir, 'backend')
-
-    // 确保数据库目录存在
-    const dbDir = path.join(process.resourcesPath, 'database')
-    if (!fs.existsSync(dbDir)) {
-      fs.mkdirSync(dbDir, { recursive: true })
-    }
-
-    console.log('=== Backend startup ===')
-    console.log('Backend exe:', backendExe)
-    console.log('Backend dir:', backendDir)
-    console.log('Database dir:', dbDir)
-    console.log('Exe exists:', fs.existsSync(backendExe))
-
-    // 列出 backend 目录内容
-    try {
-      const files = fs.readdirSync(backendDir)
-      console.log('Backend dir contents:', files.slice(0, 10))
-    } catch (e) {
-      console.error('Cannot read backend dir:', e.message)
-    }
-
-    // 使用 spawn 替代 execFile，更可靠
-    backendProcess = spawn(backendExe, [], {
-      cwd: backendDir,
-      env: {
-        ...process.env,
-        DATABASE_PATH: path.join(dbDir, 'simulation.db')
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: false,  // 显示控制台窗口便于调试
-      detached: false
-    })
-
-    backendProcess.on('error', (error) => {
-      console.error('Backend spawn error:', error)
-    })
-
-    backendProcess.on('exit', (code, signal) => {
-      console.log('Backend exited with code:', code, 'signal:', signal)
-    })
-
-    backendProcess.stdout?.on('data', (data) => {
-      console.log('Backend:', data.toString())
-    })
-
-    backendProcess.stderr?.on('data', (data) => {
-      console.error('Backend Error:', data.toString())
-    })
-  } else {
-    // 开发模式：直接用 Python 运行
-    const backendPath = path.join(__dirname, '../backend')
-    const pythonPath = process.platform === 'win32' ? 'python' : 'python3'
-
-    backendProcess = spawn(pythonPath, ['main.py'], {
-      cwd: backendPath,
-      stdio: 'inherit'
-    })
-
-    backendProcess.on('error', (err) => {
-      console.error('Failed to start backend:', err)
-    })
-  }
-}
-
-// 等待后端启动
-function waitForBackend(retries = 30, interval = 500) {
-  return new Promise((resolve, reject) => {
-    const http = require('http')
-    let attempts = 0
-
-    const check = () => {
-      attempts++
-      const req = http.get('http://localhost:8000/api/v1/health', (res) => {
-        if (res.statusCode === 200) {
-          resolve()
-        } else if (attempts < retries) {
-          setTimeout(check, interval)
-        } else {
-          reject(new Error('Backend health check failed'))
-        }
-      })
-
-      req.on('error', () => {
-        if (attempts < retries) {
-          setTimeout(check, interval)
-        } else {
-          reject(new Error('Backend not responding'))
-        }
-      })
-
-      req.end()
-    }
-
-    check()
-  })
-}
-
 app.whenReady().then(async () => {
-  startBackend()
-
+  // 初始化数据库
   try {
-    await waitForBackend()
-    createWindow()
+    db.initDb()
+    console.log('[Main] Database initialized')
   } catch (err) {
-    console.error('Failed to start backend:', err)
-    // 仍然创建窗口，但显示错误
-    createWindow()
+    console.error('[Main] Failed to initialize database:', err)
   }
+
+  createWindow()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -182,34 +60,176 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  if (backendProcess) {
-    // Windows 上需要 kill 整个进程树
-    if (process.platform === 'win32') {
-      const { exec } = require('child_process')
-      exec(`taskkill /pid ${backendProcess.pid} /T /F`, (err) => {
-        if (err) console.error('Failed to kill backend:', err)
-      })
-    } else {
-      backendProcess.kill()
-    }
-  }
+  db.closeDb()
   if (process.platform !== 'darwin') {
     app.quit()
   }
 })
 
 app.on('before-quit', () => {
-  if (backendProcess) {
-    if (process.platform === 'win32') {
-      const { exec } = require('child_process')
-      exec(`taskkill /pid ${backendProcess.pid} /T /F`)
-    } else {
-      backendProcess.kill()
-    }
+  db.closeDb()
+})
+
+// ============ 数据库 API IPC Handlers ============
+
+// Products
+ipcMain.handle('db:getProducts', (event, params) => {
+  try {
+    return { success: true, data: db.getProducts(params || {}) }
+  } catch (err) {
+    return { success: false, error: err.message }
   }
 })
 
-// IPC处理：文件保存对话框
+ipcMain.handle('db:getProductById', (event, id) => {
+  try {
+    return { success: true, data: db.getProductById(id) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+ipcMain.handle('db:getProductCategories', () => {
+  try {
+    return { success: true, data: db.getProductCategories() }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Suppliers
+ipcMain.handle('db:getSuppliers', (event, params) => {
+  try {
+    return { success: true, data: db.getSuppliers(params || {}) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+ipcMain.handle('db:getSupplierById', (event, id) => {
+  try {
+    return { success: true, data: db.getSupplierById(id) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Customers
+ipcMain.handle('db:getCustomers', (event, params) => {
+  try {
+    return { success: true, data: db.getCustomers(params || {}) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+ipcMain.handle('db:getCustomerById', (event, id) => {
+  try {
+    return { success: true, data: db.getCustomerById(id) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Sales Orders
+ipcMain.handle('db:getSalesOrders', (event, params) => {
+  try {
+    return { success: true, data: db.getSalesOrders(params || {}) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+ipcMain.handle('db:createSalesOrder', (event, data) => {
+  try {
+    return { success: true, data: db.createSalesOrder(data) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Purchase Orders
+ipcMain.handle('db:getPurchaseOrders', (event, params) => {
+  try {
+    return { success: true, data: db.getPurchaseOrders(params || {}) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+ipcMain.handle('db:createPurchaseOrder', (event, data) => {
+  try {
+    return { success: true, data: db.createPurchaseOrder(data) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Inventory
+ipcMain.handle('db:getInventory', (event, params) => {
+  try {
+    return { success: true, data: db.getInventory(params || {}) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Deliveries
+ipcMain.handle('db:getDeliveries', (event, params) => {
+  try {
+    return { success: true, data: db.getDeliveries(params || {}) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Expenses
+ipcMain.handle('db:getExpenses', (event, params) => {
+  try {
+    return { success: true, data: db.getExpenses(params || {}) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+ipcMain.handle('db:createExpense', (event, data) => {
+  try {
+    return { success: true, data: db.createExpense(data) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// KPI
+ipcMain.handle('db:getKpiSummary', () => {
+  try {
+    return { success: true, data: db.getKpiSummary() }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Generic Query (for complex queries)
+ipcMain.handle('db:executeQuery', (event, { sql, params }) => {
+  try {
+    return { success: true, data: db.executeQuery(sql, params || []) }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Health Check
+ipcMain.handle('db:health', () => {
+  try {
+    db.getDb() // 尝试获取数据库连接
+    return { success: true, status: 'ok' }
+  } catch (err) {
+    return { success: false, error: err.message }
+  }
+})
+
+// ============ 文件对话框 IPC Handlers ============
+
 ipcMain.handle('save-file-dialog', async (event, options) => {
   const result = await dialog.showSaveDialog(mainWindow, {
     title: options.title || '保存文件',
@@ -222,7 +242,6 @@ ipcMain.handle('save-file-dialog', async (event, options) => {
   return result
 })
 
-// IPC处理：文件打开对话框
 ipcMain.handle('open-file-dialog', async (event, options) => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: options.title || '选择文件',

@@ -1,10 +1,21 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog, protocol } = require('electron')
 const path = require('path')
 const { spawn, execFile } = require('child_process')
 const fs = require('fs')
+const url = require('url')
 
 let mainWindow
 let backendProcess
+
+// 注册自定义协议（用于加载本地文件，解决 ES modules CORS 问题）
+function registerLocalProtocol() {
+  protocol.registerFileProtocol('app', (request, callback) => {
+    const urlPath = request.url.replace('app://', '')
+    const decodedPath = decodeURIComponent(urlPath)
+    const filePath = path.join(app.getAppPath(), 'dist', decodedPath)
+    callback({ path: filePath })
+  })
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -15,7 +26,8 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      webSecurity: app.isPackaged ? false : true  // 打包后禁用 webSecurity 以支持本地 ES modules
     },
     title: '智慧物流与供应链仿真系统',
     icon: path.join(__dirname, '../public/icon.png')
@@ -29,8 +41,18 @@ function createWindow() {
     // 打包后从 app.asar 中加载
     const indexPath = path.join(app.getAppPath(), 'dist', 'index.html')
     console.log('Loading:', indexPath)
+
+    // 使用 loadFile 加载，webSecurity: false 允许加载本地 ES modules
     mainWindow.loadFile(indexPath)
+
+    // 打开开发者工具用于调试（可在发布前移除）
+    // mainWindow.webContents.openDevTools()
   }
+
+  // 监听页面加载失败
+  mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription) => {
+    console.error('Page load failed:', errorCode, errorDescription)
+  })
 
   mainWindow.on('closed', () => {
     mainWindow = null

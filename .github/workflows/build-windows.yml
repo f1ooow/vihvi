@@ -63,6 +63,11 @@ jobs:
         run: |
           echo "=== Testing backend.exe startup ==="
           cd backend/dist/backend
+          # 复制数据库到正确位置
+          mkdir -p ../database
+          cp ../../../database/simulation.db ../database/
+          echo "=== Database copied ==="
+          ls -la ../database/
           timeout 10 ./backend.exe || true
           echo "=== Test complete (timeout is expected) ==="
         shell: bash
@@ -112,6 +117,8 @@ jobs:
           ls -la dist_electron/win-unpacked/resources/ || echo "No resources folder"
           echo "=== Check if backend was copied ==="
           ls -la dist_electron/win-unpacked/resources/backend/ 2>/dev/null || echo "ERROR: backend NOT in resources!"
+          echo "=== Check if database was copied ==="
+          ls -la dist_electron/win-unpacked/resources/database/ 2>/dev/null || echo "ERROR: database NOT in resources!"
           echo "=== Total backend size ==="
           du -sh backend/dist/backend/ || echo "Cannot calculate"
         shell: bash

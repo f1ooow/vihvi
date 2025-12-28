@@ -1,6 +1,18 @@
 """
 智慧物流与供应链仿真平台 - FastAPI后端入口
 """
+import sys
+import os
+
+# Windows 编码修复：防止中文 print 导致 UnicodeEncodeError
+if sys.platform == 'win32':
+    import io
+    try:
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+    except Exception:
+        pass  # PyInstaller 打包后可能没有 buffer 属性
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn

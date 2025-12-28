@@ -38,15 +38,16 @@ function createWindow() {
     mainWindow.loadURL('http://localhost:5173')
     mainWindow.webContents.openDevTools()
   } else {
-    // 打包后从 app.asar 中加载
-    const indexPath = path.join(app.getAppPath(), 'dist', 'index.html')
-    console.log('Loading:', indexPath)
+    // 打包后加载 - 使用 __dirname 相对路径
+    // __dirname 在 asar 包内指向 electron 目录，所以需要向上一级找 dist
+    const indexPath = path.join(__dirname, '..', 'dist', 'index.html')
 
-    // 使用 loadFile 加载，webSecurity: false 允许加载本地 ES modules
+    console.log('Loading index.html from:', indexPath)
+
     mainWindow.loadFile(indexPath)
 
-    // 打开开发者工具用于调试（可在发布前移除）
-    // mainWindow.webContents.openDevTools()
+    // 调试用 - 打开开发者工具查看错误
+    mainWindow.webContents.openDevTools()
   }
 
   // 监听页面加载失败

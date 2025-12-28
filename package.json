@@ -62,13 +62,18 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "智慧物流仿真系统",
       "uninstallDisplayName": "智慧物流与供应链仿真系统",
+      "menuCategory": true,
+      "installerIcon": "public/icon.ico",
+      "uninstallerIcon": "public/icon.ico",
       "installerLanguages": ["zh_CN"],
-      "language": "2052"
+      "language": "2052",
+      "runAfterFinish": true
     },
     "extraResources": [
       {

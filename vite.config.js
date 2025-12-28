@@ -21,15 +21,8 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    assetsDir: 'assets',
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          'element-plus': ['element-plus'],
-          'echarts': ['echarts', 'vue-echarts'],
-          'vendor': ['vue', 'vue-router', 'pinia', 'axios']
-        }
-      }
-    }
+    assetsDir: 'assets'
+    // 移除 manualChunks 配置，让 Vite 自动处理代码分割
+    // 避免模块加载顺序问题
   }
 })

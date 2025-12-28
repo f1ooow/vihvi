@@ -56,7 +56,7 @@ def create_icon():
     # 保存 PNG
     png_path = os.path.join(public_dir, 'icon.png')
     img.save(png_path, 'PNG')
-    print(f'已生成: {png_path}')
+    print(f'Generated: {png_path}')
 
     # 生成多尺寸图标用于 ICO
     sizes = [16, 32, 48, 64, 128, 256]
@@ -73,13 +73,13 @@ def create_icon():
         sizes=[(s, s) for s in sizes],
         append_images=icons[1:]
     )
-    print(f'已生成: {ico_path}')
+    print(f'Generated: {ico_path}')
 
 if __name__ == '__main__':
     try:
         create_icon()
-        print('\n图标生成完成！')
+        print('\nIcon generation completed!')
     except ImportError:
-        print('请先安装 Pillow: pip install Pillow')
+        print('Please install Pillow first: pip install Pillow')
     except Exception as e:
-        print(f'生成失败: {e}')
+        print(f'Generation failed: {e}')

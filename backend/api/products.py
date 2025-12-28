@@ -21,7 +21,7 @@ async def get_products(
     params = []
 
     if category:
-        conditions.append("category = ?")
+        conditions.append("category_l1 = ?")
         params.append(category)
 
     if keyword:
@@ -37,7 +37,7 @@ async def get_products(
     # 获取数据
     query = f"""
         SELECT * FROM products{where_clause}
-        ORDER BY category, code
+        ORDER BY category_l1, category_l2, code
         LIMIT ? OFFSET ?
     """
     params.extend([page_size, offset])

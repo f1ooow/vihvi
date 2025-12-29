@@ -361,7 +361,7 @@ async function handleApiRequest(path, params, method = 'GET', body = null) {
           poi.quantity as '采购数量',
           poi.unit_price as '单价(元)',
           (poi.quantity * poi.unit_price) as '采购金额(元)',
-          po.arrival_date as '预计到货日',
+          po.arrival_date as '到货日期',
           poi.inspection_result as '验收结果',
           poi.qualified_qty as '合格数量',
           poi.unqualified_qty as '不合格数量'

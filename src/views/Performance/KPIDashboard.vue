@@ -181,9 +181,7 @@ import { ref, computed, onMounted } from 'vue'
 import { Download, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import * as XLSX from 'xlsx'
-import axios from 'axios'
-
-const API_BASE = 'http://localhost:8000/api/v1'
+import { dbAPI } from '@/api/db'
 
 const selectedMonth = ref('2026-01')
 
@@ -239,44 +237,55 @@ const formatValue = (value, unit) => {
 
 const fetchDashboard = async () => {
   try {
-    const res = await axios.get(`${API_BASE}/kpi/dashboard`, {
-      params: { month: selectedMonth.value }
-    })
-    dashboard.value = res.data
+    const result = await dbAPI.getKpiDashboard(selectedMonth.value)
+    if (result.success) {
+      dashboard.value = result.data
+      // 从 kpi_details 中提取问题指标（得分低于80的）
+      updateAnalysis(result.data.kpi_details)
+    } else {
+      console.error('获取仪表盘数据失败:', result.error)
+      ElMessage.error('获取绩效数据失败')
+    }
   } catch (error) {
     console.error('获取仪表盘数据失败:', error)
-    // 使用默认数据
-    dashboard.value = {
-      total_score: 78.6,
-      level: '良好',
-      color: '#52c41a',
-      dimension_summary: {
-        '可靠性': { score: 82.4, level: '良好', color: '#52c41a' },
-        '响应性': { score: 75.8, level: '合格', color: '#faad14' },
-        '成本': { score: 79.2, level: '合格', color: '#faad14' },
-        '资产管理': { score: 81.8, level: '良好', color: '#52c41a' }
-      },
-      kpi_details: [
-        { dimension: '可靠性', name: '订单履约率', weight_pct: '20%', red_line: 85, baseline: 93, challenge: 96, actual: 93.2, unit: '%', score: 83.0, weighted_score: 16.60, level: '良好', color: '#52c41a' },
-        { dimension: '可靠性', name: '来料合格率', weight_pct: '15%', red_line: 80, baseline: 89, challenge: 94, actual: 89.6, unit: '%', score: 82.0, weighted_score: 12.30, level: '良好', color: '#52c41a' },
-        { dimension: '响应性', name: '订单交付周期', weight_pct: '15%', red_line: 4.0, baseline: 2.7, challenge: 2.3, actual: 2.7, unit: '天', score: 80.0, weighted_score: 12.00, level: '良好', color: '#52c41a' },
-        { dimension: '成本', name: '物流费用率', weight_pct: '18%', red_line: 8.0, baseline: 5.8, challenge: 5.0, actual: 5.86, unit: '%', score: 79.0, weighted_score: 14.22, level: '合格', color: '#faad14' },
-        { dimension: '成本', name: '库存损耗率', weight_pct: '12%', red_line: 5.0, baseline: 2.6, challenge: 2.0, actual: 2.8, unit: '%', score: 76.5, weighted_score: 9.18, level: '合格', color: '#faad14' },
-        { dimension: '资产管理', name: '库存周转率', weight_pct: '20%', red_line: 6.0, baseline: 8.9, challenge: 10.0, actual: 8.35, unit: '次/年', score: 81.8, weighted_score: 16.36, level: '良好', color: '#52c41a' }
-      ]
-    }
+    ElMessage.error('获取绩效数据失败')
   }
 }
 
-const fetchAnalysis = async () => {
-  try {
-    const res = await axios.get(`${API_BASE}/kpi/analysis`)
-    analysis.value = res.data
-  } catch (error) {
-    console.error('获取分析数据失败:', error)
-    analysis.value = { problem_count: 0, problem_indicators: [] }
+// 从KPI明细中提取问题指标
+const updateAnalysis = (kpiDetails) => {
+  const problems = kpiDetails
+    .filter(kpi => kpi.score < 80)
+    .map(kpi => ({
+      name: kpi.name,
+      dimension: kpi.dimension,
+      actual: kpi.actual + (kpi.unit === '%' ? '%' : kpi.unit === '天' ? '天' : ''),
+      baseline: kpi.baseline + (kpi.unit === '%' ? '%' : kpi.unit === '天' ? '天' : ''),
+      gap: (kpi.actual - kpi.baseline).toFixed(2),
+      score: kpi.score,
+      priority: kpi.score < 70 ? '高' : '中',
+      suggestion: getSuggestion(kpi.name, kpi.score)
+    }))
+
+  analysis.value = {
+    problem_count: problems.length,
+    problem_indicators: problems
   }
 }
+
+// 根据指标名称生成改进建议
+const getSuggestion = (name, score) => {
+  const suggestions = {
+    '订单履约率': '优化订单处理流程，提升库存准确性，加强供应链协同',
+    '来料合格率': '加强供应商质量管控，完善来料检验标准，建立供应商考核机制',
+    '订单交付周期': '优化配送路线，提升仓储效率，加强物流资源调度',
+    '物流费用率': '优化运输路线，提高装载率，整合物流资源降低成本',
+    '库存损耗率': '改善仓储条件，加强库存管理，优化先进先出策略',
+    '库存周转率': '优化库存结构，加快滞销品处理，提升需求预测准确性'
+  }
+  return suggestions[name] || '需进一步分析并制定改进措施'
+}
+
 
 const exportKPIExcel = () => {
   const data = dashboard.value.kpi_details.map(item => ({
@@ -319,7 +328,6 @@ const exportKPIExcel = () => {
 
 onMounted(() => {
   fetchDashboard()
-  fetchAnalysis()
 })
 </script>
 

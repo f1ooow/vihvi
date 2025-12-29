@@ -170,7 +170,7 @@
     </el-card>
 
     <!-- 导出对话框 -->
-    <el-dialog v-model="exportDialogVisible" title="导出Excel" width="500px">
+    <el-dialog v-model="exportDialogVisible" title="导出Excel" width="520px">
       <div class="export-dialog-content">
         <div class="export-tip">请选择要导出的字段：</div>
         <el-checkbox-group v-model="exportFields">
@@ -283,8 +283,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, ArrowRight, Edit, Delete, Plus } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
-
-const API_BASE = 'http://localhost:8000/api/v1'
+import { dbAPI } from '@/api/db'
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -341,6 +340,7 @@ const allFieldsConfig = [
   { key: '一级类目', label: '一级类目' },
   { key: '二级类目', label: '二级类目' },
   { key: '单位', label: '单位' },
+  { key: '单价', label: '单价' },
   { key: '期初库存', label: '期初库存' },
   { key: '本期入库', label: '本期入库' },
   { key: '本期出库', label: '本期出库' },
@@ -348,7 +348,8 @@ const allFieldsConfig = [
   { key: '期末库存', label: '期末库存' },
   { key: '安全库存', label: '安全库存' },
   { key: '库存状态', label: '库存状态' },
-  { key: '库存金额', label: '库存金额' }
+  { key: '库存金额', label: '库存金额' },
+  { key: '损耗金额', label: '损耗金额' }
 ]
 
 const defaultFields = ['产品编码', '产品名称', '一级类目', '期初库存', '本期入库', '本期出库', '期末库存', '安全库存', '库存状态']
@@ -394,9 +395,10 @@ function getStockClass(row) {
 
 async function fetchStats() {
   try {
-    const response = await fetch(`${API_BASE}/inventory/summary`)
-    const data = await response.json()
-    Object.assign(stats, data)
+    const result = await dbAPI.getInventorySummary()
+    if (result.success) {
+      Object.assign(stats, result.data)
+    }
   } catch (error) {
     console.error('获取库存统计失败:', error)
   }
@@ -405,17 +407,19 @@ async function fetchStats() {
 async function fetchData() {
   loading.value = true
   try {
-    const params = new URLSearchParams({
-      page: pagination.page.toString(),
-      page_size: pagination.pageSize.toString()
-    })
-    if (filters.category) params.append('category', filters.category)
-    if (filters.stockStatus) params.append('stock_status', filters.stockStatus)
-
-    const response = await fetch(`${API_BASE}/inventory?${params}`)
-    const data = await response.json()
-    tableData.value = data.items
-    pagination.total = data.total
+    const params = {
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      category: filters.category || undefined,
+      stock_status: filters.stockStatus || undefined
+    }
+    const result = await dbAPI.getInventoryWithProduct(params)
+    if (result.success) {
+      tableData.value = result.data.items
+      pagination.total = result.data.total
+    } else {
+      ElMessage.error(result.error || '获取数据失败')
+    }
   } catch (error) {
     console.error('获取库存台账失败:', error)
     ElMessage.error('获取数据失败')
@@ -444,6 +448,8 @@ function handleReset() {
   handleSearch()
 }
 
+const SYSTEM_DATE = new Date('2026-01-22')
+
 async function handleExport() {
   if (exportFields.value.length === 0) {
     ElMessage.warning('请至少选择一个导出字段')
@@ -451,13 +457,18 @@ async function handleExport() {
   }
   exporting.value = true
   try {
-    const params = new URLSearchParams({ page: '1', page_size: '9999' })
-    if (filters.category) params.append('category', filters.category)
-    if (filters.stockStatus) params.append('stock_status', filters.stockStatus)
-
-    const response = await fetch(`${API_BASE}/inventory?${params}`)
-    const data = await response.json()
-    const exportData = data.items.map(item => {
+    const params = {
+      page: 1,
+      page_size: 9999,
+      category: filters.category || undefined,
+      stock_status: filters.stockStatus || undefined
+    }
+    const result = await dbAPI.getInventoryWithProduct(params)
+    if (!result.success) {
+      ElMessage.error(result.error || '获取数据失败')
+      return
+    }
+    const exportData = result.data.items.map(item => {
       const row = {}
       exportFields.value.forEach(field => { row[field] = item[field] })
       return row
@@ -466,7 +477,7 @@ async function handleExport() {
     const ws = XLSX.utils.json_to_sheet(exportData)
     ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))
     XLSX.utils.book_append_sheet(wb, ws, '库存台账')
-    XLSX.writeFile(wb, `库存台账_${new Date().toISOString().split('T')[0]}.xlsx`)
+    XLSX.writeFile(wb, `库存台账_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
     exportDialogVisible.value = false
     ElMessage.success('导出成功')
   } catch (error) {
@@ -485,9 +496,10 @@ async function searchProducts(query) {
   }
   productLoading.value = true
   try {
-    const response = await fetch(`${API_BASE}/products?keyword=${encodeURIComponent(query)}&page_size=20`)
-    const data = await response.json()
-    productList.value = data.items || []
+    const result = await dbAPI.getProducts({ search: query, page_size: 20 })
+    if (result.success) {
+      productList.value = result.data.items || []
+    }
   } catch (error) {
     console.error('搜索产品失败:', error)
   } finally {
@@ -532,24 +544,19 @@ async function handleSubmit() {
     if (!valid) return
     submitting.value = true
     try {
-      const url = isCreating.value
-        ? `${API_BASE}/inventory`
-        : `${API_BASE}/inventory/${editingId.value}`
-      const method = isCreating.value ? 'POST' : 'PUT'
-
-      const response = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      })
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || (isCreating.value ? '创建成功' : '更新成功'))
+      let result
+      if (isCreating.value) {
+        result = await dbAPI.createInventory(formData)
+      } else {
+        result = await dbAPI.updateInventory(editingId.value, formData)
+      }
+      if (result.success) {
+        ElMessage.success(isCreating.value ? '创建成功' : '更新成功')
         editDialogVisible.value = false
         fetchData()
         fetchStats()
       } else {
-        ElMessage.error(result.detail || (isCreating.value ? '创建失败' : '更新失败'))
+        ElMessage.error(result.error || (isCreating.value ? '创建失败' : '更新失败'))
       }
     } catch (error) {
       console.error('操作失败:', error)
@@ -567,14 +574,13 @@ function handleDelete(row) {
     type: 'warning'
   }).then(async () => {
     try {
-      const response = await fetch(`${API_BASE}/inventory/${row.id}`, { method: 'DELETE' })
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || '删除成功')
+      const result = await dbAPI.deleteInventory(row.id)
+      if (result.success) {
+        ElMessage.success('删除成功')
         fetchData()
         fetchStats()
       } else {
-        ElMessage.error(result.detail || '删除失败')
+        ElMessage.error(result.error || '删除失败')
       }
     } catch (error) {
       console.error('删除失败:', error)

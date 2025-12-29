@@ -2,7 +2,7 @@
   <div class="route-planning-wrapper">
     <iframe
       ref="iframeRef"
-      src="/tools/route-planning/index.html"
+      :src="iframeSrc"
       class="route-planning-iframe"
       frameborder="0"
     ></iframe>
@@ -10,9 +10,15 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 
 const iframeRef = ref(null)
+
+// 计算 iframe src，适配开发/生产环境路径
+const iframeSrc = computed(() => {
+  // 使用 BASE_URL 确保在任意路由下都能正确解析
+  return import.meta.env.BASE_URL + 'tools/route-planning/index.html'
+})
 
 // 通知父组件隐藏侧边栏
 const emit = defineEmits(['toggle-sidebar'])

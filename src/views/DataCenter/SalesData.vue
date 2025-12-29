@@ -458,8 +458,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, ArrowRight, Edit, Delete, Plus } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
-
-const API_BASE = 'http://localhost:8000/api/v1'
+import { dbAPI } from '@/api/db'
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -629,12 +628,11 @@ function handleTabChange() {
 
 async function fetchItemsStats() {
   try {
-    const params = new URLSearchParams()
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    const response = await fetch(`${API_BASE}/sales/items/summary?${params}`)
-    const data = await response.json()
-    Object.assign(itemsStats, data)
+    const params = { start_date: filters.startDate, end_date: filters.endDate }
+    const result = await dbAPI.getSalesItemsSummary(params)
+    if (result.success) {
+      Object.assign(itemsStats, result.data)
+    }
   } catch (error) {
     console.error('获取商品统计失败:', error)
   }
@@ -642,12 +640,11 @@ async function fetchItemsStats() {
 
 async function fetchOrderStats() {
   try {
-    const params = new URLSearchParams()
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    const response = await fetch(`${API_BASE}/sales/statistics?${params}`)
-    const data = await response.json()
-    Object.assign(orderStats, data)
+    const params = { start_date: filters.startDate, end_date: filters.endDate }
+    const result = await dbAPI.getSalesOrderStatistics(params)
+    if (result.success) {
+      Object.assign(orderStats, result.data)
+    }
   } catch (error) {
     console.error('获取订单统计失败:', error)
   }
@@ -656,15 +653,21 @@ async function fetchOrderStats() {
 async function fetchItems() {
   loading.value = true
   try {
-    const params = new URLSearchParams({ page: pagination.page.toString(), page_size: pagination.pageSize.toString() })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    if (filters.category) params.append('category', filters.category)
-    if (filters.customerType) params.append('customer_type', filters.customerType)
-    const response = await fetch(`${API_BASE}/sales/items?${params}`)
-    const data = await response.json()
-    itemsData.value = data.items
-    pagination.total = data.total
+    const params = {
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      start_date: filters.startDate,
+      end_date: filters.endDate,
+      category: filters.category,
+      customer_type: filters.customerType
+    }
+    const result = await dbAPI.getSalesItems(params)
+    if (result.success) {
+      itemsData.value = result.data.items
+      pagination.total = result.data.total
+    } else {
+      ElMessage.error('获取数据失败')
+    }
   } catch (error) {
     console.error('获取商品明细失败:', error)
     ElMessage.error('获取数据失败')
@@ -676,15 +679,21 @@ async function fetchItems() {
 async function fetchOrders() {
   loading.value = true
   try {
-    const params = new URLSearchParams({ page: pagination.page.toString(), page_size: pagination.pageSize.toString() })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    if (filters.status) params.append('status', filters.status)
-    if (filters.customerType) params.append('customer_type', filters.customerType)
-    const response = await fetch(`${API_BASE}/sales/orders?${params}`)
-    const data = await response.json()
-    ordersData.value = data.items
-    pagination.total = data.total
+    const params = {
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      start_date: filters.startDate,
+      end_date: filters.endDate,
+      status: filters.status,
+      customer_type: filters.customerType
+    }
+    const result = await dbAPI.getSalesOrdersWithCustomer(params)
+    if (result.success) {
+      ordersData.value = result.data.items
+      pagination.total = result.data.total
+    } else {
+      ElMessage.error('获取数据失败')
+    }
   } catch (error) {
     console.error('获取订单数据失败:', error)
     ElMessage.error('获取数据失败')
@@ -728,9 +737,13 @@ function handleReset() {
 
 async function showOrderDetail(row) {
   try {
-    const response = await fetch(`${API_BASE}/sales/orders/${row.id}`)
-    currentOrder.value = await response.json()
-    detailDialogVisible.value = true
+    const result = await dbAPI.getSalesOrderById(row.id)
+    if (result.success) {
+      currentOrder.value = result.data
+      detailDialogVisible.value = true
+    } else {
+      ElMessage.error('获取订单详情失败')
+    }
   } catch (error) {
     ElMessage.error('获取订单详情失败')
   }
@@ -743,15 +756,18 @@ async function handleExport() {
   }
   exporting.value = true
   try {
-    const params = new URLSearchParams({ page: '1', page_size: '9999' })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
     if (activeTab.value === 'items') {
-      if (filters.category) params.append('category', filters.category)
-      if (filters.customerType) params.append('customer_type', filters.customerType)
-      const response = await fetch(`${API_BASE}/sales/items?${params}`)
-      const data = await response.json()
-      const exportData = data.items.map(item => {
+      const params = {
+        page: 1,
+        page_size: 9999,
+        start_date: filters.startDate,
+        end_date: filters.endDate,
+        category: filters.category,
+        customer_type: filters.customerType
+      }
+      const result = await dbAPI.getSalesItems(params)
+      if (!result.success) throw new Error('获取数据失败')
+      const exportData = result.data.items.map(item => {
         const row = {}
         exportFields.value.forEach(field => { row[field] = item[field] })
         return row
@@ -762,12 +778,18 @@ async function handleExport() {
       XLSX.utils.book_append_sheet(wb, ws, '商品销售明细')
       XLSX.writeFile(wb, `商品销售明细_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
     } else {
-      if (filters.status) params.append('status', filters.status)
-      if (filters.customerType) params.append('customer_type', filters.customerType)
-      const response = await fetch(`${API_BASE}/sales/orders?${params}`)
-      const data = await response.json()
+      const params = {
+        page: 1,
+        page_size: 9999,
+        start_date: filters.startDate,
+        end_date: filters.endDate,
+        status: filters.status,
+        customer_type: filters.customerType
+      }
+      const result = await dbAPI.getSalesOrdersWithCustomer(params)
+      if (!result.success) throw new Error('获取数据失败')
       const fieldMap = { order_no: '订单编号', customer_name: '客户名称', customer_type: '客户类型', order_date: '订单日期', total_amount: '订单金额', status: '订单状态' }
-      const exportData = data.items.map(item => {
+      const exportData = result.data.items.map(item => {
         const row = {}
         exportFields.value.forEach(field => { row[fieldMap[field]] = item[field] })
         return row
@@ -793,9 +815,10 @@ async function handleExport() {
 // 获取客户列表
 async function fetchCustomers() {
   try {
-    const response = await fetch(`${API_BASE}/customers?page_size=100`)
-    const data = await response.json()
-    customerList.value = data.items || []
+    const result = await dbAPI.getCustomers({ page_size: 100 })
+    if (result.success) {
+      customerList.value = result.data.items || []
+    }
   } catch (error) {
     console.error('获取客户列表失败:', error)
   }
@@ -804,11 +827,12 @@ async function fetchCustomers() {
 // 获取商品列表
 async function fetchProducts(keyword = '') {
   try {
-    const params = new URLSearchParams({ page_size: '50' })
-    if (keyword) params.append('keyword', keyword)
-    const response = await fetch(`${API_BASE}/products?${params}`)
-    const data = await response.json()
-    productList.value = data.items || []
+    const params = { page_size: 50 }
+    if (keyword) params.search = keyword
+    const result = await dbAPI.getProducts(params)
+    if (result.success) {
+      productList.value = result.data.items || []
+    }
   } catch (error) {
     console.error('获取商品列表失败:', error)
   }
@@ -818,10 +842,10 @@ async function fetchProducts(keyword = '') {
 async function searchProducts(query, index) {
   if (!query) return
   try {
-    const params = new URLSearchParams({ page_size: '20', keyword: query })
-    const response = await fetch(`${API_BASE}/products?${params}`)
-    const data = await response.json()
-    orderFormData.items[index].productOptions = data.items || []
+    const result = await dbAPI.getProducts({ page_size: 20, search: query })
+    if (result.success) {
+      orderFormData.items[index].productOptions = result.data.items || []
+    }
   } catch (error) {
     console.error('搜索商品失败:', error)
   }
@@ -889,8 +913,12 @@ async function handleEditOrder(row) {
   editingOrderId.value = row.id
   // 先获取完整订单详情（含明细）
   try {
-    const response = await fetch(`${API_BASE}/sales/orders/${row.id}`)
-    const order = await response.json()
+    const result = await dbAPI.getSalesOrderById(row.id)
+    if (!result.success) {
+      ElMessage.error('获取订单详情失败')
+      return
+    }
+    const order = result.data
 
     orderFormData.order_no = order.order_no
     orderFormData.customer_id = order.customer_id
@@ -940,46 +968,37 @@ async function handleSubmitOrder() {
         unit_price: item.unit_price
       }))
 
-      let response
+      let result
       if (editingOrderId.value) {
         // 更新订单
-        response = await fetch(`${API_BASE}/sales/orders/${editingOrderId.value}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            order_date: orderFormData.order_date,
-            delivery_date: orderFormData.delivery_date,
-            customer_type: orderFormData.customer_type,
-            status: orderFormData.status,
-            freight_cost: orderFormData.freight_cost,
-            items: items
-          })
+        result = await dbAPI.updateSalesOrder(editingOrderId.value, {
+          order_date: orderFormData.order_date,
+          delivery_date: orderFormData.delivery_date,
+          customer_type: orderFormData.customer_type,
+          status: orderFormData.status,
+          freight_cost: orderFormData.freight_cost,
+          items: items
         })
       } else {
         // 新增订单
-        response = await fetch(`${API_BASE}/sales/orders`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            customer_id: orderFormData.customer_id,
-            order_date: orderFormData.order_date,
-            delivery_date: orderFormData.delivery_date,
-            customer_type: orderFormData.customer_type,
-            status: orderFormData.status,
-            freight_cost: orderFormData.freight_cost,
-            items: items
-          })
+        result = await dbAPI.createSalesOrderWithItems({
+          customer_id: orderFormData.customer_id,
+          order_date: orderFormData.order_date,
+          delivery_date: orderFormData.delivery_date,
+          customer_type: orderFormData.customer_type,
+          status: orderFormData.status,
+          freight_cost: orderFormData.freight_cost,
+          items: items
         })
       }
 
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || '保存成功')
+      if (result.success) {
+        ElMessage.success(result.data.message || '保存成功')
         editOrderDialogVisible.value = false
         fetchOrders()
         fetchOrderStats()
       } else {
-        ElMessage.error(result.detail || '保存失败')
+        ElMessage.error(result.error || '保存失败')
       }
     } catch (error) {
       console.error('保存失败:', error)
@@ -997,14 +1016,13 @@ function handleDeleteOrder(row) {
     type: 'warning'
   }).then(async () => {
     try {
-      const response = await fetch(`${API_BASE}/sales/orders/${row.id}`, { method: 'DELETE' })
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || '删除成功')
+      const result = await dbAPI.deleteSalesOrder(row.id)
+      if (result.success) {
+        ElMessage.success(result.data.message || '删除成功')
         fetchOrders()
         fetchOrderStats()
       } else {
-        ElMessage.error(result.detail || '删除失败')
+        ElMessage.error(result.error || '删除失败')
       }
     } catch (error) {
       console.error('删除失败:', error)

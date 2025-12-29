@@ -24,7 +24,7 @@
         </div>
         <div class="filter-item">
           <span class="filter-label">对比维度：</span>
-          <el-select v-model="selectedDimension" placeholder="选择维度" @change="updateChart">
+          <el-select v-model="selectedDimension" placeholder="选择维度" style="width: 140px" @change="updateChart">
             <el-option label="全部维度" value="all" />
             <el-option label="可靠性" value="可靠性" />
             <el-option label="响应性" value="响应性" />
@@ -214,9 +214,7 @@ import { Download, TrendCharts, Warning, DataLine, Top, Bottom } from '@element-
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import * as XLSX from 'xlsx'
-import axios from 'axios'
-
-const API_BASE = 'http://localhost:8000/api/v1'
+import { dbAPI } from '@/api/db'
 
 // 筛选条件
 const dateRange = ref(['2025-08', '2026-01'])
@@ -226,7 +224,6 @@ const selectedKPI = ref('order_fulfillment_rate')
 // 数据
 const reportData = ref([])
 const kpiDefinitions = ref([])
-const kpiTrendData = ref([])
 
 // 图表引用
 const scoreChartRef = ref(null)
@@ -298,58 +295,57 @@ const formatChange = (change) => {
 // 获取报表数据
 const fetchReportData = async () => {
   try {
-    const res = await axios.get(`${API_BASE}/kpi/report`, {
-      params: { limit: 6 }
-    })
-    reportData.value = res.data
-    updateCharts()
+    const [startMonth, endMonth] = dateRange.value
+    const result = await dbAPI.getKpiReport(startMonth, endMonth)
+    if (result.success && result.data) {
+      // 转换数据格式以匹配表格需求
+      reportData.value = result.data.map(item => {
+        // 从 details 中提取各 KPI 的实际值
+        const detailsMap = {}
+        if (item.details) {
+          item.details.forEach(d => {
+            if (d.name === '订单履约率') detailsMap.order_fulfillment_rate = d.actual
+            if (d.name === '来料合格率') detailsMap.incoming_quality_rate = d.actual
+            if (d.name === '订单交付周期') detailsMap.order_delivery_cycle = d.actual
+            if (d.name === '物流费用率') detailsMap.logistics_cost_rate = d.actual
+            if (d.name === '库存损耗率') detailsMap.inventory_loss_rate = d.actual
+            if (d.name === '库存周转率') detailsMap.inventory_turnover = d.actual
+          })
+        }
+        return {
+          month: item.month,
+          order_fulfillment_rate: detailsMap.order_fulfillment_rate || 0,
+          incoming_quality_rate: detailsMap.incoming_quality_rate || 0,
+          order_delivery_cycle: detailsMap.order_delivery_cycle || 0,
+          logistics_cost_rate: detailsMap.logistics_cost_rate || 0,
+          inventory_loss_rate: detailsMap.inventory_loss_rate || 0,
+          inventory_turnover: detailsMap.inventory_turnover || 0,
+          total_score: item.total_score,
+          level: item.level,
+          color: item.total_score >= 80 ? '#52c41a' : item.total_score >= 70 ? '#faad14' : '#ff4d4f'
+        }
+      })
+      updateCharts()
+    } else {
+      console.error('获取报表数据失败:', result.error)
+      ElMessage.error('获取绩效报表失败')
+    }
   } catch (error) {
     console.error('获取报表数据失败:', error)
-    // 使用默认数据
-    reportData.value = [
-      { month: '2025-08', order_fulfillment_rate: 92.1, incoming_quality_rate: 87.7, order_delivery_cycle: 3.2, logistics_cost_rate: 5.71, inventory_loss_rate: 2.6, inventory_turnover: 7.95, total_score: 76.8, level: '合格', color: '#faad14' },
-      { month: '2025-09', order_fulfillment_rate: 92.7, incoming_quality_rate: 90.4, order_delivery_cycle: 2.5, logistics_cost_rate: 5.95, inventory_loss_rate: 2.4, inventory_turnover: 8.62, total_score: 79.2, level: '合格', color: '#faad14' },
-      { month: '2025-10', order_fulfillment_rate: 92.6, incoming_quality_rate: 93.5, order_delivery_cycle: 2.8, logistics_cost_rate: 5.38, inventory_loss_rate: 2.9, inventory_turnover: 8.07, total_score: 78.5, level: '合格', color: '#faad14' },
-      { month: '2025-11', order_fulfillment_rate: 93.8, incoming_quality_rate: 86.7, order_delivery_cycle: 2.4, logistics_cost_rate: 5.88, inventory_loss_rate: 2.9, inventory_turnover: 8.90, total_score: 77.9, level: '合格', color: '#faad14' },
-      { month: '2025-12', order_fulfillment_rate: 93.3, incoming_quality_rate: 89.7, order_delivery_cycle: 2.4, logistics_cost_rate: 5.51, inventory_loss_rate: 2.4, inventory_turnover: 9.43, total_score: 80.1, level: '良好', color: '#52c41a' },
-      { month: '2026-01', order_fulfillment_rate: 93.2, incoming_quality_rate: 89.6, order_delivery_cycle: 2.7, logistics_cost_rate: 5.86, inventory_loss_rate: 2.8, inventory_turnover: 8.35, total_score: 78.6, level: '合格', color: '#faad14' }
-    ]
-    updateCharts()
+    ElMessage.error('获取绩效报表失败')
   }
 }
 
-// 获取KPI定义
-const fetchKPIDefinitions = async () => {
-  try {
-    const res = await axios.get(`${API_BASE}/kpi/definitions`)
-    kpiDefinitions.value = Object.entries(res.data).map(([key, value]) => ({
-      key,
-      ...value
-    }))
-  } catch (error) {
-    console.error('获取KPI定义失败:', error)
-    kpiDefinitions.value = [
-      { key: 'order_fulfillment_rate', name: '订单履约率', dimension: '可靠性', weight: 0.20, unit: '%', red_line: 85, baseline: 93, challenge: 96 },
-      { key: 'incoming_quality_rate', name: '来料合格率', dimension: '可靠性', weight: 0.15, unit: '%', red_line: 80, baseline: 89, challenge: 94 },
-      { key: 'order_delivery_cycle', name: '订单交付周期', dimension: '响应性', weight: 0.15, unit: '天', red_line: 4.0, baseline: 2.7, challenge: 2.3 },
-      { key: 'logistics_cost_rate', name: '物流费用率', dimension: '成本', weight: 0.18, unit: '%', red_line: 8.0, baseline: 5.8, challenge: 5.0 },
-      { key: 'inventory_loss_rate', name: '库存损耗率', dimension: '成本', weight: 0.12, unit: '%', red_line: 5.0, baseline: 2.6, challenge: 2.0 },
-      { key: 'inventory_turnover', name: '库存周转率', dimension: '资产管理', weight: 0.20, unit: '次/年', red_line: 6.0, baseline: 8.9, challenge: 10.0 }
-    ]
-  }
-}
-
-// 获取KPI趋势数据
-const fetchKPITrend = async () => {
-  try {
-    const res = await axios.get(`${API_BASE}/kpi/trends`, {
-      params: { kpi_key: selectedKPI.value, limit: 6 }
-    })
-    kpiTrendData.value = res.data.trends
-    updateKPIChart()
-  } catch (error) {
-    console.error('获取KPI趋势失败:', error)
-  }
+// 获取KPI定义（本地配置）
+const initKPIDefinitions = () => {
+  kpiDefinitions.value = [
+    { key: 'order_fulfillment_rate', name: '订单履约率', dimension: '可靠性', weight: 0.20, unit: '%', red_line: 85, baseline: 93, challenge: 96 },
+    { key: 'incoming_quality_rate', name: '来料合格率', dimension: '可靠性', weight: 0.15, unit: '%', red_line: 80, baseline: 89, challenge: 94 },
+    { key: 'order_delivery_cycle', name: '订单交付周期', dimension: '响应性', weight: 0.15, unit: '天', red_line: 4.0, baseline: 2.7, challenge: 2.3 },
+    { key: 'logistics_cost_rate', name: '物流费用率', dimension: '成本', weight: 0.18, unit: '%', red_line: 8.0, baseline: 5.8, challenge: 5.0 },
+    { key: 'inventory_loss_rate', name: '库存损耗率', dimension: '成本', weight: 0.12, unit: '%', red_line: 5.0, baseline: 2.6, challenge: 2.0 },
+    { key: 'inventory_turnover', name: '库存周转率', dimension: '资产管理', weight: 0.20, unit: '次/年', red_line: 6.0, baseline: 8.9, challenge: 10.0 }
+  ]
 }
 
 // 初始化图表
@@ -398,8 +394,9 @@ const updateScoreChart = () => {
     },
     yAxis: {
       type: 'value',
-      min: 70,
+      min: 0,
       max: 100,
+      interval: 20,
       axisLabel: { formatter: '{value}分' }
     },
     series: [{
@@ -419,15 +416,16 @@ const updateScoreChart = () => {
       },
       markLine: {
         silent: true,
+        symbol: 'none',
         data: [
-          { yAxis: 80, label: { formatter: '良好线', position: 'end' }, lineStyle: { color: '#52c41a', type: 'dashed' } },
-          { yAxis: 70, label: { formatter: '合格线', position: 'end' }, lineStyle: { color: '#faad14', type: 'dashed' } }
+          { yAxis: 80, label: { formatter: '良好', position: 'insideEndTop', fontSize: 11, color: '#52c41a' }, lineStyle: { color: '#52c41a', type: 'dashed' } },
+          { yAxis: 60, label: { formatter: '合格', position: 'insideEndTop', fontSize: 11, color: '#faad14' }, lineStyle: { color: '#faad14', type: 'dashed' } }
         ]
       }
     }]
   }
 
-  scoreChart.setOption(option)
+  scoreChart.setOption(option, { notMerge: true })
 }
 
 // 更新维度对比图
@@ -436,20 +434,54 @@ const updateDimensionChart = () => {
 
   const months = reportData.value.map(d => formatMonth(d.month))
 
-  // 计算各维度得分（简化处理）
-  const dimensions = {
-    '可靠性': reportData.value.map(d => ((d.order_fulfillment_rate - 85) / 11 * 40 + 60 + (d.incoming_quality_rate - 80) / 14 * 40 + 60) / 2),
-    '响应性': reportData.value.map(d => d.order_delivery_cycle <= 2.3 ? 100 : d.order_delivery_cycle <= 2.7 ? 85 : 70),
-    '成本': reportData.value.map(d => ((8 - d.logistics_cost_rate) / 3 * 40 + 60 + (5 - d.inventory_loss_rate) / 3 * 40 + 60) / 2),
-    '资产管理': reportData.value.map(d => d.inventory_turnover >= 10 ? 100 : d.inventory_turnover >= 8.9 ? 85 : 75)
+  // 计算单个KPI得分（基于红线-基准-挑战值区间）
+  const calcScore = (actual, redLine, baseline, challenge, higherIsBetter = true) => {
+    if (actual === 0 || actual === undefined) return 70 // 无数据时给默认分
+    if (higherIsBetter) {
+      if (actual >= challenge) return 100
+      if (actual >= baseline) return 80 + (actual - baseline) / (challenge - baseline) * 20
+      if (actual >= redLine) return 60 + (actual - redLine) / (baseline - redLine) * 20
+      return 60
+    } else {
+      // 越低越好（如费用率、损耗率、交付周期）
+      if (actual <= challenge) return 100
+      if (actual <= baseline) return 80 + (baseline - actual) / (baseline - challenge) * 20
+      if (actual <= redLine) return 60 + (redLine - actual) / (redLine - baseline) * 20
+      return 60
+    }
   }
 
-  const colors = ['#1890ff', '#52c41a', '#faad14', '#722ed1']
-  const series = Object.entries(dimensions).map(([name, data], index) => ({
+  // 计算各维度得分
+  const allDimensions = {
+    '可靠性': reportData.value.map(d => {
+      const s1 = calcScore(d.order_fulfillment_rate, 85, 93, 96, true)
+      const s2 = calcScore(d.incoming_quality_rate, 80, 89, 94, true)
+      return Math.round((s1 + s2) / 2)
+    }),
+    '响应性': reportData.value.map(d => {
+      return Math.round(calcScore(d.order_delivery_cycle, 4.0, 2.7, 2.3, false))
+    }),
+    '成本': reportData.value.map(d => {
+      const s1 = calcScore(d.logistics_cost_rate, 8.0, 5.8, 5.0, false)
+      const s2 = calcScore(d.inventory_loss_rate, 5.0, 2.6, 2.0, false)
+      return Math.round((s1 + s2) / 2)
+    }),
+    '资产管理': reportData.value.map(d => {
+      return Math.round(calcScore(d.inventory_turnover, 6.0, 8.9, 10.0, true))
+    })
+  }
+
+  // 根据选择过滤维度
+  const dimensions = selectedDimension.value === 'all'
+    ? allDimensions
+    : { [selectedDimension.value]: allDimensions[selectedDimension.value] }
+
+  const colorMap = { '可靠性': '#1890ff', '响应性': '#52c41a', '成本': '#faad14', '资产管理': '#722ed1' }
+  const series = Object.entries(dimensions).map(([name, data]) => ({
     name,
     type: 'bar',
     data: data.map(v => Math.round(v)),
-    itemStyle: { color: colors[index] },
+    itemStyle: { color: colorMap[name] },
     barGap: '10%'
   }))
 
@@ -475,14 +507,15 @@ const updateDimensionChart = () => {
     },
     yAxis: {
       type: 'value',
-      min: 60,
+      min: 0,
       max: 100,
+      interval: 20,
       axisLabel: { formatter: '{value}分' }
     },
     series
   }
 
-  dimensionChart.setOption(option)
+  dimensionChart.setOption(option, { notMerge: true })
 }
 
 // 更新KPI趋势图
@@ -494,6 +527,14 @@ const updateKPIChart = () => {
 
   const months = reportData.value.map(d => formatMonth(d.month))
   const values = reportData.value.map(d => d[selectedKPI.value])
+
+  // 计算Y轴范围，确保包含所有参考线
+  const allValues = [...values, kpiInfo.red_line, kpiInfo.baseline, kpiInfo.challenge]
+  const minVal = Math.min(...allValues)
+  const maxVal = Math.max(...allValues)
+  const padding = (maxVal - minVal) * 0.15
+  const yMin = Math.max(0, Math.floor((minVal - padding) / 5) * 5)
+  const yMax = Math.ceil((maxVal + padding) / 5) * 5
 
   const option = {
     tooltip: {
@@ -516,6 +557,9 @@ const updateKPIChart = () => {
     },
     yAxis: {
       type: 'value',
+      min: yMin,
+      max: yMax,
+      splitNumber: 4,
       axisLabel: { formatter: `{value}${kpiInfo.unit}` }
     },
     series: [{
@@ -530,14 +574,15 @@ const updateKPIChart = () => {
       markLine: {
         silent: true,
         data: [
-          { yAxis: kpiInfo.baseline, label: { formatter: '基准值', position: 'end' }, lineStyle: { color: '#faad14', type: 'dashed' } },
-          { yAxis: kpiInfo.challenge, label: { formatter: '挑战值', position: 'end' }, lineStyle: { color: '#52c41a', type: 'dashed' } }
+          { yAxis: kpiInfo.red_line, label: { formatter: '红线', position: 'end' }, lineStyle: { color: '#ff4d4f', type: 'dashed' } },
+          { yAxis: kpiInfo.baseline, label: { formatter: '基准', position: 'end' }, lineStyle: { color: '#faad14', type: 'dashed' } },
+          { yAxis: kpiInfo.challenge, label: { formatter: '挑战', position: 'end' }, lineStyle: { color: '#52c41a', type: 'dashed' } }
         ]
       }
     }]
   }
 
-  kpiTrendChart.setOption(option)
+  kpiTrendChart.setOption(option, { notMerge: true })
 }
 
 const updateChart = () => {
@@ -575,11 +620,14 @@ const handleResize = () => {
 }
 
 onMounted(async () => {
-  await fetchKPIDefinitions()
+  initKPIDefinitions()
   await fetchReportData()
   await nextTick()
-  initCharts()
-  updateCharts()
+  // 延迟初始化图表，确保DOM已渲染完成
+  setTimeout(() => {
+    initCharts()
+    updateCharts()
+  }, 100)
   window.addEventListener('resize', handleResize)
 })
 
@@ -638,10 +686,13 @@ onUnmounted(() => {
 
 .chart-card {
   min-height: 350px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .chart-container {
   height: 280px;
+  width: 100%;
 }
 
 .card-title {
@@ -788,7 +839,7 @@ onUnmounted(() => {
   color: #333;
 }
 
-@media (max-width: 1400px) {
+@media (max-width: 1000px) {
   .chart-grid {
     grid-template-columns: 1fr;
   }

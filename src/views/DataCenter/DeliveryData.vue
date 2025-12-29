@@ -153,7 +153,7 @@
     </el-card>
 
     <!-- 导出对话框 -->
-    <el-dialog v-model="exportDialogVisible" title="导出Excel" width="500px">
+    <el-dialog v-model="exportDialogVisible" title="导出Excel" width="520px">
       <div class="export-dialog-content">
         <div class="export-tip">请选择要导出的字段：</div>
         <el-checkbox-group v-model="exportFields">
@@ -257,8 +257,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, ArrowRight, Edit, Delete, Plus } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
-
-const API_BASE = 'http://localhost:8000/api/v1'
+import { dbAPI } from '@/api/db'
 const SYSTEM_DATE = new Date('2026-01-22')
 
 const loading = ref(false)
@@ -313,16 +312,21 @@ const pagination = reactive({ page: 1, pageSize: 20, total: 0 })
 const allFieldsConfig = [
   { key: '订单编号', label: '订单编号' },
   { key: '客户名称', label: '客户名称' },
+  { key: '商品名称', label: '商品名称' },
+  { key: '订单数量', label: '订单数量' },
+  { key: '签收数量', label: '签收数量' },
   { key: '客户区域', label: '客户区域' },
   { key: '发货仓库', label: '发货仓库' },
   { key: '车辆类型', label: '车辆类型' },
   { key: '司机姓名', label: '司机姓名' },
+  { key: '下单时间', label: '下单时间' },
   { key: '发车时间', label: '发车时间' },
   { key: '承诺时间', label: '承诺时间' },
   { key: '实际到达', label: '实际到达' },
   { key: '配送距离', label: '配送距离' },
   { key: '运费', label: '运费' },
   { key: '配送状态', label: '配送状态' },
+  { key: '签收状态', label: '签收状态' },
   { key: '时效评价', label: '时效评价' }
 ]
 
@@ -358,26 +362,35 @@ function handleDateRangeChange(value) {
 
 async function fetchStats() {
   try {
-    const params = new URLSearchParams()
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    const response = await fetch(`${API_BASE}/deliveries/summary?${params}`)
-    Object.assign(stats, await response.json())
+    const params = {
+      start_date: filters.startDate || undefined,
+      end_date: filters.endDate || undefined
+    }
+    const result = await dbAPI.getDeliveriesSummary(params)
+    if (result.success) {
+      Object.assign(stats, result.data)
+    }
   } catch (error) { console.error('获取配送统计失败:', error) }
 }
 
 async function fetchData() {
   loading.value = true
   try {
-    const params = new URLSearchParams({ page: pagination.page.toString(), page_size: pagination.pageSize.toString() })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    if (filters.status) params.append('status', filters.status)
-    if (filters.vehicleType) params.append('vehicle_type', filters.vehicleType)
-    const response = await fetch(`${API_BASE}/deliveries?${params}`)
-    const data = await response.json()
-    tableData.value = data.items
-    pagination.total = data.total
+    const params = {
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      start_date: filters.startDate || undefined,
+      end_date: filters.endDate || undefined,
+      status: filters.status || undefined,
+      vehicle_type: filters.vehicleType || undefined
+    }
+    const result = await dbAPI.getDeliveriesWithDetails(params)
+    if (result.success) {
+      tableData.value = result.data.items
+      pagination.total = result.data.total
+    } else {
+      ElMessage.error(result.error || '获取数据失败')
+    }
   } catch (error) { console.error('获取配送记录失败:', error); ElMessage.error('获取数据失败') }
   finally { loading.value = false }
 }
@@ -388,17 +401,30 @@ function handleSizeChange() { pagination.page = 1; fetchData() }
 function handleReset() { filters.dateRange = '90'; filters.status = ''; filters.vehicleType = ''; handleDateRangeChange('90'); handleSearch() }
 
 async function handleExport() {
-  if (exportFields.value.length === 0) { ElMessage.warning('请至少选择一个导出字段'); return }
+  if (exportFields.value.length === 0) {
+    ElMessage.warning('请至少选择一个导出字段')
+    return
+  }
   exporting.value = true
   try {
-    const params = new URLSearchParams({ page: '1', page_size: '9999' })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    if (filters.status) params.append('status', filters.status)
-    if (filters.vehicleType) params.append('vehicle_type', filters.vehicleType)
-    const response = await fetch(`${API_BASE}/deliveries?${params}`)
-    const data = await response.json()
-    const exportData = data.items.map(item => { const row = {}; exportFields.value.forEach(field => { row[field] = item[field] }); return row })
+    const params = {
+      page: 1,
+      page_size: 9999,
+      start_date: filters.startDate || undefined,
+      end_date: filters.endDate || undefined,
+      status: filters.status || undefined,
+      vehicle_type: filters.vehicleType || undefined
+    }
+    const result = await dbAPI.getDeliveriesWithDetails(params)
+    if (!result.success) {
+      ElMessage.error(result.error || '获取数据失败')
+      return
+    }
+    const exportData = result.data.items.map(item => {
+      const row = {}
+      exportFields.value.forEach(field => { row[field] = item[field] })
+      return row
+    })
     const wb = XLSX.utils.book_new()
     const ws = XLSX.utils.json_to_sheet(exportData)
     ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))
@@ -406,16 +432,21 @@ async function handleExport() {
     XLSX.writeFile(wb, `物流配送_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
     exportDialogVisible.value = false
     ElMessage.success('导出成功')
-  } catch (error) { console.error('导出失败:', error); ElMessage.error('导出失败') }
-  finally { exporting.value = false }
+  } catch (error) {
+    console.error('导出失败:', error)
+    ElMessage.error('导出失败')
+  } finally {
+    exporting.value = false
+  }
 }
 
 // ==================== 配送编辑/删除 ====================
 async function fetchCustomers() {
   try {
-    const response = await fetch(`${API_BASE}/customers?page_size=1000`)
-    const data = await response.json()
-    customerList.value = data.items || []
+    const result = await dbAPI.getCustomers({ page_size: 1000 })
+    if (result.success) {
+      customerList.value = result.data.items || []
+    }
   } catch (error) {
     console.error('获取客户列表失败:', error)
   }
@@ -471,24 +502,19 @@ async function handleSubmit() {
     if (!valid) return
     submitting.value = true
     try {
-      const url = isCreating.value
-        ? `${API_BASE}/deliveries`
-        : `${API_BASE}/deliveries/${editingId.value}`
-      const method = isCreating.value ? 'POST' : 'PUT'
-
-      const response = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      })
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || (isCreating.value ? '创建成功' : '更新成功'))
+      let result
+      if (isCreating.value) {
+        result = await dbAPI.createDelivery(formData)
+      } else {
+        result = await dbAPI.updateDelivery(editingId.value, formData)
+      }
+      if (result.success) {
+        ElMessage.success(isCreating.value ? '创建成功' : '更新成功')
         editDialogVisible.value = false
         fetchData()
         fetchStats()
       } else {
-        ElMessage.error(result.detail || (isCreating.value ? '创建失败' : '更新失败'))
+        ElMessage.error(result.error || (isCreating.value ? '创建失败' : '更新失败'))
       }
     } catch (error) {
       console.error('操作失败:', error)
@@ -506,14 +532,13 @@ function handleDelete(row) {
     type: 'warning'
   }).then(async () => {
     try {
-      const response = await fetch(`${API_BASE}/deliveries/${row.id}`, { method: 'DELETE' })
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || '删除成功')
+      const result = await dbAPI.deleteDelivery(row.id)
+      if (result.success) {
+        ElMessage.success('删除成功')
         fetchData()
         fetchStats()
       } else {
-        ElMessage.error(result.detail || '删除失败')
+        ElMessage.error(result.error || '删除失败')
       }
     } catch (error) {
       console.error('删除失败:', error)

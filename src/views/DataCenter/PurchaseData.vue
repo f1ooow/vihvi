@@ -191,7 +191,7 @@
         <el-table-column v-if="displayFields.includes('采购金额(元)')" prop="采购金额(元)" label="采购金额(元)" min-width="120" align="right">
           <template #default="{ row }">{{ formatCurrency(row['采购金额(元)']) }}</template>
         </el-table-column>
-        <el-table-column v-if="displayFields.includes('预计到货日')" prop="预计到货日" label="预计到货" min-width="110" />
+        <el-table-column v-if="displayFields.includes('到货日期')" prop="到货日期" label="到货日期" min-width="110" />
         <el-table-column v-if="displayFields.includes('验收结果')" prop="验收结果" label="验收结果" min-width="100" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.验收结果" size="small" :type="getInspectionType(row.验收结果)">{{ row.验收结果 }}</el-tag>
@@ -233,7 +233,7 @@
             <el-tag :type="getStatusType(row.status)" size="small">{{ row.status }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="arrival_date" label="预计到货" width="120" />
+        <el-table-column prop="arrival_date" label="到货日期" width="120" />
         <el-table-column label="操作" width="160" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="showOrderDetail(row)">详情</el-button>
@@ -273,7 +273,7 @@
           <el-descriptions-item label="供应商">{{ currentOrder.supplier_name }}</el-descriptions-item>
           <el-descriptions-item label="供应商类别">{{ currentOrder.supplier_category }}</el-descriptions-item>
           <el-descriptions-item label="采购日期">{{ currentOrder.order_date }}</el-descriptions-item>
-          <el-descriptions-item label="预计到货">{{ currentOrder.arrival_date }}</el-descriptions-item>
+          <el-descriptions-item label="到货日期">{{ currentOrder.arrival_date }}</el-descriptions-item>
           <el-descriptions-item label="采购金额" :span="2">
             <span class="amount-highlight">{{ formatCurrency(currentOrder.total_amount) }}</span>
           </el-descriptions-item>
@@ -301,49 +301,49 @@
     </el-dialog>
 
     <!-- 导出字段选择对话框 -->
-    <el-dialog v-model="exportDialogVisible" title="导出Excel" width="500px">
+    <el-dialog v-model="exportDialogVisible" title="导出Excel" width="520px">
       <div class="export-dialog-content">
         <div class="export-tip">请选择要导出的字段：</div>
         <el-checkbox-group v-model="exportFields">
-          <template v-if="activeTab === 'items'">
-            <div class="export-field-group">
-              <div class="export-group-title">基础信息</div>
-              <el-checkbox label="采购日期">采购日期</el-checkbox>
-              <el-checkbox label="采购单号">采购单号</el-checkbox>
-              <el-checkbox label="供应商">供应商</el-checkbox>
-            </div>
-            <div class="export-field-group">
-              <div class="export-group-title">商品信息</div>
-              <el-checkbox label="产品编码">产品编码</el-checkbox>
-              <el-checkbox label="一级类目">一级类目</el-checkbox>
-              <el-checkbox label="二级类目">二级类目</el-checkbox>
-              <el-checkbox label="产品名称">产品名称</el-checkbox>
-              <el-checkbox label="单位">单位</el-checkbox>
-            </div>
-            <div class="export-field-group">
-              <div class="export-group-title">采购数据</div>
-              <el-checkbox label="采购数量">采购数量</el-checkbox>
-              <el-checkbox label="单价(元)">单价</el-checkbox>
-              <el-checkbox label="采购金额(元)">采购金额</el-checkbox>
-            </div>
-            <div class="export-field-group">
-              <div class="export-group-title">验收信息</div>
-              <el-checkbox label="验收结果">验收结果</el-checkbox>
-              <el-checkbox label="合格数量">合格数量</el-checkbox>
-              <el-checkbox label="不合格数量">不合格数量</el-checkbox>
-            </div>
-          </template>
-          <template v-else>
-            <el-checkbox label="order_no">采购单号</el-checkbox>
-            <el-checkbox label="supplier_name">供应商</el-checkbox>
-            <el-checkbox label="supplier_category">供应商类别</el-checkbox>
-            <el-checkbox label="order_date">采购日期</el-checkbox>
-            <el-checkbox label="total_amount">采购金额</el-checkbox>
-            <el-checkbox label="status">订单状态</el-checkbox>
-            <el-checkbox label="arrival_date">预计到货</el-checkbox>
-          </template>
-        </el-checkbox-group>
-        <div class="export-summary">已选择 {{ exportFields.length }} 个字段，共 {{ pagination.total }} 条数据</div>
+            <template v-if="activeTab === 'items'">
+              <div class="export-field-group">
+                <div class="export-group-title">基础信息</div>
+                <el-checkbox label="采购日期">采购日期</el-checkbox>
+                <el-checkbox label="采购单号">采购单号</el-checkbox>
+                <el-checkbox label="供应商">供应商</el-checkbox>
+              </div>
+              <div class="export-field-group">
+                <div class="export-group-title">商品信息</div>
+                <el-checkbox label="产品编码">产品编码</el-checkbox>
+                <el-checkbox label="一级类目">一级类目</el-checkbox>
+                <el-checkbox label="二级类目">二级类目</el-checkbox>
+                <el-checkbox label="产品名称">产品名称</el-checkbox>
+                <el-checkbox label="单位">单位</el-checkbox>
+              </div>
+              <div class="export-field-group">
+                <div class="export-group-title">采购数据</div>
+                <el-checkbox label="采购数量">采购数量</el-checkbox>
+                <el-checkbox label="单价(元)">单价</el-checkbox>
+                <el-checkbox label="采购金额(元)">采购金额</el-checkbox>
+              </div>
+              <div class="export-field-group">
+                <div class="export-group-title">验收信息</div>
+                <el-checkbox label="验收结果">验收结果</el-checkbox>
+                <el-checkbox label="合格数量">合格数量</el-checkbox>
+                <el-checkbox label="不合格数量">不合格数量</el-checkbox>
+              </div>
+            </template>
+            <template v-else>
+              <el-checkbox label="order_no">采购单号</el-checkbox>
+              <el-checkbox label="supplier_name">供应商</el-checkbox>
+              <el-checkbox label="supplier_category">供应商类别</el-checkbox>
+              <el-checkbox label="order_date">采购日期</el-checkbox>
+              <el-checkbox label="total_amount">采购金额</el-checkbox>
+              <el-checkbox label="status">订单状态</el-checkbox>
+              <el-checkbox label="arrival_date">到货日期</el-checkbox>
+            </template>
+          </el-checkbox-group>
+          <div class="export-summary">已选择 {{ exportFields.length }} 个字段，共 {{ pagination.total }} 条数据</div>
       </div>
       <template #footer>
         <el-button @click="selectAllExportFields">全选</el-button>
@@ -386,7 +386,7 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="预计到货">
+            <el-form-item label="到货日期">
               <el-date-picker v-model="orderFormData.arrival_date" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" style="width: 100%" />
             </el-form-item>
           </el-col>
@@ -464,8 +464,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, ArrowRight, Edit, Delete, Plus } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
-
-const API_BASE = 'http://localhost:8000/api/v1'
+import { dbAPI } from '@/api/db'
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -535,7 +534,7 @@ const allItemFieldsConfig = [
   { key: '采购数量', label: '采购数量' },
   { key: '单价(元)', label: '单价' },
   { key: '采购金额(元)', label: '采购金额' },
-  { key: '预计到货日', label: '预计到货' },
+  { key: '到货日期', label: '到货日期' },
   { key: '验收结果', label: '验收结果' },
   { key: '合格数量', label: '合格数量' },
   { key: '不合格数量', label: '不合格数量' }
@@ -548,7 +547,7 @@ const allOrderFieldsConfig = [
   { key: 'order_date', label: '采购日期' },
   { key: 'total_amount', label: '采购金额' },
   { key: 'status', label: '订单状态' },
-  { key: 'arrival_date', label: '预计到货' }
+  { key: 'arrival_date', label: '到货日期' }
 ]
 
 const defaultItemFields = ['采购日期', '供应商', '一级类目', '产品名称', '采购数量', '单价(元)', '采购金额(元)', '验收结果']
@@ -629,12 +628,14 @@ function handleTabChange() {
 
 async function fetchItemsStats() {
   try {
-    const params = new URLSearchParams()
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    const response = await fetch(`${API_BASE}/purchases/items/summary?${params}`)
-    const data = await response.json()
-    Object.assign(itemsStats, data)
+    const params = {
+      start_date: filters.startDate,
+      end_date: filters.endDate
+    }
+    const result = await dbAPI.getPurchaseItemsSummary(params)
+    if (result.success) {
+      Object.assign(itemsStats, result.data)
+    }
   } catch (error) {
     console.error('获取采购统计失败:', error)
   }
@@ -642,12 +643,14 @@ async function fetchItemsStats() {
 
 async function fetchOrderStats() {
   try {
-    const params = new URLSearchParams()
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    const response = await fetch(`${API_BASE}/purchases/statistics?${params}`)
-    const data = await response.json()
-    Object.assign(orderStats, data)
+    const params = {
+      start_date: filters.startDate,
+      end_date: filters.endDate
+    }
+    const result = await dbAPI.getPurchaseOrderStatistics(params)
+    if (result.success) {
+      Object.assign(orderStats, result.data)
+    }
   } catch (error) {
     console.error('获取订单统计失败:', error)
   }
@@ -656,15 +659,21 @@ async function fetchOrderStats() {
 async function fetchItems() {
   loading.value = true
   try {
-    const params = new URLSearchParams({ page: pagination.page.toString(), page_size: pagination.pageSize.toString() })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    if (filters.category) params.append('category', filters.category)
-    if (filters.inspectionResult) params.append('inspection_result', filters.inspectionResult)
-    const response = await fetch(`${API_BASE}/purchases/items?${params}`)
-    const data = await response.json()
-    itemsData.value = data.items
-    pagination.total = data.total
+    const params = {
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      start_date: filters.startDate,
+      end_date: filters.endDate,
+      category: filters.category,
+      inspection_result: filters.inspectionResult
+    }
+    const result = await dbAPI.getPurchaseItems(params)
+    if (result.success) {
+      itemsData.value = result.data.items
+      pagination.total = result.data.total
+    } else {
+      ElMessage.error('获取数据失败')
+    }
   } catch (error) {
     console.error('获取采购明细失败:', error)
     ElMessage.error('获取数据失败')
@@ -676,14 +685,20 @@ async function fetchItems() {
 async function fetchOrders() {
   loading.value = true
   try {
-    const params = new URLSearchParams({ page: pagination.page.toString(), page_size: pagination.pageSize.toString() })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    if (filters.status) params.append('status', filters.status)
-    const response = await fetch(`${API_BASE}/purchases/orders?${params}`)
-    const data = await response.json()
-    ordersData.value = data.items
-    pagination.total = data.total
+    const params = {
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      start_date: filters.startDate,
+      end_date: filters.endDate,
+      status: filters.status
+    }
+    const result = await dbAPI.getPurchaseOrdersWithSupplier(params)
+    if (result.success) {
+      ordersData.value = result.data.items
+      pagination.total = result.data.total
+    } else {
+      ElMessage.error('获取数据失败')
+    }
   } catch (error) {
     console.error('获取采购订单失败:', error)
     ElMessage.error('获取数据失败')
@@ -727,10 +742,15 @@ function handleReset() {
 
 async function showOrderDetail(row) {
   try {
-    const response = await fetch(`${API_BASE}/purchases/orders/${row.id}`)
-    currentOrder.value = await response.json()
-    detailDialogVisible.value = true
+    const result = await dbAPI.getPurchaseOrderById(row.id)
+    if (result.success) {
+      currentOrder.value = result.data
+      detailDialogVisible.value = true
+    } else {
+      ElMessage.error('获取订单详情失败')
+    }
   } catch (error) {
+    console.error('获取订单详情失败:', error)
     ElMessage.error('获取订单详情失败')
   }
 }
@@ -742,15 +762,21 @@ async function handleExport() {
   }
   exporting.value = true
   try {
-    const params = new URLSearchParams({ page: '1', page_size: '9999' })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
     if (activeTab.value === 'items') {
-      if (filters.category) params.append('category', filters.category)
-      if (filters.inspectionResult) params.append('inspection_result', filters.inspectionResult)
-      const response = await fetch(`${API_BASE}/purchases/items?${params}`)
-      const data = await response.json()
-      const exportData = data.items.map(item => {
+      const params = {
+        page: 1,
+        page_size: 9999,
+        start_date: filters.startDate,
+        end_date: filters.endDate,
+        category: filters.category,
+        inspection_result: filters.inspectionResult
+      }
+      const result = await dbAPI.getPurchaseItems(params)
+      if (!result.success) {
+        ElMessage.error('获取数据失败')
+        return
+      }
+      const exportData = result.data.items.map(item => {
         const row = {}
         exportFields.value.forEach(field => { row[field] = item[field] })
         return row
@@ -761,11 +787,20 @@ async function handleExport() {
       XLSX.utils.book_append_sheet(wb, ws, '采购商品明细')
       XLSX.writeFile(wb, `采购商品明细_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
     } else {
-      if (filters.status) params.append('status', filters.status)
-      const response = await fetch(`${API_BASE}/purchases/orders?${params}`)
-      const data = await response.json()
-      const fieldMap = { order_no: '采购单号', supplier_name: '供应商', supplier_category: '供应商类别', order_date: '采购日期', total_amount: '采购金额', status: '订单状态', arrival_date: '预计到货' }
-      const exportData = data.items.map(item => {
+      const params = {
+        page: 1,
+        page_size: 9999,
+        start_date: filters.startDate,
+        end_date: filters.endDate,
+        status: filters.status
+      }
+      const result = await dbAPI.getPurchaseOrdersWithSupplier(params)
+      if (!result.success) {
+        ElMessage.error('获取数据失败')
+        return
+      }
+      const fieldMap = { order_no: '采购单号', supplier_name: '供应商', supplier_category: '供应商类别', order_date: '采购日期', total_amount: '采购金额', status: '订单状态', arrival_date: '到货日期' }
+      const exportData = result.data.items.map(item => {
         const row = {}
         exportFields.value.forEach(field => { row[fieldMap[field]] = item[field] })
         return row
@@ -791,9 +826,10 @@ async function handleExport() {
 // 获取供应商列表
 async function fetchSuppliers() {
   try {
-    const response = await fetch(`${API_BASE}/suppliers?page_size=100`)
-    const data = await response.json()
-    supplierList.value = data.items || []
+    const result = await dbAPI.getSuppliers({ page_size: 100 })
+    if (result.success) {
+      supplierList.value = result.data.items || []
+    }
   } catch (error) {
     console.error('获取供应商列表失败:', error)
   }
@@ -802,11 +838,12 @@ async function fetchSuppliers() {
 // 获取商品列表
 async function fetchProducts(keyword = '') {
   try {
-    const params = new URLSearchParams({ page_size: '50' })
-    if (keyword) params.append('keyword', keyword)
-    const response = await fetch(`${API_BASE}/products?${params}`)
-    const data = await response.json()
-    productList.value = data.items || []
+    const params = { page_size: 50 }
+    if (keyword) params.search = keyword
+    const result = await dbAPI.getProducts(params)
+    if (result.success) {
+      productList.value = result.data.items || []
+    }
   } catch (error) {
     console.error('获取商品列表失败:', error)
   }
@@ -816,10 +853,10 @@ async function fetchProducts(keyword = '') {
 async function searchProducts(query, index) {
   if (!query) return
   try {
-    const params = new URLSearchParams({ page_size: '20', keyword: query })
-    const response = await fetch(`${API_BASE}/products?${params}`)
-    const data = await response.json()
-    orderFormData.items[index].productOptions = data.items || []
+    const result = await dbAPI.getProducts({ page_size: 20, search: query })
+    if (result.success) {
+      orderFormData.items[index].productOptions = result.data.items || []
+    }
   } catch (error) {
     console.error('搜索商品失败:', error)
   }
@@ -876,8 +913,12 @@ function handleCreateOrder() {
 async function handleEditOrder(row) {
   editingOrderId.value = row.id
   try {
-    const response = await fetch(`${API_BASE}/purchases/orders/${row.id}`)
-    const order = await response.json()
+    const result = await dbAPI.getPurchaseOrderById(row.id)
+    if (!result.success) {
+      ElMessage.error('获取订单详情失败')
+      return
+    }
+    const order = result.data
 
     orderFormData.order_no = order.order_no
     orderFormData.supplier_id = order.supplier_id
@@ -925,40 +966,31 @@ async function handleSubmitOrder() {
         inspection_result: item.inspection_result
       }))
 
-      let response
+      let result
       if (editingOrderId.value) {
-        response = await fetch(`${API_BASE}/purchases/orders/${editingOrderId.value}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            order_date: orderFormData.order_date,
-            arrival_date: orderFormData.arrival_date,
-            status: orderFormData.status,
-            items: items
-          })
+        result = await dbAPI.updatePurchaseOrder(editingOrderId.value, {
+          order_date: orderFormData.order_date,
+          arrival_date: orderFormData.arrival_date,
+          status: orderFormData.status,
+          items: items
         })
       } else {
-        response = await fetch(`${API_BASE}/purchases/orders`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            supplier_id: orderFormData.supplier_id,
-            order_date: orderFormData.order_date,
-            arrival_date: orderFormData.arrival_date,
-            status: orderFormData.status,
-            items: items
-          })
+        result = await dbAPI.createPurchaseOrderWithItems({
+          supplier_id: orderFormData.supplier_id,
+          order_date: orderFormData.order_date,
+          arrival_date: orderFormData.arrival_date,
+          status: orderFormData.status,
+          items: items
         })
       }
 
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || '保存成功')
+      if (result.success) {
+        ElMessage.success(result.data.message || '保存成功')
         editOrderDialogVisible.value = false
         fetchOrders()
         fetchOrderStats()
       } else {
-        ElMessage.error(result.detail || '保存失败')
+        ElMessage.error(result.error || '保存失败')
       }
     } catch (error) {
       console.error('保存失败:', error)
@@ -976,14 +1008,13 @@ function handleDeleteOrder(row) {
     type: 'warning'
   }).then(async () => {
     try {
-      const response = await fetch(`${API_BASE}/purchases/orders/${row.id}`, { method: 'DELETE' })
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || '删除成功')
+      const result = await dbAPI.deletePurchaseOrder(row.id)
+      if (result.success) {
+        ElMessage.success(result.data.message || '删除成功')
         fetchOrders()
         fetchOrderStats()
       } else {
-        ElMessage.error(result.detail || '删除失败')
+        ElMessage.error(result.error || '删除失败')
       }
     } catch (error) {
       console.error('删除失败:', error)

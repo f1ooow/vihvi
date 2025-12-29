@@ -635,7 +635,7 @@ const MAP_CONFIG = {
   center: [24.5100, 117.6500],
   zoom: 14,
   minZoom: 12,
-  maxZoom: 18
+  maxZoom: 16  // 离线瓦片最大支持 zoom 16
 }
 
 // 区域配置
@@ -1123,8 +1123,14 @@ const initMap = () => {
     zoomControl: false
   })
 
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap'
+  // 使用本地离线瓦片（动态路径适配开发/生产环境）
+  const tileUrl = import.meta.env.BASE_URL + 'tiles/{z}/{x}/{y}.png'
+  L.tileLayer(tileUrl, {
+    attribution: '&copy; OpenStreetMap (离线)',
+    maxZoom: 16,
+    minZoom: 12,
+    // 当瓦片加载失败时显示灰色背景
+    errorTileUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88P9/PQAJrwN7kzaWbwAAAABJRU5ErkJggg=='
   }).addTo(map)
 
   // 初始化图层组

@@ -814,8 +814,13 @@ const initMap = () => {
     zoomControl: false
   })
 
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap'
+  // 使用本地离线瓦片（动态路径适配开发/生产环境）
+  const tileUrl = import.meta.env.BASE_URL + 'tiles/{z}/{x}/{y}.png'
+  L.tileLayer(tileUrl, {
+    attribution: '&copy; OpenStreetMap (离线)',
+    maxZoom: 16,
+    minZoom: 12,
+    errorTileUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN88P9/PQAJrwN7kzaWbwAAAABJRU5ErkJggg=='
   }).addTo(map)
 
   renderMapMarkers()

@@ -13,7 +13,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">费用记录数</div>
-        <div class="stat-value">{{ formatNumber(stats.expense_count) }}</div>
+        <div class="stat-value">{{ formatNumber(stats.record_count) }}</div>
         <div class="stat-trend">笔</div>
       </div>
       <div class="stat-card">
@@ -146,7 +146,7 @@
     </el-card>
 
     <!-- 导出对话框 -->
-    <el-dialog v-model="exportDialogVisible" title="导出Excel" width="500px">
+    <el-dialog v-model="exportDialogVisible" title="导出Excel" width="520px">
       <div class="export-dialog-content">
         <div class="export-tip">请选择要导出的字段：</div>
         <el-checkbox-group v-model="exportFields">
@@ -216,8 +216,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, ArrowRight, Plus, Edit, Delete } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
-
-const API_BASE = 'http://localhost:8000/api/v1'
+import { dbAPI } from '@/api/db'
 const SYSTEM_DATE = new Date('2026-01-22')
 
 const loading = ref(false)
@@ -250,7 +249,7 @@ const formRules = {
   approval_status: [{ required: true, message: '请选择审批状态', trigger: 'change' }]
 }
 
-const stats = reactive({ expense_count: 0, total_amount: 0, avg_amount: 0, pending_count: 0 })
+const stats = reactive({ record_count: 0, total_amount: 0, avg_amount: 0, pending_count: 0 })
 
 const filters = reactive({ dateRange: '90', startDate: '', endDate: '', expenseType: '', approvalStatus: '' })
 const pagination = reactive({ page: 1, pageSize: 20, total: 0 })
@@ -302,26 +301,35 @@ function handleDateRangeChange(value) {
 
 async function fetchStats() {
   try {
-    const params = new URLSearchParams()
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    const response = await fetch(`${API_BASE}/expenses/summary?${params}`)
-    Object.assign(stats, await response.json())
+    const params = {
+      start_date: filters.startDate || undefined,
+      end_date: filters.endDate || undefined
+    }
+    const result = await dbAPI.getExpensesSummary(params)
+    if (result.success) {
+      Object.assign(stats, result.data)
+    }
   } catch (error) { console.error('获取费用统计失败:', error) }
 }
 
 async function fetchData() {
   loading.value = true
   try {
-    const params = new URLSearchParams({ page: pagination.page.toString(), page_size: pagination.pageSize.toString() })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    if (filters.expenseType) params.append('expense_type', filters.expenseType)
-    if (filters.approvalStatus) params.append('approval_status', filters.approvalStatus)
-    const response = await fetch(`${API_BASE}/expenses?${params}`)
-    const data = await response.json()
-    tableData.value = data.items
-    pagination.total = data.total
+    const params = {
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      start_date: filters.startDate || undefined,
+      end_date: filters.endDate || undefined,
+      expense_type: filters.expenseType || undefined,
+      approval_status: filters.approvalStatus || undefined
+    }
+    const result = await dbAPI.getExpensesWithDetails(params)
+    if (result.success) {
+      tableData.value = result.data.items
+      pagination.total = result.data.total
+    } else {
+      ElMessage.error(result.error || '获取数据失败')
+    }
   } catch (error) { console.error('获取费用明细失败:', error); ElMessage.error('获取数据失败') }
   finally { loading.value = false }
 }
@@ -332,17 +340,26 @@ function handleSizeChange() { pagination.page = 1; fetchData() }
 function handleReset() { filters.dateRange = '90'; filters.expenseType = ''; filters.approvalStatus = ''; handleDateRangeChange('90'); handleSearch() }
 
 async function handleExport() {
-  if (exportFields.value.length === 0) { ElMessage.warning('请至少选择一个导出字段'); return }
+  if (exportFields.value.length === 0) {
+    ElMessage.warning('请至少选择一个导出字段')
+    return
+  }
   exporting.value = true
   try {
-    const params = new URLSearchParams({ page: '1', page_size: '9999' })
-    if (filters.startDate) params.append('start_date', filters.startDate)
-    if (filters.endDate) params.append('end_date', filters.endDate)
-    if (filters.expenseType) params.append('expense_type', filters.expenseType)
-    if (filters.approvalStatus) params.append('approval_status', filters.approvalStatus)
-    const response = await fetch(`${API_BASE}/expenses?${params}`)
-    const data = await response.json()
-    const exportData = data.items.map(item => { const row = {}; exportFields.value.forEach(field => { row[field] = item[field] }); return row })
+    const params = {
+      page: 1,
+      page_size: 9999,
+      start_date: filters.startDate || undefined,
+      end_date: filters.endDate || undefined,
+      expense_type: filters.expenseType || undefined,
+      approval_status: filters.approvalStatus || undefined
+    }
+    const result = await dbAPI.getExpensesWithDetails(params)
+    if (!result.success) {
+      ElMessage.error(result.error || '获取数据失败')
+      return
+    }
+    const exportData = result.data.items.map(item => { const row = {}; exportFields.value.forEach(field => { row[field] = item[field] }); return row })
     const wb = XLSX.utils.book_new()
     const ws = XLSX.utils.json_to_sheet(exportData)
     ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))
@@ -392,21 +409,19 @@ async function handleSubmit() {
     if (!valid) return
     submitting.value = true
     try {
-      const url = isEditing.value ? `${API_BASE}/expenses/${editingId.value}` : `${API_BASE}/expenses/`
-      const method = isEditing.value ? 'PUT' : 'POST'
-      const response = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      })
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || (isEditing.value ? '更新成功' : '创建成功'))
+      let result
+      if (isEditing.value) {
+        result = await dbAPI.updateExpense(editingId.value, formData)
+      } else {
+        result = await dbAPI.createExpense(formData)
+      }
+      if (result.success) {
+        ElMessage.success(isEditing.value ? '更新成功' : '创建成功')
         formDialogVisible.value = false
         fetchData()
         fetchStats()
       } else {
-        ElMessage.error(result.detail || '操作失败')
+        ElMessage.error(result.error || '操作失败')
       }
     } catch (error) {
       console.error('提交失败:', error)
@@ -424,14 +439,13 @@ function handleDelete(row) {
     type: 'warning'
   }).then(async () => {
     try {
-      const response = await fetch(`${API_BASE}/expenses/${row.id}`, { method: 'DELETE' })
-      const result = await response.json()
-      if (response.ok) {
-        ElMessage.success(result.message || '删除成功')
+      const result = await dbAPI.deleteExpense(row.id)
+      if (result.success) {
+        ElMessage.success('删除成功')
         fetchData()
         fetchStats()
       } else {
-        ElMessage.error(result.detail || '删除失败')
+        ElMessage.error(result.error || '删除失败')
       }
     } catch (error) {
       console.error('删除失败:', error)

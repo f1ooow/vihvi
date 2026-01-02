@@ -460,11 +460,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, ArrowRight, Edit, Delete, Plus } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
 import { dbAPI } from '@/api/db'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -597,11 +600,9 @@ function getInspectionType(result) {
   return { '合格': 'success', '部分合格': 'warning', '不合格': 'danger' }[result] || 'info'
 }
 
-const SYSTEM_DATE = new Date('2026-01-22')
-
 function calculateDateRange(days) {
-  const end = new Date(SYSTEM_DATE)
-  const start = new Date(SYSTEM_DATE)
+  const end = new Date(systemStore.systemDate)
+  const start = new Date(systemStore.systemDate)
   start.setDate(start.getDate() - days)
   return { startDate: start.toISOString().split('T')[0], endDate: end.toISOString().split('T')[0] }
 }
@@ -785,7 +786,7 @@ async function handleExport() {
       const ws = XLSX.utils.json_to_sheet(exportData)
       ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))
       XLSX.utils.book_append_sheet(wb, ws, '采购商品明细')
-      XLSX.writeFile(wb, `采购商品明细_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
+      XLSX.writeFile(wb, `采购商品明细_${systemStore.systemDateISO}.xlsx`)
     } else {
       const params = {
         page: 1,
@@ -809,7 +810,7 @@ async function handleExport() {
       const ws = XLSX.utils.json_to_sheet(exportData)
       ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))
       XLSX.utils.book_append_sheet(wb, ws, '采购订单')
-      XLSX.writeFile(wb, `采购订单_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
+      XLSX.writeFile(wb, `采购订单_${systemStore.systemDateISO}.xlsx`)
     }
     exportDialogVisible.value = false
     ElMessage.success('导出成功')
@@ -901,7 +902,7 @@ function handleCreateOrder() {
   editingOrderId.value = null
   orderFormData.order_no = ''
   orderFormData.supplier_id = null
-  orderFormData.order_date = SYSTEM_DATE.toISOString().split('T')[0]
+  orderFormData.order_date = systemStore.systemDateISO
   orderFormData.arrival_date = ''
   orderFormData.status = '待到货'
   orderFormData.items = []
@@ -1028,6 +1029,12 @@ onMounted(() => {
   handleSearch()
   fetchSuppliers()
   fetchProducts()
+})
+
+// 监听系统年份变化，重新计算日期范围并刷新数据
+watch(() => systemStore.systemYear, () => {
+  handleDateRangeChange(filters.dateRange)
+  handleSearch()
 })
 </script>
 

@@ -288,18 +288,22 @@
 <script setup>
 import { ref, computed, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useSystemStore } from '@/stores/system'
 import {
   ArrowLeft, VideoPlay, CircleCheck, Warning, Picture, Box, Plus,
   ZoomIn, Upload, Bell, CircleCheckFilled
 } from '@element-plus/icons-vue'
 
-// 任务池数据
+// 系统状态
+const systemStore = useSystemStore()
+
+// 任务池数据 - 动态生成任务号和批次号
 const tasks = ref([
-  { taskId: 'PK-2026-001', productName: '阳光蜜柚', quantity: 10, spec: '2500g/箱', location: 'A-01-02', batchNo: 'BT20260115', status: '待领取' },
-  { taskId: 'PK-2026-002', productName: '有机芥蓝', quantity: 8, spec: '500g/袋×10', location: 'B-02-05', batchNo: 'BT20260116', status: '待领取' },
-  { taskId: 'PK-2026-003', productName: '东山海产干货', quantity: 15, spec: '250g/包', location: 'C-03-01', batchNo: 'BT20260114', status: '已领取' },
-  { taskId: 'PK-2026-004', productName: '云霄枇杷膏', quantity: 6, spec: '500ml/瓶', location: 'D-01-03', batchNo: 'BT20260117', status: '已完成' },
-  { taskId: 'PK-2026-005', productName: '漳州水仙茶', quantity: 12, spec: '100g/盒', location: 'E-02-04', batchNo: 'BT20260118', status: '待领取' }
+  { taskId: `PK-${systemStore.systemYear}-001`, productName: '阳光蜜柚', quantity: 10, spec: '2500g/箱', location: 'A-01-02', batchNo: `BT${systemStore.systemYear}0115`, status: '待领取' },
+  { taskId: `PK-${systemStore.systemYear}-002`, productName: '有机芥蓝', quantity: 8, spec: '500g/袋×10', location: 'B-02-05', batchNo: `BT${systemStore.systemYear}0116`, status: '待领取' },
+  { taskId: `PK-${systemStore.systemYear}-003`, productName: '东山海产干货', quantity: 15, spec: '250g/包', location: 'C-03-01', batchNo: `BT${systemStore.systemYear}0114`, status: '已领取' },
+  { taskId: `PK-${systemStore.systemYear}-004`, productName: '云霄枇杷膏', quantity: 6, spec: '500ml/瓶', location: 'D-01-03', batchNo: `BT${systemStore.systemYear}0117`, status: '已完成' },
+  { taskId: `PK-${systemStore.systemYear}-005`, productName: '漳州水仙茶', quantity: 12, spec: '100g/盒', location: 'E-02-04', batchNo: `BT${systemStore.systemYear}0118`, status: '待领取' }
 ])
 
 // 当前执行的任务

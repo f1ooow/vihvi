@@ -1,11 +1,67 @@
-// 物流路线规划仿真系统 - 主应用逻辑 (白色主题版)
+// 物流路线规划仿真系统 - 主应用逻辑 (优化版)
 
 class LogisticsSimulation {
     constructor() {
-        // Canvas相关
-        this.canvas = document.getElementById('mapCanvas');
+        // Leaflet地图相关
+        this.mapContainer = document.getElementById('mapContainer');
+
+        // 初始化Leaflet地图，中心点设在漳州，缩放级别调整为显示整个区域
+        this.map = L.map('mapContainer').setView([24.51, 117.65], 12);
+
+        // 加载OpenStreetMap底图
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19,
+            minZoom: 10
+        }).addTo(this.map);
+
+        // 创建自定义图层面板，控制z-index层级
+        this.map.createPane('congestionPane');
+        this.map.getPane('congestionPane').style.zIndex = 400;
+
+        this.map.createPane('restrictedPane');
+        this.map.getPane('restrictedPane').style.zIndex = 410;
+
+        this.map.createPane('routesPane');
+        this.map.getPane('routesPane').style.zIndex = 420;
+
+        this.map.createPane('depotPane');
+        this.map.getPane('depotPane').style.zIndex = 430;
+
+        this.map.createPane('customersPane');
+        this.map.getPane('customersPane').style.zIndex = 440;
+
+        this.map.createPane('highlightedCustomersPane');
+        this.map.getPane('highlightedCustomersPane').style.zIndex = 450;
+
+        this.map.createPane('vehiclesPane');
+        this.map.getPane('vehiclesPane').style.zIndex = 460;
+
+        // 图层组
+        this.layers = {
+            depot: L.layerGroup({ pane: 'depotPane' }).addTo(this.map),
+            customers: L.layerGroup({ pane: 'customersPane' }).addTo(this.map),
+            highlightedCustomers: L.layerGroup({ pane: 'highlightedCustomersPane' }).addTo(this.map),
+            routes: L.layerGroup({ pane: 'routesPane' }).addTo(this.map),
+            vehicles: L.layerGroup({ pane: 'vehiclesPane' }).addTo(this.map),
+            congestionZones: L.layerGroup({ pane: 'congestionPane' }).addTo(this.map),
+            restrictedZones: L.layerGroup({ pane: 'restrictedPane' }).addTo(this.map)
+        };
+
+        // Canvas相关（用于绘制车辆动画）
+        this.canvas = document.createElement('canvas');
         this.ctx = this.canvas.getContext('2d');
-        this.container = document.getElementById('canvasContainer');
+        this.container = this.mapContainer;
+
+        // 将Canvas添加到地图容器中，用于显示车辆动画
+        this.canvas.style.position = 'absolute';
+        this.canvas.style.top = '0';
+        this.canvas.style.left = '0';
+        this.canvas.style.width = '100%';
+        this.canvas.style.height = '100%';
+        this.canvas.style.pointerEvents = 'none'; // 不阻止地图交互
+        this.canvas.style.zIndex = '500'; // 在地图上方，但在UI控件下方
+        this.mapContainer.appendChild(this.canvas);
 
         // 视图变换
         this.view = {
@@ -23,6 +79,7 @@ class LogisticsSimulation {
             vehicleCount: 5,
             vehicles: [],
             assignedCustomers: new Set(),
+            highlightedCustomers: new Set(), // 地图上高亮显示的客户
             selectedCustomer: null,
             hoveredCustomer: null,
             hoveredSegment: null,
@@ -65,7 +122,9 @@ class LogisticsSimulation {
                 simProgress: 0,
                 simCurrentSegment: 0,
                 simArrivalTimes: [],
-                simDeliveries: []
+                simDeliveries: [],
+                simCurrentTime: undefined, // 车辆独立的仿真时间
+                simSegmentStartTime: undefined // 路段开始时间
             });
         }
     }
@@ -85,26 +144,14 @@ class LogisticsSimulation {
         window.addEventListener('resize', () => this.resizeCanvas());
         this.resizeCanvas();
 
-        // 缩放控制
-        document.getElementById('zoomInBtn').addEventListener('click', () => this.zoomIn());
-        document.getElementById('zoomOutBtn').addEventListener('click', () => this.zoomOut());
-        document.getElementById('zoomResetBtn').addEventListener('click', () => this.zoomReset());
-
-        // 缩放输入框事件
-        const zoomInput = document.getElementById('zoomLevel');
-        zoomInput.addEventListener('change', (e) => this.setZoomByInput(e.target.value));
-        zoomInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                this.setZoomByInput(e.target.value);
-                e.target.blur();
-            }
-        });
+        // 缩放控制已移除，使用Leaflet内置缩放控件
 
         // 时间视图控制
         document.getElementById('timeViewSelect').addEventListener('change', (e) => this.setTimeView(e.target.value));
         document.getElementById('timeSlider').addEventListener('input', (e) => {
             this.state.viewTime = parseInt(e.target.value);
             document.getElementById('sliderTimeDisplay').textContent = this.minutesToTime(this.state.viewTime);
+            this.renderMapMarkers(); // 更新热力图
             this.render();
         });
 
@@ -157,6 +204,16 @@ class LogisticsSimulation {
         document.getElementById('closeRestrictionModal').addEventListener('click', () => this.hideRestrictionModal());
         document.getElementById('confirmRestrictionBtn').addEventListener('click', () => this.hideRestrictionModal());
         document.getElementById('cancelRestrictionBtn').addEventListener('click', () => this.hideRestrictionModal());
+
+        // 客户上传功能
+        document.getElementById('uploadToggleBtn').addEventListener('click', () => this.toggleUploadOptions());
+        document.getElementById('downloadTemplateBtn').addEventListener('click', () => this.downloadTemplate());
+        document.getElementById('uploadFileBtn').addEventListener('click', () => document.getElementById('fileInput').click());
+        document.getElementById('fileInput').addEventListener('change', (e) => this.handleFileUpload(e));
+        document.getElementById('manualAddBtn').addEventListener('click', () => this.showAddCustomerModal());
+        document.getElementById('closeAddCustomerModal').addEventListener('click', () => this.hideAddCustomerModal());
+        document.getElementById('cancelAddCustomer').addEventListener('click', () => this.hideAddCustomerModal());
+        document.getElementById('confirmAddCustomer').addEventListener('click', () => this.confirmAddCustomer());
 
         // 拖拽功能
         this.setupDragAndDrop();
@@ -313,6 +370,7 @@ class LogisticsSimulation {
         }
         document.getElementById('timeSlider').value = this.state.viewTime;
         document.getElementById('sliderTimeDisplay').textContent = this.minutesToTime(this.state.viewTime);
+        this.renderMapMarkers(); // 更新热力图
         this.render();
     }
 
@@ -340,6 +398,272 @@ class LogisticsSimulation {
         this.updateRoutePanel();
         this.updateStats();
         this.updateRouteDetailsPanel();
+        this.renderMapMarkers(); // 添加地图标记渲染
+
+        // 调整地图视图以显示所有客户点和配送中心
+        this.fitMapToMarkers();
+    }
+
+    // 调整地图边界以显示所有标记
+    fitMapToMarkers() {
+        const bounds = [];
+
+        // 添加配送中心（使用坐标转换公式）
+        const depotLat = 24.51 + (depot.coordinates.y - 300) * 0.001;
+        const depotLng = 117.65 + (depot.coordinates.x - 400) * 0.001;
+        bounds.push([depotLat, depotLng]);
+
+        // 添加所有客户点
+        customers.forEach(customer => {
+            const lat = 24.51 + (customer.coordinates.y - 300) * 0.001;
+            const lng = 117.65 + (customer.coordinates.x - 400) * 0.001;
+            bounds.push([lat, lng]);
+        });
+
+        // 自动调整地图边界，添加一些padding
+        if (bounds.length > 0) {
+            this.map.fitBounds(bounds, {
+                padding: [50, 50],
+                maxZoom: 13
+            });
+        }
+    }
+
+    // 渲染地图标记
+    renderMapMarkers() {
+        // 清除现有标记
+        this.layers.depot.clearLayers();
+        this.layers.customers.clearLayers();
+        this.layers.highlightedCustomers.clearLayers();
+        this.layers.congestionZones.clearLayers();
+        this.layers.restrictedZones.clearLayers();
+
+        // 添加配送中心标记
+        // 将配送中心的Canvas坐标转换为经纬度
+        const depotLat = 24.51 + (depot.coordinates.y - 300) * 0.001;
+        const depotLng = 117.65 + (depot.coordinates.x - 400) * 0.001;
+
+        const depotIcon = L.divIcon({
+            className: 'custom-div-icon',
+            html: `<div style='position:relative;width:36px;height:40px;'>
+                <svg width='36' height='40' viewBox='0 0 36 40' xmlns='http://www.w3.org/2000/svg'>
+                    <!-- 建筑主体 -->
+                    <rect x='3' y='10' width='30' height='25' fill='#e74c3c' stroke='white' stroke-width='1.5'/>
+                    <!-- 屋顶 -->
+                    <path d='M 0 10 L 18 2 L 36 10 Z' fill='#c0392b' stroke='white' stroke-width='1.5'/>
+                    <!-- 门 -->
+                    <rect x='13' y='22' width='10' height='13' fill='rgba(255,255,255,0.9)'/>
+                    <!-- 左窗 -->
+                    <rect x='8' y='13' width='6' height='6' fill='rgba(255,255,255,0.8)'/>
+                    <!-- 右窗 -->
+                    <rect x='22' y='13' width='6' height='6' fill='rgba(255,255,255,0.8)'/>
+                    <!-- DC文字 -->
+                    <text x='18' y='18' text-anchor='middle' font-family='Microsoft YaHei' font-size='9' font-weight='bold' fill='#c0392b'>DC</text>
+                </svg>
+                <div style='position:absolute;top:40px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px;font-weight:600;color:#2c3e50;text-shadow:0 0 3px white,0 0 3px white;'>配送中心</div>
+            </div>`,
+            iconSize: [36, 55],
+            iconAnchor: [18, 40]
+        });
+
+        const depotMarker = L.marker([depotLat, depotLng], { icon: depotIcon })
+            .bindPopup(`<b>${depot.name}</b><br>${depot.location}`)
+            .addTo(this.layers.depot);
+
+        // 获取当前车辆的客户列表
+        const currentVehicle = this.state.vehicles[this.state.currentVehicle];
+        const currentVehicleCustomers = new Set(currentVehicle?.customers || []);
+
+        // 添加客户点标记
+        customers.forEach(customer => {
+            // 将Canvas坐标转换为经纬度（简单映射）
+            // 这里使用一个基本的映射，实际应根据真实地理位置调整
+            const lat = 24.51 + (customer.coordinates.y - 300) * 0.001;
+            const lng = 117.65 + (customer.coordinates.x - 400) * 0.001;
+
+            const isAssigned = this.state.assignedCustomers.has(customer.id);
+            const isHighlighted = this.state.highlightedCustomers.has(customer.id);
+            const isInCurrentVehicle = currentVehicleCustomers.has(customer.id);
+
+            let iconColor = isAssigned ? '#27ae60' : this.getPriorityColor(customer.priority);
+
+            // 如果是当前车辆的客户，使用车辆颜色
+            if (isInCurrentVehicle && currentVehicle) {
+                iconColor = currentVehicle.color;
+            }
+
+            // 为当前车辆的客户或高亮的客户添加特殊样式
+            const isEnhanced = isInCurrentVehicle || isHighlighted;
+            const borderStyle = isEnhanced
+                ? `border:3px solid ${isInCurrentVehicle ? currentVehicle.color : '#ffd700'};box-shadow:0 0 20px ${isInCurrentVehicle ? currentVehicle.color + '80' : 'rgba(255,215,0,0.8)'},0 2px 6px rgba(0,0,0,0.3);${isInCurrentVehicle ? '' : 'animation:pulse-border 1.5s infinite;'}`
+                : 'border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.2);';
+            const size = isEnhanced ? 32 : 24;
+
+            const customerIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: `<div style='background-color:${iconColor};width:${size}px;height:${size}px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;font-size:${isEnhanced ? 11 : 10}px;${borderStyle}'>${customer.id}</div>`,
+                iconSize: [size, size],
+                iconAnchor: [size / 2, size / 2]
+            });
+
+            const popupContent = `
+                <div style="min-width:200px;">
+                    <h4 style="margin:0 0 8px 0;color:#3498db;">${customer.id} - ${customer.name}</h4>
+                    <p style="margin:4px 0;font-size:12px;"><b>类型:</b> ${customer.type}</p>
+                    <p style="margin:4px 0;font-size:12px;"><b>地址:</b> ${customer.address}</p>
+                    <p style="margin:4px 0;font-size:12px;"><b>需求:</b> ${customer.demand}箱 (${customer.totalWeight}kg)</p>
+                    <p style="margin:4px 0;font-size:12px;"><b>货物:</b> ${customer.cargoType}</p>
+                    <p style="margin:4px 0;font-size:12px;"><b>时间窗:</b> ${customer.timeWindow.start}-${customer.timeWindow.end}</p>
+                    <p style="margin:4px 0;font-size:12px;"><b>优先级:</b> ${customer.priority}</p>
+                    ${customer.specialRequirements ? `<p style="margin:4px 0;font-size:12px;color:#e67e22;"><b>备注:</b> ${customer.specialRequirements}</p>` : ''}
+                    ${isHighlighted ? '<p style="margin:8px 0 0 0;font-size:11px;color:#ffd700;font-weight:bold;">⭐ 已在地图上标注</p>' : ''}
+                    ${isInCurrentVehicle ? `<p style="margin:8px 0 0 0;font-size:11px;color:${currentVehicle.color};font-weight:bold;">🚚 ${currentVehicle.name}正在规划</p>` : ''}
+                </div>
+            `;
+
+            // 将当前车辆的客户添加到高亮图层，其他客户添加到普通图层
+            const targetLayer = isInCurrentVehicle ? this.layers.highlightedCustomers : this.layers.customers;
+
+            const marker = L.marker([lat, lng], { icon: customerIcon })
+                .bindPopup(popupContent)
+                .addTo(targetLayer);
+
+            // 添加点击事件
+            marker.on('click', () => {
+                if (!isAssigned && this.state.mode === 'planning') {
+                    this.addToRoute(customer.id);
+                }
+            });
+        });
+
+        // 添加拥堵区域热力图（光晕渐变效果）
+        congestionZones.forEach(zone => {
+            let isActive = false;
+            let level = '';
+            let speedFactor = 1;
+            let description = '';
+
+            // 检查当前时间是否在拥堵时段内
+            for (const slot of zone.timeSlots) {
+                const slotStart = this.timeToMinutes(slot.start);
+                const slotEnd = this.timeToMinutes(slot.end);
+                if (this.state.viewTime >= slotStart && this.state.viewTime <= slotEnd) {
+                    isActive = true;
+                    level = slot.level;
+                    speedFactor = slot.speedFactor;
+                    description = slot.description || '';
+                    break;
+                }
+            }
+
+            // 根据速度因子确定渐变颜色（光晕效果）
+            let centerColor, midColor, edgeColor;
+            let opacity = 0.7;
+
+            if (!isActive) {
+                // 畅通 - 绿色光晕
+                centerColor = 'rgba(46, 204, 113, 0.6)';
+                midColor = 'rgba(46, 204, 113, 0.3)';
+                edgeColor = 'rgba(46, 204, 113, 0)';
+                opacity = 0.4;
+            } else if (speedFactor >= 0.75) {
+                // 缓行 - 黄色光晕 (20-30km/h)
+                centerColor = 'rgba(241, 196, 15, 0.8)';
+                midColor = 'rgba(243, 156, 18, 0.5)';
+                edgeColor = 'rgba(241, 196, 15, 0)';
+                opacity = 0.6;
+            } else if (speedFactor >= 0.5) {
+                // 拥堵 - 橙色光晕 (10-20km/h)
+                centerColor = 'rgba(230, 126, 34, 0.9)';
+                midColor = 'rgba(241, 196, 15, 0.6)';
+                edgeColor = 'rgba(230, 126, 34, 0)';
+                opacity = 0.7;
+            } else {
+                // 严重拥堵 - 红色光晕 (<10km/h)
+                centerColor = 'rgba(231, 76, 60, 1.0)';
+                midColor = 'rgba(230, 126, 34, 0.7)';
+                edgeColor = 'rgba(231, 76, 60, 0)';
+                opacity = 0.8;
+            }
+
+            // 计算区域中心点和半径
+            const centerLat = 24.51 + ((zone.region.topLeft.y + zone.region.bottomRight.y) / 2 - 300) * 0.001;
+            const centerLng = 117.65 + ((zone.region.topLeft.x + zone.region.bottomRight.x) / 2 - 400) * 0.001;
+
+            // 计算半径（取宽高的较大值）
+            const width = Math.abs(zone.region.bottomRight.x - zone.region.topLeft.x);
+            const height = Math.abs(zone.region.bottomRight.y - zone.region.topLeft.y);
+            const radiusPixels = Math.max(width, height) / 2;
+            const radiusMeters = radiusPixels * 10; // 粗略转换为米
+
+            // 创建SVG径向渐变的光晕圆圈
+            const svgGradientId = `gradient-${zone.id}`;
+            const svgContent = `
+                <svg width="${radiusPixels * 2}" height="${radiusPixels * 2}" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <radialGradient id="${svgGradientId}">
+                            <stop offset="0%" style="stop-color:${centerColor};stop-opacity:${opacity}" />
+                            <stop offset="50%" style="stop-color:${midColor};stop-opacity:${opacity * 0.6}" />
+                            <stop offset="100%" style="stop-color:${edgeColor};stop-opacity:0" />
+                        </radialGradient>
+                    </defs>
+                    <circle cx="${radiusPixels}" cy="${radiusPixels}" r="${radiusPixels}" fill="url(#${svgGradientId})" />
+                </svg>
+            `;
+
+            const haloIcon = L.divIcon({
+                html: svgContent,
+                className: 'heatmap-halo-icon',
+                iconSize: [radiusPixels * 2, radiusPixels * 2],
+                iconAnchor: [radiusPixels, radiusPixels]
+            });
+
+            const haloMarker = L.marker([centerLat, centerLng], {
+                icon: haloIcon,
+                pane: 'congestionPane',
+                interactive: true
+            });
+
+            // 添加提示信息
+            const tooltipText = isActive
+                ? `<b>${zone.name}</b><br>${level}<br>${description}`
+                : `<b>${zone.name}</b><br>当前畅通`;
+
+            haloMarker.bindTooltip(tooltipText, {
+                sticky: true,
+                className: 'congestion-tooltip'
+            });
+
+            this.layers.congestionZones.addLayer(haloMarker);
+        });
+
+        // 添加限行区域
+        restrictedZones.forEach(zone => {
+            const topLeft = [
+                24.51 + (zone.region.topLeft.y - 300) * 0.001,
+                117.65 + (zone.region.topLeft.x - 400) * 0.001
+            ];
+            const bottomRight = [
+                24.51 + (zone.region.bottomRight.y - 300) * 0.001,
+                117.65 + (zone.region.bottomRight.x - 400) * 0.001
+            ];
+
+            const rectangle = L.rectangle([topLeft, bottomRight], {
+                color: 'rgba(255, 107, 107, 0.6)',
+                weight: 2,
+                dashArray: '8, 4',
+                fillColor: 'rgba(255, 107, 107, 0.1)',
+                fillOpacity: 1,
+                pane: 'restrictedPane'
+            });
+
+            rectangle.bindTooltip(
+                `<b>⚠️ ${zone.name}</b><br>限行时段: ${zone.timeSlots.join(', ')}<br>限行车型: ${zone.vehicleType}<br>备注: ${zone.exception}`,
+                { sticky: true, className: 'restriction-tooltip' }
+            );
+
+            this.layers.restrictedZones.addLayer(rectangle);
+        });
     }
 
     // 渲染车辆选择标签
@@ -397,25 +721,37 @@ class LogisticsSimulation {
 
         container.innerHTML = filteredCustomers.map(customer => {
             const isAssigned = this.state.assignedCustomers.has(customer.id);
+            const isHighlighted = this.state.highlightedCustomers.has(customer.id);
             const priorityClass = this.getPriorityClass(customer.priority);
             const assignedVehicle = this.getAssignedVehicle(customer.id);
 
             return `
-                <div class="order-item ${isAssigned ? 'assigned' : ''}"
+                <div class="order-item ${isAssigned ? 'assigned' : ''} ${isHighlighted ? 'highlighted-map' : ''}"
                      data-id="${customer.id}"
                      draggable="${!isAssigned}"
-                     onclick="app.highlightCustomer('${customer.id}')"
                      ${isAssigned && assignedVehicle ? `style="border-left: 3px solid ${assignedVehicle.color}"` : ''}>
-                    <div class="order-header">
-                        <span class="order-id">${customer.id}</span>
-                        <span class="order-priority ${priorityClass}">${customer.priority}</span>
+                    <div class="order-checkbox">
+                        <input type="checkbox"
+                               id="checkbox-${customer.id}"
+                               class="customer-checkbox"
+                               ${isHighlighted ? 'checked' : ''}
+                               onchange="app.toggleCustomerHighlight('${customer.id}', this.checked)"
+                               onclick="event.stopPropagation()">
+                        <label for="checkbox-${customer.id}"></label>
                     </div>
-                    <div class="order-name">${customer.name}</div>
-                    <div class="order-details">
-                        <span class="order-timewindow">${customer.timeWindow.start}-${customer.timeWindow.end}</span>
-                        <span class="order-region">${customer.region}</span>
+                    <div class="order-content" onclick="app.highlightCustomer('${customer.id}')">
+                        <div class="order-header">
+                            <span class="order-id">${customer.id}</span>
+                            <span class="order-priority ${priorityClass}">${customer.priority}</span>
+                            ${!isAssigned ? `<button class="delete-customer-btn" onclick="event.stopPropagation(); app.deleteCustomer('${customer.id}')" title="删除客户点">×</button>` : ''}
+                        </div>
+                        <div class="order-name">${customer.name}</div>
+                        <div class="order-details">
+                            <span class="order-timewindow">${customer.timeWindow.start}-${customer.timeWindow.end}</span>
+                            <span class="order-region">${customer.region}</span>
+                        </div>
+                        ${isAssigned && assignedVehicle ? `<div style="font-size:10px;color:#a0a0a0;margin-top:4px;">已分配: ${assignedVehicle.name}</div>` : ''}
                     </div>
-                    ${isAssigned && assignedVehicle ? `<div style="font-size:10px;color:#666;margin-top:4px;">已分配: ${assignedVehicle.name}</div>` : ''}
                 </div>
             `;
         }).join('');
@@ -480,10 +816,10 @@ class LogisticsSimulation {
 
         // 检查是否超出工作时间
         if (endMinutes > workEndMinutes) {
-            endTimeEl.style.color = '#e74c3c';
+            endTimeEl.style.color = '#ff6b6b';
             this.showToast(`警告: 预计返回时间${this.minutesToTime(endMinutes)}超出工作时段(${vehicleConfig.workEnd})`, 'warning');
         } else {
-            endTimeEl.style.color = '#27ae60';
+            endTimeEl.style.color = '#4ecdc4';
         }
     }
 
@@ -492,7 +828,7 @@ class LogisticsSimulation {
         const vehicle = this.state.vehicles[this.state.currentVehicle];
         const container = document.getElementById('routeList');
 
-        let html = `<div class="route-start" style="background-color: ${vehicle.color}20; color: ${vehicle.color}">DC (配送中心) - ${vehicle.departureTime}出发</div>`;
+        let html = `<div class="route-start" style="background-color: ${vehicle.color}30; color: ${vehicle.color}">DC (配送中心) - ${vehicle.departureTime}出发</div>`;
 
         vehicle.customers.forEach((customerId, index) => {
             const customer = customers.find(c => c.id === customerId);
@@ -516,7 +852,7 @@ class LogisticsSimulation {
             const lastEta = vehicle.etaList[vehicle.etaList.length - 1];
             const returnTime = lastEta ? lastEta.leaveTime + (distanceMatrix[vehicle.customers[vehicle.customers.length - 1]]['DC'] / vehicleConfig.normalSpeed) * 60 : 0;
             html += '<div class="route-arrow">↓</div>';
-            html += `<div class="route-start" style="background-color: ${vehicle.color}20; color: ${vehicle.color}">DC (返回) ${returnTime ? '- ' + this.minutesToTime(returnTime) : ''}</div>`;
+            html += `<div class="route-start" style="background-color: ${vehicle.color}30; color: ${vehicle.color}">DC (返回) ${returnTime ? '- ' + this.minutesToTime(returnTime) : ''}</div>`;
         }
 
         container.innerHTML = html;
@@ -582,7 +918,7 @@ class LogisticsSimulation {
             `;
         });
 
-        container.innerHTML = html || '<div style="color:#999;font-size:12px;padding:10px;">暂无已规划路线</div>';
+        container.innerHTML = html || '<div style="color:#a0a0a0;font-size:12px;padding:10px;">暂无已规划路线</div>';
     }
 
     // 切换详情面板
@@ -760,9 +1096,9 @@ class LogisticsSimulation {
                     const arrival = vehicle.simArrivalTimes.find(a => a.customerId === customer.id);
                     if (arrival) {
                         if (arrival.inTimeWindow) {
-                            diagnosisHtml = `<div class="tooltip-row" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,0.1);"><span style="color:#27ae60;font-weight:600;">✓ ${vehicle.name}配送准时，${this.minutesToTime(arrival.arrivalTime)}到达</span></div>`;
+                            diagnosisHtml = `<div class="tooltip-row" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.2);"><span style="color:#2ecc71;font-weight:600;">✓ ${vehicle.name}配送准时，${this.minutesToTime(arrival.arrivalTime)}到达</span></div>`;
                         } else {
-                            diagnosisHtml = `<div class="tooltip-row" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,0.1);"><span style="color:#e74c3c;font-weight:600;">⚠ ${vehicle.name}配送超时！${this.minutesToTime(arrival.arrivalTime)}到达，时间窗${customer.timeWindow.start}-${customer.timeWindow.end}</span></div>`;
+                            diagnosisHtml = `<div class="tooltip-row" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.2);"><span style="color:#ff6b6b;font-weight:600;">⚠ ${vehicle.name}配送超时！${this.minutesToTime(arrival.arrivalTime)}到达，时间窗${customer.timeWindow.start}-${customer.timeWindow.end}</span></div>`;
                         }
                         break;
                     }
@@ -882,6 +1218,9 @@ class LogisticsSimulation {
         this.calculateVehicleDistance(vehicle);
         this.calculateVehicleETA(vehicle);
 
+        // 清空仿真状态（路线修改后需重新仿真）
+        this.clearVehicleSimulationState(vehicle);
+
         // 更新UI
         this.updateVehiclePanel();
         this.updateRoutePanel();
@@ -935,6 +1274,9 @@ class LogisticsSimulation {
 
         this.calculateVehicleDistance(vehicle);
         this.calculateVehicleETA(vehicle);
+
+        // 清空仿真状态（路线修改后需重新仿真）
+        this.clearVehicleSimulationState(vehicle);
 
         this.updateVehiclePanel();
         this.updateRoutePanel();
@@ -1053,15 +1395,30 @@ class LogisticsSimulation {
                 this.calculateVehicleDistance(vehicle);
                 this.calculateVehicleETA(vehicle);
 
-                // 检查时间窗冲突
+                // 检查时间窗冲突（检查是否在时间窗范围内）
                 vehicle.etaList.forEach((eta, index) => {
                     const customer = customers.find(c => c.id === eta.customerId);
-                    if (eta.arrivalTime > this.timeToMinutes(customer.timeWindow.end)) {
+                    const windowStart = this.timeToMinutes(customer.timeWindow.start);
+                    const windowEnd = this.timeToMinutes(customer.timeWindow.end);
+
+                    // 检查是否超出时间窗结束时间
+                    if (eta.arrivalTime > windowEnd) {
                         conflicts.push({
                             vehicle: vehicle.name,
                             customer: eta.customerId,
                             eta: this.minutesToTime(eta.arrivalTime),
-                            window: customer.timeWindow.end
+                            window: customer.timeWindow.end,
+                            type: 'late'
+                        });
+                    }
+                    // 理论上不会提前到达（因为calculateVehicleETA已经处理），但为了健壮性还是检查
+                    else if (eta.arrivalTime < windowStart) {
+                        conflicts.push({
+                            vehicle: vehicle.name,
+                            customer: eta.customerId,
+                            eta: this.minutesToTime(eta.arrivalTime),
+                            window: customer.timeWindow.start,
+                            type: 'early'
                         });
                     }
                 });
@@ -1085,7 +1442,11 @@ class LogisticsSimulation {
         if (conflicts.length > 0) {
             let msg = `发现 ${conflicts.length} 个时间窗冲突:\n`;
             conflicts.slice(0, 3).forEach(c => {
-                msg += `${c.vehicle} - ${c.customer}: 预计${c.eta}到达，时间窗截止${c.window}\n`;
+                if (c.type === 'late') {
+                    msg += `${c.vehicle} - ${c.customer}: 预计${c.eta}到达，超过时间窗截止${c.window}\n`;
+                } else if (c.type === 'early') {
+                    msg += `${c.vehicle} - ${c.customer}: 预计${c.eta}到达，早于时间窗开始${c.window}\n`;
+                }
             });
             this.showToast(msg, 'warning');
         } else {
@@ -1153,6 +1514,10 @@ class LogisticsSimulation {
 
         this.calculateVehicleDistance(vehicle);
         this.calculateVehicleETA(vehicle);
+
+        // 清空仿真状态（路线修改后需重新仿真）
+        this.clearVehicleSimulationState(vehicle);
+
         this.updateVehiclePanel();
         this.updateRoutePanel();
         this.updateStats();
@@ -1162,6 +1527,17 @@ class LogisticsSimulation {
         this.render();
 
         this.showToast('已撤销上一步操作', 'success');
+    }
+
+    // 清空车辆仿真状态
+    clearVehicleSimulationState(vehicle) {
+        vehicle.simPosition = { ...depot.coordinates };
+        vehicle.simProgress = 0;
+        vehicle.simCurrentSegment = 0;
+        vehicle.simArrivalTimes = [];
+        vehicle.simDeliveries = [];
+        vehicle.simCurrentTime = undefined;
+        vehicle.simSegmentStartTime = undefined;
     }
 
     // 清空当前路线
@@ -1178,6 +1554,9 @@ class LogisticsSimulation {
         vehicle.estimatedDuration = 0;
         vehicle.etaList = [];
         vehicle.status = 'idle';
+
+        // 清空仿真状态（修复路线修改后仿真时间错误的bug）
+        this.clearVehicleSimulationState(vehicle);
 
         this.updateVehiclePanel();
         this.updateRoutePanel();
@@ -1253,6 +1632,9 @@ class LogisticsSimulation {
                 vehicle.simCurrentSegment = 0;
                 vehicle.simArrivalTimes = [];
                 vehicle.simDeliveries = [];
+                // 重置仿真时间变量（修复多次仿真时间计算错误的bug）
+                vehicle.simCurrentTime = undefined;
+                vehicle.simSegmentStartTime = undefined;
             }
         }
 
@@ -1337,28 +1719,27 @@ class LogisticsSimulation {
         const fromPos = fromId === 'DC' ? depot.coordinates : customers.find(c => c.id === fromId).coordinates;
         const toPos = toId === 'DC' ? depot.coordinates : customers.find(c => c.id === toId).coordinates;
 
-        let speedFactor = 1;
-        const midX = (fromPos.x + toPos.x) / 2;
-        const midY = (fromPos.y + toPos.y) / 2;
-
-        for (const zone of congestionZones) {
-            if (this.isInZone(midX, midY, zone.region)) {
-                for (const slot of zone.timeSlots) {
-                    const slotStart = this.timeToMinutes(slot.start);
-                    const slotEnd = this.timeToMinutes(slot.end);
-                    if (this.state.simulationTime >= slotStart && this.state.simulationTime <= slotEnd) {
-                        speedFactor = Math.min(speedFactor, slot.speedFactor);
-                    }
-                }
-            }
+        // 初始化车辆自己的时间（如果还没有）
+        if (!vehicle.simCurrentTime) {
+            vehicle.simCurrentTime = this.timeToMinutes(vehicle.departureTime);
         }
 
+        // 如果是新路段的开始（progress为0），记录开始时间
+        if (vehicle.simProgress === 0) {
+            vehicle.simSegmentStartTime = vehicle.simCurrentTime;
+        }
+
+        // 使用路段开始时的时间计算速度（与calculateVehicleETA保持一致）
+        const segmentSpeed = this.getSegmentSpeed(fromId, toId, vehicle.simSegmentStartTime);
+
         const distance = distanceMatrix[fromId][toId];
-        const speed = vehicleConfig.normalSpeed * speedFactor;
-        const travelTimeMinutes = (distance / speed) * 60;
+        const travelTimeMinutes = (distance / segmentSpeed) * 60;
         const progressIncrement = timeStep / travelTimeMinutes;
 
         vehicle.simProgress += progressIncrement;
+
+        // 同步更新车辆的时间（行驶时间）
+        vehicle.simCurrentTime += timeStep;
 
         if (vehicle.simProgress >= 1) {
             vehicle.simProgress = 0;
@@ -1366,19 +1747,29 @@ class LogisticsSimulation {
 
             if (toId !== 'DC') {
                 const customer = customers.find(c => c.id === toId);
-                const arrivalTime = this.state.simulationTime;
+                // 使用车辆自己的时间，而不是全局simulationTime
+                let arrivalTime = vehicle.simCurrentTime || this.state.simulationTime;
+                const windowStart = this.timeToMinutes(customer.timeWindow.start);
+                const windowEnd = this.timeToMinutes(customer.timeWindow.end);
+
+                // 如果提前到达，等待到时间窗开始（与calculateVehicleETA逻辑一致）
+                if (arrivalTime < windowStart) {
+                    arrivalTime = windowStart;
+                    vehicle.simCurrentTime = windowStart; // 只更新车辆自己的时间
+                }
+
                 vehicle.simArrivalTimes.push({
                     customerId: toId,
                     arrivalTime: arrivalTime,
-                    inTimeWindow: arrivalTime >= this.timeToMinutes(customer.timeWindow.start) &&
-                                  arrivalTime <= this.timeToMinutes(customer.timeWindow.end)
+                    inTimeWindow: arrivalTime >= windowStart && arrivalTime <= windowEnd
                 });
 
                 if (!vehicle.simArrivalTimes[vehicle.simArrivalTimes.length - 1].inTimeWindow) {
                     this.showToast(`${vehicle.name} 到达 ${toId}，超出时间窗！`, 'warning');
                 }
 
-                this.state.simulationTime += serviceTime;
+                // 增加服务时间到车辆自己的时间
+                vehicle.simCurrentTime = arrivalTime + serviceTime;
             }
 
             vehicle.simPosition = { ...toPos };
@@ -1428,9 +1819,12 @@ class LogisticsSimulation {
         let onTimeDeliveries = 0;
         let totalMileage = 0;
         let totalLoad = 0;
+        let totalBoxes = 0;        // 新增：总箱数
+        let totalWeight = 0;       // 新增：总重量(kg)
         let vehiclesUsed = 0;
         let earliestDeparture = Infinity;
         let latestReturn = 0;
+        let cargoTypes = {};       // 新增：货物类型统计
 
         const vehicleDetails = [];
 
@@ -1448,8 +1842,27 @@ class LogisticsSimulation {
             latestReturn = Math.max(latestReturn, returnTime);
 
             let vehicleOnTime = 0;
+            let vehicleBoxes = 0;
+            let vehicleWeight = 0;
+
             for (const arrival of vehicle.simArrivalTimes) {
                 totalDelivered++;
+                const customer = customers.find(c => c.id === arrival.customerId);
+
+                // 统计箱数和重量
+                vehicleBoxes += customer.demand;
+                vehicleWeight += customer.totalWeight;
+                totalBoxes += customer.demand;
+                totalWeight += customer.totalWeight;
+
+                // 统计货物类型
+                if (customer.cargoType) {
+                    const types = customer.cargoType.split('、');
+                    types.forEach(type => {
+                        cargoTypes[type] = (cargoTypes[type] || 0) + 1;
+                    });
+                }
+
                 if (arrival.inTimeWindow) {
                     onTimeDeliveries++;
                     vehicleOnTime++;
@@ -1459,7 +1872,9 @@ class LogisticsSimulation {
             vehicleDetails.push({
                 vehicle: vehicle,
                 onTime: vehicleOnTime,
-                total: vehicle.customers.length
+                total: vehicle.customers.length,
+                boxes: vehicleBoxes,
+                weight: vehicleWeight
             });
         }
 
@@ -1467,6 +1882,10 @@ class LogisticsSimulation {
         const timeWindowRate = totalDelivered > 0 ? (onTimeDeliveries / totalDelivered) * 100 : 0;
         const totalDuration = latestReturn - earliestDeparture;
         const avgUtilization = vehiclesUsed > 0 ? (totalLoad / (vehiclesUsed * vehicleConfig.capacity)) * 100 : 0;
+
+        // 新增：重量利用率（基于1吨载重限制）
+        const weightUtilization = vehiclesUsed > 0 ? (totalWeight / (vehiclesUsed * vehicleConfig.maxWeight)) * 100 : 0;
+
         const totalFuelConsumption = totalMileage * vehicleConfig.fuelConsumption;
         const totalCost = totalMileage * this.costPerKm;
 
@@ -1474,12 +1893,13 @@ class LogisticsSimulation {
         const baseMileage = totalDelivered * 5;
         const mileageEfficiency = baseMileage > 0 ? Math.min(100, (baseMileage / Math.max(totalMileage, baseMileage * 0.5)) * 100) : 0;
 
-        // 100分制评分
+        // 100分制评分（增加重量利用率权重）
         const score = Math.round(
-            completionRate * 0.3 +
-            timeWindowRate * 0.4 +
+            completionRate * 0.25 +
+            timeWindowRate * 0.35 +
             mileageEfficiency * 0.15 +
-            Math.min(avgUtilization, 100) * 0.15
+            Math.min(avgUtilization, 100) * 0.1 +
+            Math.min(weightUtilization, 100) * 0.15
         );
 
         let grade, gradeClass;
@@ -1501,12 +1921,57 @@ class LogisticsSimulation {
         document.getElementById('totalCost').textContent = `¥${totalCost.toFixed(2)}`;
 
         const scoreCircle = document.getElementById('scoreCircle');
-        scoreCircle.style.background = `conic-gradient(var(--success-color) ${score}%, rgba(0,0,0,0.1) ${score}%)`;
+        scoreCircle.style.background = `conic-gradient(var(--success-color) ${score}%, rgba(255,255,255,0.1) ${score}%)`;
 
-        // 生成路线规划诊断结果
+        // 生成路线规划诊断结果（增强版）
         let diagnosisHtml = '';
-        let hasIssues = false;
 
+        // 1. 基础配送统计
+        diagnosisHtml += `
+            <div class="diagnosis-item info" style="background: rgba(52, 152, 219, 0.15); border-left-color: #3498db;">
+                <span class="diagnosis-icon">📊</span>
+                <span class="diagnosis-text"><strong>配送统计：</strong>共配送 ${totalDelivered} 个客户点，总计 ${totalBoxes} 箱货物（${totalWeight.toFixed(1)} kg），使用 ${vehiclesUsed} 辆车</span>
+            </div>
+        `;
+
+        // 2. 载重分析
+        if (weightUtilization > 90) {
+            diagnosisHtml += `
+                <div class="diagnosis-item warning">
+                    <span class="diagnosis-icon">⚠️</span>
+                    <span class="diagnosis-text"><strong>载重警告：</strong>平均重量利用率达 ${weightUtilization.toFixed(1)}%，接近满载！建议检查是否超载</span>
+                </div>
+            `;
+        } else if (weightUtilization < 50) {
+            diagnosisHtml += `
+                <div class="diagnosis-item info" style="background: rgba(241, 196, 15, 0.15); border-left-color: #f1c40f;">
+                    <span class="diagnosis-icon">💡</span>
+                    <span class="diagnosis-text"><strong>优化建议：</strong>重量利用率仅 ${weightUtilization.toFixed(1)}%，可合并更多订单提高效率</span>
+                </div>
+            `;
+        } else {
+            diagnosisHtml += `
+                <div class="diagnosis-item success">
+                    <span class="diagnosis-icon">✅</span>
+                    <span class="diagnosis-text"><strong>载重合理：</strong>重量利用率 ${weightUtilization.toFixed(1)}%，装载合理</span>
+                </div>
+            `;
+        }
+
+        // 3. 货物类型分析与温控风险
+        const hasSeafood = cargoTypes['东山海鲜'] || cargoTypes['冰鲜水产'] || 0;
+        const hasFreshProduce = cargoTypes['时令蔬菜'] || cargoTypes['蔬菜'] || 0;
+        if (hasSeafood > 0) {
+            diagnosisHtml += `
+                <div class="diagnosis-item warning">
+                    <span class="diagnosis-icon">🧊</span>
+                    <span class="diagnosis-text"><strong>温控提醒：</strong>配送 ${hasSeafood} 单海鲜冷鲜品，需保持0-2℃，避开拥堵路段以防温度上升</span>
+                </div>
+            `;
+        }
+
+        // 4. 时间窗冲突详情
+        let hasIssues = false;
         for (const detail of vehicleDetails) {
             const vehicle = detail.vehicle;
             for (const arrival of vehicle.simArrivalTimes) {
@@ -1516,21 +1981,34 @@ class LogisticsSimulation {
                     diagnosisHtml += `
                         <div class="diagnosis-item warning">
                             <span class="diagnosis-icon">⚠️</span>
-                            <span class="diagnosis-text">${vehicle.name} 到达 ${arrival.customerId}（${customer.name}），超出时间窗！预计 ${this.minutesToTime(arrival.arrivalTime)} 到达，时间窗 ${customer.timeWindow.start}-${customer.timeWindow.end}</span>
+                            <span class="diagnosis-text">${vehicle.name} 到达 ${arrival.customerId}（${customer.name}），超时！预计 ${this.minutesToTime(arrival.arrivalTime)} 到达，时间窗 ${customer.timeWindow.start}-${customer.timeWindow.end}</span>
                         </div>
                     `;
                 }
             }
         }
 
-        if (!hasIssues) {
-            diagnosisHtml = `
+        if (!hasIssues && timeWindowRate === 100) {
+            diagnosisHtml += `
                 <div class="diagnosis-item success">
                     <span class="diagnosis-icon">✅</span>
-                    <span class="diagnosis-text">所有配送点均在时间窗内完成，路线规划合理！</span>
+                    <span class="diagnosis-text"><strong>时间窗完美：</strong>所有配送点均在时间窗内完成，路线规划优秀！</span>
                 </div>
             `;
         }
+
+        // 5. 车辆分配详情
+        diagnosisHtml += '<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1);"><strong style="font-size:13px;color:var(--accent-color);">各车辆详情：</strong></div>';
+        vehicleDetails.forEach(detail => {
+            const efficiency = detail.total > 0 ? (detail.onTime / detail.total) * 100 : 0;
+            const icon = efficiency === 100 ? '✅' : efficiency >= 80 ? '⚠️' : '❌';
+            diagnosisHtml += `
+                <div class="diagnosis-item info" style="background: rgba(255, 255, 255, 0.03); border-left-color: ${detail.vehicle.color};">
+                    <span class="diagnosis-icon">${icon}</span>
+                    <span class="diagnosis-text">${detail.vehicle.name}：${detail.total}点 | ${detail.boxes}箱 | ${detail.weight.toFixed(1)}kg | 准时率 ${efficiency.toFixed(0)}%</span>
+                </div>
+            `;
+        });
 
         document.getElementById('diagnosisList').innerHTML = diagnosisHtml;
         document.getElementById('resultModal').style.display = 'flex';
@@ -1560,22 +2038,23 @@ class LogisticsSimulation {
         const width = this.canvas.width;
         const height = this.canvas.height;
 
-        // 白色背景
-        ctx.fillStyle = '#f0f2f5';
-        ctx.fillRect(0, 0, width, height);
+        // 清空画布（透明背景，让Leaflet地图显示）
+        ctx.clearRect(0, 0, width, height);
 
         ctx.save();
         ctx.translate(this.view.offsetX, this.view.offsetY);
         ctx.scale(this.view.scale, this.view.scale);
 
-        this.drawGrid();
-        this.drawRestrictedZones();
-        this.drawCongestionZones();
-        this.drawRoadNetwork();
-        this.drawRoutes();
-        this.drawDepot();
-        this.drawCustomers();
+        // 注释掉Canvas绘制，使用Leaflet渲染（地图、标记、路线等）
+        // this.drawGrid();
+        // this.drawRestrictedZones();
+        // this.drawCongestionZones();
+        // this.drawRoadNetwork();
+        // this.drawRoutes();
+        // this.drawDepot();
+        // this.drawCustomers();
 
+        // 仅在仿真时绘制车辆动画（Canvas独有功能）
         if (this.state.mode === 'simulation' || this.state.mode === 'result') {
             this.drawVehicles();
         }
@@ -1586,7 +2065,7 @@ class LogisticsSimulation {
     // 绘制网格
     drawGrid() {
         const ctx = this.ctx;
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.05)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
         ctx.lineWidth = 1 / this.view.scale;
 
         const gridSize = 50;
@@ -1617,24 +2096,24 @@ class LogisticsSimulation {
             const h = zone.region.bottomRight.y - zone.region.topLeft.y;
 
             // 半透明填充
-            ctx.fillStyle = 'rgba(231, 76, 60, 0.15)';
+            ctx.fillStyle = 'rgba(255, 107, 107, 0.1)';
             ctx.fillRect(x, y, w, h);
 
             // 虚线边框
-            ctx.strokeStyle = 'rgba(231, 76, 60, 0.7)';
+            ctx.strokeStyle = 'rgba(255, 107, 107, 0.6)';
             ctx.lineWidth = 2 / this.view.scale;
             ctx.setLineDash([8, 4]);
             ctx.strokeRect(x, y, w, h);
             ctx.setLineDash([]);
 
             // 标签
-            ctx.fillStyle = 'rgba(231, 76, 60, 0.9)';
+            ctx.fillStyle = 'rgba(255, 107, 107, 0.8)';
             ctx.font = `${10 / this.view.scale}px Microsoft YaHei`;
             ctx.fillText('限行区', x + 5, y + 15 / this.view.scale);
         }
     }
 
-    // 绘制拥堵区域
+    // 绘制拥堵区域（优化版 - 符合热力图规范）
     drawCongestionZones() {
         const ctx = this.ctx;
 
@@ -1642,6 +2121,7 @@ class LogisticsSimulation {
             let isActive = false;
             let level = '';
             let speedFactor = 1;
+            let description = '';
 
             for (const slot of zone.timeSlots) {
                 const slotStart = this.timeToMinutes(slot.start);
@@ -1650,19 +2130,33 @@ class LogisticsSimulation {
                     isActive = true;
                     level = slot.level;
                     speedFactor = slot.speedFactor;
+                    description = slot.description || '';
                     break;
                 }
             }
 
-            let fillColor;
+            // 根据速度因子确定颜色（完全符合热力图规范）
+            let fillColor, borderColor, labelColor;
             if (!isActive) {
+                // 畅通 - 绿色
                 fillColor = 'rgba(46, 204, 113, 0.2)';
-            } else if (speedFactor <= 0.25) {
-                fillColor = 'rgba(231, 76, 60, 0.4)';
-            } else if (speedFactor <= 0.5) {
-                fillColor = 'rgba(230, 126, 34, 0.35)';
+                borderColor = 'rgba(46, 204, 113, 0.4)';
+                labelColor = 'rgba(46, 204, 113, 0.9)';
+            } else if (speedFactor >= 0.75) {
+                // 缓行 - 黄色 (20-30km/h)
+                fillColor = 'rgba(241, 196, 15, 0.4)';
+                borderColor = 'rgba(241, 196, 15, 0.7)';
+                labelColor = 'rgba(243, 156, 18, 1)';
+            } else if (speedFactor >= 0.5) {
+                // 拥堵 - 橙色 (10-20km/h)
+                fillColor = 'rgba(230, 126, 34, 0.5)';
+                borderColor = 'rgba(230, 126, 34, 0.8)';
+                labelColor = 'rgba(230, 126, 34, 1)';
             } else {
-                fillColor = 'rgba(241, 196, 15, 0.35)';
+                // 严重拥堵 - 红色 (<10km/h)
+                fillColor = 'rgba(231, 76, 60, 0.6)';
+                borderColor = 'rgba(231, 76, 60, 0.9)';
+                labelColor = 'rgba(231, 76, 60, 1)';
             }
 
             const x = zone.region.topLeft.x;
@@ -1670,17 +2164,47 @@ class LogisticsSimulation {
             const w = zone.region.bottomRight.x - zone.region.topLeft.x;
             const h = zone.region.bottomRight.y - zone.region.topLeft.y;
 
+            // 绘制填充
             ctx.fillStyle = fillColor;
             ctx.fillRect(x, y, w, h);
 
-            ctx.strokeStyle = isActive ? 'rgba(231, 76, 60, 0.5)' : 'rgba(0, 0, 0, 0.1)';
-            ctx.lineWidth = 1 / this.view.scale;
+            // 绘制边框
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = isActive ? 2 / this.view.scale : 1 / this.view.scale;
+            if (isActive && speedFactor <= 0.25) {
+                // 严重拥堵使用虚线边框
+                ctx.setLineDash([6 / this.view.scale, 3 / this.view.scale]);
+            }
             ctx.strokeRect(x, y, w, h);
+            ctx.setLineDash([]);
 
+            // 绘制标签
             if (isActive) {
-                ctx.fillStyle = 'rgba(100, 100, 100, 0.9)';
-                ctx.font = `${10 / this.view.scale}px Microsoft YaHei`;
-                ctx.fillText(level, x + 5, y + 15 / this.view.scale);
+                ctx.save();
+
+                // 拥堵等级标签
+                ctx.fillStyle = labelColor;
+                ctx.font = `bold ${11 / this.view.scale}px Microsoft YaHei`;
+                ctx.fillText(level, x + 8 / this.view.scale, y + 18 / this.view.scale);
+
+                // 区域名称（小字）
+                ctx.fillStyle = 'rgba(44, 62, 80, 0.9)';
+                ctx.font = `${9 / this.view.scale}px Microsoft YaHei`;
+                ctx.fillText(zone.name, x + 8 / this.view.scale, y + 32 / this.view.scale);
+
+                // 速度信息（如果区域足够大）
+                if (h > 50 && description) {
+                    ctx.fillStyle = 'rgba(44, 62, 80, 0.8)';
+                    ctx.font = `${8 / this.view.scale}px Microsoft YaHei`;
+                    ctx.fillText(description, x + 8 / this.view.scale, y + 44 / this.view.scale);
+                }
+
+                ctx.restore();
+            } else {
+                // 非活跃时段显示区域名称（淡化）
+                ctx.fillStyle = 'rgba(120, 120, 120, 0.6)';
+                ctx.font = `${9 / this.view.scale}px Microsoft YaHei`;
+                ctx.fillText(zone.name, x + 8 / this.view.scale, y + 18 / this.view.scale);
             }
         }
     }
@@ -1688,7 +2212,7 @@ class LogisticsSimulation {
     // 绘制路网连接
     drawRoadNetwork() {
         const ctx = this.ctx;
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
         ctx.lineWidth = 1 / this.view.scale;
 
         for (const customer of customers) {
@@ -1756,33 +2280,60 @@ class LogisticsSimulation {
         }
     }
 
-    // 绘制配送中心
+    // 绘制配送中心（建筑图标）
     drawDepot() {
         const ctx = this.ctx;
         const { x, y } = depot.coordinates;
 
-        const radius = 18 / this.view.scale;
-        const innerRadius = 12 / this.view.scale;
+        const scale = 1 / this.view.scale;
+        const baseWidth = 30 * scale;
+        const baseHeight = 35 * scale;
 
-        ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(231, 76, 60, 0.3)';
-        ctx.fill();
+        ctx.save();
+        ctx.translate(x, y);
 
-        ctx.beginPath();
-        ctx.arc(x, y, innerRadius, 0, Math.PI * 2);
+        // 绘制建筑主体
         ctx.fillStyle = '#e74c3c';
+        ctx.fillRect(-baseWidth/2, -baseHeight/2, baseWidth, baseHeight * 0.7);
+
+        // 绘制屋顶
+        ctx.beginPath();
+        ctx.moveTo(-baseWidth/2 - 3*scale, -baseHeight/2);
+        ctx.lineTo(0, -baseHeight/2 - 8*scale);
+        ctx.lineTo(baseWidth/2 + 3*scale, -baseHeight/2);
+        ctx.closePath();
+        ctx.fillStyle = '#c0392b';
         ctx.fill();
 
-        ctx.fillStyle = 'white';
-        ctx.font = `bold ${10 / this.view.scale}px Microsoft YaHei`;
+        // 绘制门
+        const doorWidth = 10 * scale;
+        const doorHeight = 15 * scale;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.fillRect(-doorWidth/2, baseHeight/2 - doorHeight - 3*scale, doorWidth, doorHeight);
+
+        // 绘制窗户
+        const windowSize = 5 * scale;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        // 左窗
+        ctx.fillRect(-baseWidth/2 + 5*scale, -baseHeight/2 + 8*scale, windowSize, windowSize);
+        // 右窗
+        ctx.fillRect(baseWidth/2 - 10*scale, -baseHeight/2 + 8*scale, windowSize, windowSize);
+
+        // 绘制DC标识
+        ctx.fillStyle = '#c0392b';
+        ctx.font = `bold ${9 / this.view.scale}px Microsoft YaHei`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('DC', x, y);
+        ctx.fillText('DC', 0, -2*scale);
 
-        ctx.fillStyle = 'rgba(50, 50, 50, 0.9)';
+        ctx.restore();
+
+        // 绘制标签
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
         ctx.font = `${11 / this.view.scale}px Microsoft YaHei`;
-        ctx.fillText('配送中心', x, y + 28 / this.view.scale);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('配送中心', x, y + 22 / this.view.scale);
     }
 
     // 绘制客户点
@@ -1833,7 +2384,7 @@ class LogisticsSimulation {
                     if (arrival) {
                         deliveryStatus = arrival;
                         // 改变客户点颜色：准时绿色，超时红色
-                        ctx.fillStyle = arrival.inTimeWindow ? '#27ae60' : '#e74c3c';
+                        ctx.fillStyle = arrival.inTimeWindow ? '#2ecc71' : '#e74c3c';
                         ctx.beginPath();
                         ctx.arc(x, y, radius, 0, Math.PI * 2);
                         ctx.fill();
@@ -1857,7 +2408,7 @@ class LogisticsSimulation {
             case '最紧急': return '#e74c3c';
             case '紧急': return '#e67e22';
             case '一般': return '#3498db';
-            case '灵活': return '#27ae60';
+            case '灵活': return '#2ecc71';
             default: return '#3498db';
         }
     }
@@ -1871,55 +2422,419 @@ class LogisticsSimulation {
             // 等待中和已完成的车辆不显示
             if (vehicle.status === 'waiting' || vehicle.status === 'completed') continue;
 
-            // 获取车辆位置
-            let x, y;
+            // 获取车辆位置（Canvas坐标）
+            let canvasX, canvasY;
             if (vehicle.simPosition && typeof vehicle.simPosition.x === 'number') {
-                x = vehicle.simPosition.x;
-                y = vehicle.simPosition.y;
+                canvasX = vehicle.simPosition.x;
+                canvasY = vehicle.simPosition.y;
             } else {
                 continue; // 如果simPosition未定义，跳过绘制
             }
 
+            // 将Canvas坐标转换为Leaflet经纬度
+            const lat = 24.51 + (canvasY - 300) * 0.001;
+            const lng = 117.65 + (canvasX - 400) * 0.001;
+
+            // 将经纬度转换为屏幕像素坐标
+            const point = this.map.latLngToContainerPoint([lat, lng]);
+            const x = point.x;
+            const y = point.y;
+
             ctx.save();
             ctx.translate(x, y);
 
-            // 计算车辆朝向
-            if (vehicle.simCurrentSegment < vehicle.customers.length + 1) {
-                const fullRoute = ['DC', ...vehicle.customers, 'DC'];
-                const nextIndex = vehicle.simCurrentSegment + 1;
-                if (nextIndex < fullRoute.length) {
-                    const nextId = fullRoute[nextIndex];
-                    const nextPos = nextId === 'DC' ? depot.coordinates :
-                        customers.find(c => c.id === nextId)?.coordinates;
-                    if (nextPos) {
-                        const angle = Math.atan2(nextPos.y - y, nextPos.x - x);
-                        ctx.rotate(angle + Math.PI / 2);
-                    }
+            // 计算车辆朝向（指向正在前往的目标点）
+            const fullRoute = ['DC', ...vehicle.customers, 'DC'];
+            // 车辆正在从 simCurrentSegment 前往 simCurrentSegment + 1
+            const targetIndex = vehicle.simCurrentSegment + 1;
+            if (targetIndex < fullRoute.length) {
+                const targetId = fullRoute[targetIndex];
+                const targetPosCanvas = targetId === 'DC' ? depot.coordinates :
+                    customers.find(c => c.id === targetId)?.coordinates;
+                if (targetPosCanvas) {
+                    // 将目标位置转换为屏幕坐标
+                    const targetLat = 24.51 + (targetPosCanvas.y - 300) * 0.001;
+                    const targetLng = 117.65 + (targetPosCanvas.x - 400) * 0.001;
+                    const targetPoint = this.map.latLngToContainerPoint([targetLat, targetLng]);
+                    // 计算朝向角度
+                    const angle = Math.atan2(targetPoint.y - y, targetPoint.x - x);
+                    ctx.rotate(angle + Math.PI / 2);
                 }
             }
 
-            const size = 12 / this.view.scale;
+            // 绘制车辆🚚图标
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 10;
+            ctx.shadowOffsetX = 3;
+            ctx.shadowOffsetY = 3;
 
+            // 绘制卡车emoji
+            ctx.font = '32px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🚚', 0, 0);
+
+            // 重置阴影
+            ctx.shadowColor = 'transparent';
+
+            // 绘制车辆编号标签（在车辆下方）
             ctx.fillStyle = vehicle.color;
-            ctx.beginPath();
-            ctx.moveTo(0, -size);
-            ctx.lineTo(-size * 0.7, size * 0.8);
-            ctx.lineTo(size * 0.7, size * 0.8);
-            ctx.closePath();
-            ctx.fill();
-
             ctx.strokeStyle = 'white';
-            ctx.lineWidth = 2 / this.view.scale;
-            ctx.stroke();
+            ctx.lineWidth = 3;
+            ctx.font = 'bold 12px Arial';
+
+            const label = `车${vehicle.id + 1}`;
+            const labelY = 24;
+
+            // 绘制标签背景
+            const metrics = ctx.measureText(label);
+            const padding = 4;
+            ctx.fillRect(-metrics.width/2 - padding, labelY - 8, metrics.width + padding*2, 16);
+
+            // 绘制标签边框
+            ctx.strokeRect(-metrics.width/2 - padding, labelY - 8, metrics.width + padding*2, 16);
+
+            // 绘制标签文字
+            ctx.fillStyle = 'white';
+            ctx.fillText(label, 0, labelY);
 
             ctx.restore();
 
             // 车辆名称标签
-            ctx.fillStyle = '#333';
+            ctx.fillStyle = 'white';
             ctx.font = `${10 / this.view.scale}px Microsoft YaHei`;
             ctx.textAlign = 'center';
             ctx.fillText(vehicle.name, x, y + 22 / this.view.scale);
         }
+    }
+
+    // 客户上传管理功能
+    toggleUploadOptions() {
+        const btn = document.getElementById('uploadToggleBtn');
+        const options = document.getElementById('uploadOptions');
+
+        if (options.style.display === 'none') {
+            options.style.display = 'flex';
+            btn.classList.add('active');
+        } else {
+            options.style.display = 'none';
+            btn.classList.remove('active');
+        }
+    }
+
+    // 下载CSV模板
+    downloadTemplate() {
+        const headers = [
+            '客户编号*', '客户名称*', '客户类型*', '地址*', '所属区域*',
+            '纬度*', '经度*', '时间窗开始*', '时间窗结束*',
+            '订单量(箱)*', '单箱重量(kg)*', '货物类型*', '优先级*', '特殊要求'
+        ];
+
+        const example = [
+            'E01', '示例超市', '生鲜超市', '示例路123号', '芗城北',
+            '24.5100', '117.6500', '08:00', '10:00',
+            '10', '3.0', '蔬菜、水果', '一般', '无'
+        ];
+
+        let csvContent = '\ufeff'; // UTF-8 BOM
+        csvContent += headers.join(',') + '\n';
+        csvContent += example.join(',') + '\n';
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = '客户点导入模板.csv';
+        link.click();
+
+        this.showToast('模板下载成功', 'success');
+    }
+
+    // 处理文件上传
+    handleFileUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            try {
+                const csvData = event.target.result;
+                const newCustomers = this.parseCSV(csvData);
+
+                if (newCustomers.length === 0) {
+                    this.showToast('未找到有效的客户数据', 'warning');
+                    return;
+                }
+
+                // 添加所有新客户
+                let successCount = 0;
+                newCustomers.forEach(customer => {
+                    if (this.addNewCustomer(customer)) {
+                        successCount++;
+                    }
+                });
+
+                this.showToast(`成功导入${successCount}个客户点`, 'success');
+                e.target.value = ''; // 重置文件输入
+            } catch (error) {
+                this.showToast('文件解析失败: ' + error.message, 'error');
+            }
+        };
+
+        reader.readAsText(file, 'UTF-8');
+    }
+
+    // 解析CSV文件
+    parseCSV(csvData) {
+        const lines = csvData.split('\n').filter(line => line.trim());
+        if (lines.length < 2) {
+            throw new Error('CSV文件格式错误');
+        }
+
+        const customers = [];
+
+        // 跳过标题行,从第2行开始解析
+        for (let i = 1; i < lines.length; i++) {
+            const fields = lines[i].split(',').map(f => f.trim());
+
+            if (fields.length < 13) continue; // 至少需要13个必填字段
+
+            try {
+                const customer = {
+                    id: fields[0],
+                    name: fields[1],
+                    type: fields[2],
+                    address: fields[3],
+                    region: fields[4] || '未分类', // 允许空值，默认为"未分类"
+                    lat: parseFloat(fields[5]),
+                    lng: parseFloat(fields[6]),
+                    timeWindowStart: fields[7],
+                    timeWindowEnd: fields[8],
+                    demand: parseInt(fields[9]),
+                    unitWeight: parseFloat(fields[10]),
+                    cargoType: fields[11],
+                    priority: fields[12],
+                    specialRequirements: fields[13] || ''
+                };
+
+                // 验证必填字段（区域不再是必填项）
+                if (!customer.id || !customer.name || !customer.type ||
+                    !customer.address ||
+                    isNaN(customer.lat) || isNaN(customer.lng) ||
+                    !customer.timeWindowStart || !customer.timeWindowEnd ||
+                    isNaN(customer.demand) || isNaN(customer.unitWeight) ||
+                    !customer.cargoType || !customer.priority) {
+                    console.warn(`第${i + 1}行数据不完整，已跳过`);
+                    continue;
+                }
+
+                customers.push(customer);
+            } catch (error) {
+                console.warn(`第${i + 1}行解析失败:`, error);
+            }
+        }
+
+        return customers;
+    }
+
+    // 显示手动添加客户弹窗
+    showAddCustomerModal() {
+        document.getElementById('addCustomerModal').style.display = 'flex';
+        // 重置表单
+        document.getElementById('addCustomerForm').reset();
+    }
+
+    // 隐藏手动添加客户弹窗
+    hideAddCustomerModal() {
+        document.getElementById('addCustomerModal').style.display = 'none';
+    }
+
+    // 确认添加客户
+    confirmAddCustomer() {
+        const form = document.getElementById('addCustomerForm');
+
+        // 表单验证
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+
+        const customer = {
+            id: document.getElementById('customerId').value.trim(),
+            name: document.getElementById('customerName').value.trim(),
+            type: document.getElementById('customerType').value,
+            address: document.getElementById('customerAddress').value.trim(),
+            region: document.getElementById('customerRegion').value.trim() || '未分类', // 允许空值，默认为"未分类"
+            lat: parseFloat(document.getElementById('customerLat').value),
+            lng: parseFloat(document.getElementById('customerLng').value),
+            timeWindowStart: document.getElementById('timeWindowStart').value,
+            timeWindowEnd: document.getElementById('timeWindowEnd').value,
+            demand: parseInt(document.getElementById('customerDemand').value),
+            unitWeight: parseFloat(document.getElementById('customerUnitWeight').value),
+            cargoType: document.getElementById('customerCargoType').value.trim(),
+            priority: document.getElementById('customerPriority').value,
+            specialRequirements: document.getElementById('customerSpecial').value.trim()
+        };
+
+        if (this.addNewCustomer(customer)) {
+            this.hideAddCustomerModal();
+            this.showToast(`成功添加客户: ${customer.name}`, 'success');
+        }
+    }
+
+    // 添加新客户到系统
+    addNewCustomer(customerData) {
+        // 检查客户ID是否已存在
+        if (customers.find(c => c.id === customerData.id)) {
+            this.showToast(`客户编号 ${customerData.id} 已存在`, 'warning');
+            return false;
+        }
+
+        // 创建新客户对象
+        const newCustomer = {
+            id: customerData.id,
+            name: customerData.name,
+            type: customerData.type,
+            address: customerData.address,
+            region: customerData.region,
+            coordinates: {
+                x: 400 + (customerData.lng - 117.65) * 1000, // 简单坐标映射
+                y: 300 - (customerData.lat - 24.51) * 1000
+            },
+            timeWindow: {
+                start: customerData.timeWindowStart,
+                end: customerData.timeWindowEnd
+            },
+            demand: customerData.demand,
+            unitWeight: customerData.unitWeight,
+            totalWeight: customerData.demand * customerData.unitWeight,
+            cargoType: customerData.cargoType,
+            serviceTime: 10,
+            priority: customerData.priority,
+            specialRequirements: customerData.specialRequirements
+        };
+
+        // 添加到customers数组
+        customers.push(newCustomer);
+
+        // 更新距离矩阵
+        this.updateDistanceMatrix(newCustomer, customerData.lat, customerData.lng);
+
+        // 更新UI
+        this.renderOrderList();
+        this.renderMapMarkers();
+        this.updateStats();
+
+        return true;
+    }
+
+    // 更新距离矩阵
+    updateDistanceMatrix(newCustomer, lat, lng) {
+        // 初始化新客户的距离条目
+        distanceMatrix[newCustomer.id] = {};
+
+        // 计算到配送中心的距离
+        const dcLat = 24.51;
+        const dcLng = 117.65;
+        const dcDist = this.calculateDistanceBetweenCoordinates(lat, lng, dcLat, dcLng);
+        distanceMatrix[newCustomer.id]['DC'] = dcDist;
+        distanceMatrix['DC'][newCustomer.id] = dcDist;
+
+        // 计算到所有现有客户的距离
+        customers.forEach(customer => {
+            if (customer.id === newCustomer.id) {
+                distanceMatrix[newCustomer.id][newCustomer.id] = 0;
+                return;
+            }
+
+            // 从坐标估算经纬度(简单反向映射)
+            const customerLat = 24.51 - (customer.coordinates.y - 300) * 0.001;
+            const customerLng = 117.65 + (customer.coordinates.x - 400) * 0.001;
+
+            const dist = this.calculateDistanceBetweenCoordinates(lat, lng, customerLat, customerLng);
+            distanceMatrix[newCustomer.id][customer.id] = dist;
+            distanceMatrix[customer.id][newCustomer.id] = dist;
+        });
+    }
+
+    // 使用Haversine公式计算两个经纬度坐标之间的距离(km)
+    calculateDistanceBetweenCoordinates(lat1, lon1, lat2, lon2) {
+        const R = 6371; // 地球半径，单位km
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        const distance = R * c;
+
+        return Math.round(distance * 10) / 10; // 保留一位小数
+    }
+
+    // 切换客户点在地图上的高亮显示
+    toggleCustomerHighlight(customerId, isChecked) {
+        if (isChecked) {
+            this.state.highlightedCustomers.add(customerId);
+        } else {
+            this.state.highlightedCustomers.delete(customerId);
+        }
+
+        // 更新地图标记
+        this.updateCustomerMarkerHighlight(customerId, isChecked);
+    }
+
+    // 更新单个客户标记的高亮状态
+    updateCustomerMarkerHighlight(customerId, isHighlighted) {
+        const customer = customers.find(c => c.id === customerId);
+        if (!customer) return;
+
+        // 清除并重新渲染该客户的标记
+        this.renderMapMarkers();
+    }
+
+    // 删除客户点
+    deleteCustomer(customerId) {
+        // 检查客户是否已分配
+        if (this.state.assignedCustomers.has(customerId)) {
+            this.showToast('该客户已被分配到车辆路线，无法删除。请先从路线中移除。', 'warning');
+            return;
+        }
+
+        const customer = customers.find(c => c.id === customerId);
+        if (!customer) {
+            this.showToast('客户点不存在', 'error');
+            return;
+        }
+
+        // 确认删除
+        if (!confirm(`确定要删除客户点 ${customerId} - ${customer.name} 吗？\n\n删除后将无法恢复，且会从距离矩阵中移除相关数据。`)) {
+            return;
+        }
+
+        // 从customers数组中移除
+        const index = customers.findIndex(c => c.id === customerId);
+        if (index !== -1) {
+            customers.splice(index, 1);
+        }
+
+        // 从距离矩阵中移除该客户的所有条目
+        delete distanceMatrix[customerId];
+        Object.keys(distanceMatrix).forEach(key => {
+            if (distanceMatrix[key] && distanceMatrix[key][customerId]) {
+                delete distanceMatrix[key][customerId];
+            }
+        });
+
+        // 从高亮列表中移除
+        this.state.highlightedCustomers.delete(customerId);
+
+        // 更新UI
+        this.renderOrderList();
+        this.renderMapMarkers();
+        this.updateStats();
+
+        this.showToast(`已删除客户点: ${customerId} - ${customer.name}`, 'success');
     }
 }
 

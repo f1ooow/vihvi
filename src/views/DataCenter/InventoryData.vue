@@ -279,11 +279,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, ArrowRight, Edit, Delete, Plus } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
 import { dbAPI } from '@/api/db'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -448,8 +451,6 @@ function handleReset() {
   handleSearch()
 }
 
-const SYSTEM_DATE = new Date('2026-01-22')
-
 async function handleExport() {
   if (exportFields.value.length === 0) {
     ElMessage.warning('请至少选择一个导出字段')
@@ -477,7 +478,7 @@ async function handleExport() {
     const ws = XLSX.utils.json_to_sheet(exportData)
     ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))
     XLSX.utils.book_append_sheet(wb, ws, '库存台账')
-    XLSX.writeFile(wb, `库存台账_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
+    XLSX.writeFile(wb, `库存台账_${systemStore.systemDateISO}.xlsx`)
     exportDialogVisible.value = false
     ElMessage.success('导出成功')
   } catch (error) {
@@ -590,6 +591,13 @@ function handleDelete(row) {
 }
 
 onMounted(() => {
+  fetchStats()
+  fetchData()
+})
+
+// 监听系统年份变化，刷新数据
+watch(() => systemStore.systemYear, () => {
+  pagination.page = 1
   fetchStats()
   fetchData()
 })

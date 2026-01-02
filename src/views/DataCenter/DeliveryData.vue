@@ -253,12 +253,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Download, ArrowRight, Edit, Delete, Plus } from '@element-plus/icons-vue'
 import * as XLSX from 'xlsx'
 import { dbAPI } from '@/api/db'
-const SYSTEM_DATE = new Date('2026-01-22')
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -347,7 +349,7 @@ function formatNumber(value) { return (!value && value !== 0) ? '0' : Number(val
 function getStatusType(status) { return { '已完成': 'success', '配送中': 'warning', '待发货': 'info' }[status] || 'info' }
 
 function calculateDateRange(days) {
-  const end = new Date(SYSTEM_DATE), start = new Date(SYSTEM_DATE)
+  const end = new Date(systemStore.systemDate), start = new Date(systemStore.systemDate)
   start.setDate(start.getDate() - days)
   return { startDate: start.toISOString().split('T')[0], endDate: end.toISOString().split('T')[0] }
 }
@@ -429,7 +431,7 @@ async function handleExport() {
     const ws = XLSX.utils.json_to_sheet(exportData)
     ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))
     XLSX.utils.book_append_sheet(wb, ws, '物流配送')
-    XLSX.writeFile(wb, `物流配送_${SYSTEM_DATE.toISOString().split('T')[0]}.xlsx`)
+    XLSX.writeFile(wb, `物流配送_${systemStore.systemDateISO}.xlsx`)
     exportDialogVisible.value = false
     ElMessage.success('导出成功')
   } catch (error) {
@@ -551,6 +553,12 @@ onMounted(() => {
   handleDateRangeChange('90')
   handleSearch()
   fetchCustomers()
+})
+
+// 监听系统年份变化
+watch(() => systemStore.systemYear, () => {
+  handleDateRangeChange(filters.dateRange)
+  handleSearch()
 })
 </script>
 

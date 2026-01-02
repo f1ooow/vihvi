@@ -288,83 +288,90 @@
 import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Box, Warning, RefreshRight, List, CircleCheck, ArrowRight } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 // 筛选
 const stockFilter = ref('all')
 
-// 库存数据
-const stockList = ref([
-  {
-    id: 1,
-    product: '蜜柚干',
-    packageType: '箱装',
-    size: '35×25×18',
-    weight: 2.5,
-    stock: 8,
-    location: 'B-01-01',
-    expiryDate: '2027-01-15',
-    status: '库存不足',
-    replenishRecord: null
-  },
-  {
-    id: 2,
-    product: '蜜柚干',
-    packageType: '箱装',
-    size: '35×25×18',
-    weight: 2.5,
-    stock: 6,
-    location: 'B-01-02',
-    expiryDate: '2027-01-12',
-    status: '补货中',
-    replenishRecord: {
-      replenishNo: 'RP-2026-0122-001',
+// 库存数据 - 使用 computed 实现年份动态化
+const stockList = computed(() => {
+  const year = systemStore.systemYear
+  const nextYear = year + 1
+  return [
+    {
+      id: 1,
       product: '蜜柚干',
-      quantity: 20,
-      sourceLocation: 'A-01-01',
-      targetLocation: 'B-01-02',
-      weight: 2.5,
+      packageType: '箱装',
       size: '35×25×18',
-      createTime: '2026-01-22 09:30',
-      operator: '张明'
+      weight: 2.5,
+      stock: 8,
+      location: 'B-01-01',
+      expiryDate: `${nextYear}-01-15`,
+      status: '库存不足',
+      replenishRecord: null
+    },
+    {
+      id: 2,
+      product: '蜜柚干',
+      packageType: '箱装',
+      size: '35×25×18',
+      weight: 2.5,
+      stock: 6,
+      location: 'B-01-02',
+      expiryDate: `${nextYear}-01-12`,
+      status: '补货中',
+      replenishRecord: {
+        replenishNo: `RP-${year}-0122-001`,
+        product: '蜜柚干',
+        quantity: 20,
+        sourceLocation: 'A-01-01',
+        targetLocation: 'B-01-02',
+        weight: 2.5,
+        size: '35×25×18',
+        createTime: `${year}-01-22 09:30`,
+        operator: '张明'
+      }
+    },
+    {
+      id: 3,
+      product: '蜜柚干',
+      packageType: '箱装',
+      size: '35×25×18',
+      weight: 2.5,
+      stock: 450,
+      location: 'A-01-01',
+      expiryDate: `${nextYear}-01-15`,
+      status: '正常',
+      replenishRecord: null
+    },
+    {
+      id: 4,
+      product: '蜜柚干',
+      packageType: '箱装',
+      size: '35×25×18',
+      weight: 2.5,
+      stock: 598,
+      location: 'A-01-02',
+      expiryDate: `${nextYear}-01-12`,
+      status: '正常',
+      replenishRecord: null
+    },
+    {
+      id: 5,
+      product: '蜜柚干',
+      packageType: '箱装',
+      size: '35×25×18',
+      weight: 2.5,
+      stock: 5,
+      location: 'B-02-01',
+      expiryDate: `${nextYear}-01-10`,
+      status: '库存不足',
+      replenishRecord: null
     }
-  },
-  {
-    id: 3,
-    product: '蜜柚干',
-    packageType: '箱装',
-    size: '35×25×18',
-    weight: 2.5,
-    stock: 450,
-    location: 'A-01-01',
-    expiryDate: '2027-01-15',
-    status: '正常',
-    replenishRecord: null
-  },
-  {
-    id: 4,
-    product: '蜜柚干',
-    packageType: '箱装',
-    size: '35×25×18',
-    weight: 2.5,
-    stock: 598,
-    location: 'A-01-02',
-    expiryDate: '2027-01-12',
-    status: '正常',
-    replenishRecord: null
-  },
-  {
-    id: 5,
-    product: '蜜柚干',
-    packageType: '箱装',
-    size: '35×25×18',
-    weight: 2.5,
-    stock: 5,
-    location: 'B-02-01',
-    expiryDate: '2027-01-10',
-    status: '库存不足',
-    replenishRecord: null
-  }
-])
+  ]
+})
 
 // 统计数据
 const totalStock = computed(() => stockList.value.reduce((sum, item) => sum + item.stock, 0))
@@ -425,7 +432,8 @@ const openReplenishForm = (stock) => {
 
 // 提交补货单
 const submitReplenish = () => {
-  const replenishNo = `RP-2026-0122-${String(Math.floor(Math.random() * 900) + 100).padStart(3, '0')}`
+  const dateStr = systemStore.systemDateISO.replace(/-/g, '').slice(4) // MMDD
+  const replenishNo = `RP-${systemStore.systemYear}-${dateStr}-${String(Math.floor(Math.random() * 900) + 100).padStart(3, '0')}`
 
   // 更新库存状态
   const stock = stockList.value.find(s => s.id === replenishForm.stockId)
@@ -439,7 +447,7 @@ const submitReplenish = () => {
       targetLocation: replenishForm.targetLocation,
       weight: replenishForm.weight,
       size: replenishForm.size,
-      createTime: '2026-01-22 ' + new Date().toTimeString().slice(0, 5),
+      createTime: systemStore.systemDateISO + ' ' + new Date().toTimeString().slice(0, 5),
       operator: '张明'
     }
   }

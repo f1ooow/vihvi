@@ -28,7 +28,7 @@
         <template #header>
           <div class="card-header">
             <span class="header-title">品类配额任务清单</span>
-            <span class="header-quarter">当前季度: Q1 2026</span>
+            <span class="header-quarter">当前季度: Q1 {{ systemStore.systemYear }}</span>
           </div>
         </template>
 
@@ -369,6 +369,9 @@ import {
   Trophy, WarningFilled, QuestionFilled, Search, CircleCheckFilled, Warning,
   Compass, InfoFilled, TrendCharts, Medal
 } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 // 视图状态
 const currentView = ref('list')
@@ -381,15 +384,15 @@ const chartRefs = reactive({})
 const chartInstances = {}
 
 // 任务列表
-const taskList = ref([
+const taskList = computed(() => [
   {
-    code: 'CAT-2026-001',
+    code: `CAT-${systemStore.systemYear}-001`,
     name: '有机黄瓜',
     supplierCount: 2,
     fluctuation: '稳定',
     status: 'normal',
     historyData: {
-      adjustDate: '2025-10-15',
+      adjustDate: `${systemStore.systemYear - 1}-10-15`,
       operator: '采购经理 张明',
       quotaChanges: [
         { name: '绿野农业', grade: 'A', before: 50, after: 50, focus: '无须改进' },
@@ -399,20 +402,20 @@ const taskList = ref([
     }
   },
   {
-    code: 'CAT-2026-002',
+    code: `CAT-${systemStore.systemYear}-002`,
     name: '有机西蓝花',
     supplierCount: 3,
     fluctuation: '差异显著 (A/B/C分布)',
     status: 'pending'
   },
   {
-    code: 'CAT-2026-003',
+    code: `CAT-${systemStore.systemYear}-003`,
     name: '有机青椒',
     supplierCount: 2,
     fluctuation: '稳定',
     status: 'done',
     historyData: {
-      adjustDate: '2026-01-10',
+      adjustDate: `${systemStore.systemYear}-01-10`,
       operator: '采购经理 张明',
       quotaChanges: [
         { name: '阳光生态农场', grade: 'A', before: 40, after: 55, focus: '无须改进' },
@@ -532,7 +535,7 @@ function openDetail(row) {
 function viewHistory(row) {
   currentTask.value = row
   historyRecord.value = row.historyData || {
-    adjustDate: '2026-01-15',
+    adjustDate: systemStore.systemDateISO,
     operator: '采购经理 张明',
     quotaChanges: [
       { name: '供应商A', grade: 'A', before: 40, after: 50, focus: '无须改进' },
@@ -646,7 +649,7 @@ function handleResultClose() {
     if (task) {
       task.status = 'done'
       task.historyData = {
-        adjustDate: new Date().toISOString().split('T')[0],
+        adjustDate: systemStore.systemDateISO,
         operator: '采购经理 张明',
         quotaChanges: strategyData.map(s => ({
           name: s.name,

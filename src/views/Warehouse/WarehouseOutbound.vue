@@ -218,86 +218,91 @@
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Clock, ShoppingCart, Van, List, Picture, CircleCheck } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 // 订单筛选
 const orderFilter = ref('all')
 
-// 订单数据
-const orders = ref([
-  {
-    orderId: 'SO-2026-0122-001',
-    customer: '漳州新华超市连锁',
-    product: '蜜柚干',
-    quantity: 50,
-    deliveryDate: '2026-01-23',
-    status: '待拣选',
-    pickLocation: 'B-01-01'
-  },
-  {
-    orderId: 'SO-2026-0122-002',
-    customer: '厦门鹭岛食品批发',
-    product: '蜜柚干',
-    quantity: 80,
-    deliveryDate: '2026-01-23',
-    status: '待拣选',
-    pickLocation: 'B-01-02'
-  },
-  {
-    orderId: 'SO-2026-0121-003',
-    customer: '泉州海丝贸易公司',
-    product: '蜜柚干',
-    quantity: 120,
-    deliveryDate: '2026-01-22',
-    status: '拣选中',
-    pickLocation: 'B-02-01',
-    photo: null
-  },
-  {
-    orderId: 'SO-2026-0120-001',
-    customer: '福州榕城商贸',
-    product: '蜜柚干',
-    quantity: 100,
-    deliveryDate: '2026-01-21',
-    status: '已出库',
-    pickLocation: 'B-01-01',
-    outboundRecord: {
-      outboundNo: 'OUT-2026-0121-001',
+// 订单数据 - 使用 computed 实现年份动态化
+const orders = computed(() => {
+  const year = systemStore.systemYear
+  return [
+    {
+      orderId: `SO-${year}-0122-001`,
+      customer: '漳州新华超市连锁',
+      product: '蜜柚干',
+      quantity: 50,
+      deliveryDate: `${year}-01-23`,
+      status: '待拣选',
+      pickLocation: 'B-01-01'
+    },
+    {
+      orderId: `SO-${year}-0122-002`,
+      customer: '厦门鹭岛食品批发',
+      product: '蜜柚干',
+      quantity: 80,
+      deliveryDate: `${year}-01-23`,
+      status: '待拣选',
+      pickLocation: 'B-01-02'
+    },
+    {
+      orderId: `SO-${year}-0121-003`,
+      customer: '泉州海丝贸易公司',
+      product: '蜜柚干',
+      quantity: 120,
+      deliveryDate: `${year}-01-22`,
+      status: '拣选中',
+      pickLocation: 'B-02-01',
+      photo: null
+    },
+    {
+      orderId: `SO-${year}-0120-001`,
       customer: '福州榕城商贸',
       product: '蜜柚干',
       quantity: 100,
+      deliveryDate: `${year}-01-21`,
+      status: '已出库',
       pickLocation: 'B-01-01',
-      outboundTime: '2026-01-21 15:30',
-      operator: '张明',
-      photo: '/images/picking-cart.jpg'
-    }
-  },
-  {
-    orderId: 'SO-2026-0119-002',
-    customer: '龙岩红土地农产品',
-    product: '蜜柚干',
-    quantity: 60,
-    deliveryDate: '2026-01-20',
-    status: '已出库',
-    pickLocation: 'B-01-02',
-    outboundRecord: {
-      outboundNo: 'OUT-2026-0120-001',
+      outboundRecord: {
+        outboundNo: `OUT-${year}-0121-001`,
+        customer: '福州榕城商贸',
+        product: '蜜柚干',
+        quantity: 100,
+        pickLocation: 'B-01-01',
+        outboundTime: `${year}-01-21 15:30`,
+        operator: '张明',
+        photo: '/images/picking-cart.jpg'
+      }
+    },
+    {
+      orderId: `SO-${year}-0119-002`,
       customer: '龙岩红土地农产品',
       product: '蜜柚干',
       quantity: 60,
+      deliveryDate: `${year}-01-20`,
+      status: '已出库',
       pickLocation: 'B-01-02',
-      outboundTime: '2026-01-20 10:15',
-      operator: '张明',
-      photo: '/images/picking-cart.jpg'
+      outboundRecord: {
+        outboundNo: `OUT-${year}-0120-001`,
+        customer: '龙岩红土地农产品',
+        product: '蜜柚干',
+        quantity: 60,
+        pickLocation: 'B-01-02',
+        outboundTime: `${year}-01-20 10:15`,
+        operator: '张明',
+        photo: '/images/picking-cart.jpg'
+      }
     }
-  }
-])
+  ]
+})
 
 // 统计数据
 const pendingCount = computed(() => orders.value.filter(o => o.status === '待拣选').length)
 const pickingCount = computed(() => orders.value.filter(o => o.status === '拣选中').length)
 const todayOutboundCount = computed(() => {
-  // 系统日期是 2026-01-22
-  return orders.value.filter(o => o.outboundRecord?.outboundTime?.startsWith('2026-01-22')).length
+  return orders.value.filter(o => o.outboundRecord?.outboundTime?.startsWith(systemStore.systemDateISO)).length
 })
 
 // 筛选后的订单
@@ -360,7 +365,8 @@ const handlePhotoChange = (file) => {
 const completePicking = () => {
   if (!currentOrder.value) return
 
-  const outboundNo = `OUT-2026-0122-${String(Math.floor(Math.random() * 900) + 100).padStart(3, '0')}`
+  const dateStr = systemStore.systemDateISO.replace(/-/g, '').slice(4) // MMDD
+  const outboundNo = `OUT-${systemStore.systemYear}-${dateStr}-${String(Math.floor(Math.random() * 900) + 100).padStart(3, '0')}`
 
   // 更新订单状态
   const order = orders.value.find(o => o.orderId === currentOrder.value.orderId)
@@ -373,7 +379,7 @@ const completePicking = () => {
       product: order.product,
       quantity: order.quantity,
       pickLocation: order.pickLocation,
-      outboundTime: '2026-01-22 ' + new Date().toTimeString().slice(0, 5),
+      outboundTime: systemStore.systemDateISO + ' ' + new Date().toTimeString().slice(0, 5),
       operator: '张明',
       photo: previewUrl.value
     }

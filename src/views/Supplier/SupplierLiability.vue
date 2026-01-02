@@ -315,12 +315,16 @@ import {
   ArrowLeft, CircleCheck, CircleClose, CircleCheckFilled, CircleCloseFilled,
   Van, WarningFilled, Cloudy, HomeFilled, OfficeBuilding, Check
 } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
+const year = computed(() => systemStore.systemYear)
 
 // 订单数据
-const orders = ref([
+const orders = computed(() => [
   // 异常1：生菜 - 设备故障
   {
-    id: 'PO-2026-0125', supplier: '阳光生态农场', origin: '厦门同安', dest: '漳州总仓', item: '有机生菜',
+    id: `PO-${year.value}-0125`, supplier: '阳光生态农场', origin: '厦门同安', dest: '漳州总仓', item: '有机生菜',
     time: '01-20 09:30', status: 'error_critical', progress: 85, pathType: 'flat',
     track: [
       { time: '01-20 09:30', content: '同安基地发货，温度3.5℃。' },
@@ -331,7 +335,7 @@ const orders = ref([
   },
   // 异常2：鸡蛋 - 山路颠簸
   {
-    id: 'PO-2026-0130', supplier: '快乐牧场', origin: '龙岩上杭', dest: '漳州总仓', item: '鲜鸡蛋',
+    id: `PO-${year.value}-0130`, supplier: '快乐牧场', origin: '龙岩上杭', dest: '漳州总仓', item: '鲜鸡蛋',
     time: '01-20 07:30', status: 'error_mild', progress: 60, pathType: 'curve-up',
     track: [
       { time: '01-20 07:30', content: '上杭农场发货。' },
@@ -342,7 +346,7 @@ const orders = ref([
   },
   // 异常3：草莓 - 暴雨
   {
-    id: 'PO-2026-0127', supplier: '丰收果园', origin: '南平建阳', dest: '漳州总仓', item: '红颜草莓',
+    id: `PO-${year.value}-0127`, supplier: '丰收果园', origin: '南平建阳', dest: '漳州总仓', item: '红颜草莓',
     time: '01-20 10:00', status: 'error_force', progress: 30, pathType: 's-curve',
     track: [
       { time: '01-20 10:00', content: '建阳基地发货。' },
@@ -486,9 +490,9 @@ function getRiskTypeLabel(type) {
 }
 
 function getAnalysis(order) {
-  if (order.id === 'PO-2026-0125') return '设备维护不当属于人为/管理可控因素，非不可抗力。'
-  if (order.id === 'PO-2026-0130') return '包装或运输防护不到位，属于物流方/供应商责任。'
-  if (order.id === 'PO-2026-0127') return '极端天气导致的延误属于不可抗力范围。'
+  if (order.id === `PO-${year.value}-0125`) return '设备维护不当属于人为/管理可控因素，非不可抗力。'
+  if (order.id === `PO-${year.value}-0130`) return '包装或运输防护不到位，属于物流方/供应商责任。'
+  if (order.id === `PO-${year.value}-0127`) return '极端天气导致的延误属于不可抗力范围。'
   return ''
 }
 

@@ -70,10 +70,12 @@
           <div class="card-title">KPI指标明细</div>
           <div class="card-actions">
             <el-select v-model="selectedMonth" placeholder="选择月份" style="width: 140px" @change="fetchDashboard">
-              <el-option label="2026年01月" value="2026-01" />
-              <el-option label="2025年12月" value="2025-12" />
-              <el-option label="2025年11月" value="2025-11" />
-              <el-option label="2025年10月" value="2025-10" />
+              <el-option
+                v-for="opt in monthOptions"
+                :key="opt.value"
+                :label="opt.label"
+                :value="opt.value"
+              />
             </el-select>
             <el-button type="success" @click="exportKPIExcel">
               <el-icon><Download /></el-icon>导出Excel
@@ -177,13 +179,28 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { Download, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import * as XLSX from 'xlsx'
 import { dbAPI } from '@/api/db'
+import { useSystemStore } from '@/stores/system'
 
-const selectedMonth = ref('2026-01')
+const systemStore = useSystemStore()
+
+// 动态月份选项
+const monthOptions = computed(() => {
+  const year = systemStore.systemYear
+  const prevYear = year - 1
+  return [
+    { label: `${year}年01月`, value: `${year}-01` },
+    { label: `${prevYear}年12月`, value: `${prevYear}-12` },
+    { label: `${prevYear}年11月`, value: `${prevYear}-11` },
+    { label: `${prevYear}年10月`, value: `${prevYear}-10` }
+  ]
+})
+
+const selectedMonth = ref(`${systemStore.systemYear}-01`)
 
 const dashboard = ref({
   total_score: 0,
@@ -327,6 +344,12 @@ const exportKPIExcel = () => {
 }
 
 onMounted(() => {
+  fetchDashboard()
+})
+
+// 监听系统年份变化
+watch(() => systemStore.systemYear, (newYear) => {
+  selectedMonth.value = `${newYear}-01`
   fetchDashboard()
 })
 </script>

@@ -302,7 +302,7 @@
             <div class="report-title">供应商综合绩效分析</div>
             <div class="report-meta">
               <div class="supplier-name">阳光生态农场</div>
-              <div class="report-period">报告周期: 2026年 Q1</div>
+              <div class="report-period">报告周期: {{ year }}年 Q1</div>
             </div>
           </div>
 
@@ -385,7 +385,7 @@
 
           <!-- 归档印章 -->
           <div v-if="isSubmitted" class="stamp">
-            已归档<br>2026-01-22
+            已归档<br>{{ year }}-01-22
           </div>
         </div>
       </div>
@@ -436,6 +436,10 @@ import {
   DataLine, Folder, Van, MagicStick, List, EditPen, Document, Promotion,
   CircleCheckFilled, CircleCloseFilled, Cpu, TrendCharts, WarningFilled, Check, View, Top, Bottom, Right
 } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
+const year = computed(() => systemStore.systemYear)
 
 // 视图状态
 const currentView = ref('setup')

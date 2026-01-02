@@ -44,7 +44,7 @@
         <el-button text @click="backToList">
           <el-icon><ArrowLeft /></el-icon> 返回档案列表
         </el-button>
-        <span class="archive-no">档案编号：ARC-20260122</span>
+        <span class="archive-no">档案编号：ARC-{{ systemStore.systemYear }}0122</span>
       </div>
 
       <div class="detail-grid">
@@ -137,7 +137,7 @@
 
             <span class="doc-label">二、 事实陈述：</span>
             <p>
-              我司于2026年1月22日接仓库通知，贵司承运的该批次{{ currentOrder?.item }}，
+              我司于{{ systemStore.systemYear }}年1月22日接仓库通知，贵司承运的该批次{{ currentOrder?.item }}，
               <el-input
                 v-model="formData.fact"
                 placeholder="[请在此处简述违约原因及后果]"
@@ -159,7 +159,7 @@
 
             <div class="signature">
               <p>采购部</p>
-              <p>2026年1月22日</p>
+              <p>{{ systemStore.systemYear }}年1月22日</p>
             </div>
           </div>
         </div>
@@ -264,10 +264,10 @@
 
         <div class="result-ticket">
           <div class="stamp">业务办理<br>已完成</div>
-          <div><strong>业务单号：</strong>CLM-20260122-{{ currentOrder?.id?.split('-')[2] }}</div>
+          <div><strong>业务单号：</strong>CLM-{{ systemStore.systemYear }}0122-{{ currentOrder?.id?.split('-')[2] }}</div>
           <div><strong>关联订单：</strong>{{ currentOrder?.id }}</div>
           <div><strong>索赔金额：</strong>{{ currentOrder?.amt }}</div>
-          <div><strong>处理时间：</strong>2026-01-22 14:45:22</div>
+          <div><strong>处理时间：</strong>{{ systemStore.systemYear }}-01-22 14:45:22</div>
           <div><strong>操作人员：</strong>采购专员 (2023001)</div>
         </div>
 
@@ -315,29 +315,33 @@ import {
   ArrowLeft, WarningFilled, ChatDotRound, Plus, InfoFilled, QuestionFilled,
   Promotion, Van, Box, CircleCheckFilled, Document, Picture, Folder
 } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
+const year = computed(() => systemStore.systemYear)
 
 // 订单数据
-const orders = ref([
+const orders = computed(() => [
   // 异常订单 (5条)
-  { id: 'PO-2026-0125', supplier: '阳光生态农场', item: '有机生菜', date: '2026-01-21', amt: '52,500.00', status: 'err', desc: '异常/拒收', reason: '冷链设备故障', keywords: ['冷链', '制冷', '故障', '坏'] },
-  { id: 'PO-2026-0145', supplier: '丰收果园', item: '红富士苹果', date: '2026-01-17', amt: '36,000.00', status: 'err', desc: '农残超标', reason: '检测出禁用农药', keywords: ['农残', '农药', '超标', '毒'] },
-  { id: 'PO-2026-0135', supplier: '快乐牧场', item: '鲜鸡蛋', date: '2026-01-20', amt: '12,000.00', status: 'warn', desc: '部分破损', reason: '运输颠簸导致破损', keywords: ['破损', '碎', '颠簸'] },
-  { id: 'PO-2026-0138', supplier: '肉联厂', item: '冷鲜猪肉', date: '2026-01-19', amt: '88,000.00', status: 'warn', desc: '温控缺失', reason: '温控记录仪丢失', keywords: ['温控', '温度', '记录'] },
-  { id: 'PO-2026-0142', supplier: '金谷粮油', item: '五常大米', date: '2026-01-18', amt: '45,000.00', status: 'warn', desc: '水湿', reason: '车厢漏雨导致水湿', keywords: ['水', '雨', '湿'] },
+  { id: `PO-${year.value}-0125`, supplier: '阳光生态农场', item: '有机生菜', date: `${year.value}-01-21`, amt: '52,500.00', status: 'err', desc: '异常/拒收', reason: '冷链设备故障', keywords: ['冷链', '制冷', '故障', '坏'] },
+  { id: `PO-${year.value}-0145`, supplier: '丰收果园', item: '红富士苹果', date: `${year.value}-01-17`, amt: '36,000.00', status: 'err', desc: '农残超标', reason: '检测出禁用农药', keywords: ['农残', '农药', '超标', '毒'] },
+  { id: `PO-${year.value}-0135`, supplier: '快乐牧场', item: '鲜鸡蛋', date: `${year.value}-01-20`, amt: '12,000.00', status: 'warn', desc: '部分破损', reason: '运输颠簸导致破损', keywords: ['破损', '碎', '颠簸'] },
+  { id: `PO-${year.value}-0138`, supplier: '肉联厂', item: '冷鲜猪肉', date: `${year.value}-01-19`, amt: '88,000.00', status: 'warn', desc: '温控缺失', reason: '温控记录仪丢失', keywords: ['温控', '温度', '记录'] },
+  { id: `PO-${year.value}-0142`, supplier: '金谷粮油', item: '五常大米', date: `${year.value}-01-18`, amt: '45,000.00', status: 'warn', desc: '水湿', reason: '车厢漏雨导致水湿', keywords: ['水', '雨', '湿'] },
   // 正常订单 (13条)
-  { id: 'PO-2026-0126', supplier: '绿野农业', item: '有机西兰花', date: '2026-01-21', amt: '24,000.00', status: 'ing', desc: '运输中' },
-  { id: 'PO-2026-0127', supplier: '山野土特产', item: '干香菇', date: '2026-01-20', amt: '18,500.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0128', supplier: '优质农产品', item: '有机胡萝卜', date: '2026-01-20', amt: '9,800.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0129', supplier: '四季蔬菜', item: '紫甘蓝', date: '2026-01-19', amt: '15,200.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0130', supplier: '草原乳业', item: '鲜牛奶', date: '2026-01-19', amt: '65,000.00', status: 'ing', desc: '运输中' },
-  { id: 'PO-2026-0131', supplier: '深海渔场', item: '冷冻对虾', date: '2026-01-18', amt: '120,000.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0132', supplier: '调味品总厂', item: '酱油/醋', date: '2026-01-18', amt: '8,500.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0133', supplier: '面粉厂', item: '高筋面粉', date: '2026-01-17', amt: '22,000.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0134', supplier: '食用油公司', item: '花生油', date: '2026-01-17', amt: '56,000.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0136', supplier: '豆制品厂', item: '老豆腐', date: '2026-01-16', amt: '4,500.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0137', supplier: '冻品批发', item: '冷冻鸡翅', date: '2026-01-16', amt: '32,000.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0139', supplier: '干货行', item: '黑木耳', date: '2026-01-15', amt: '11,000.00', status: 'done', desc: '已完成' },
-  { id: 'PO-2026-0140', supplier: '水果基地', item: '巨峰葡萄', date: '2026-01-15', amt: '48,000.00', status: 'done', desc: '已完成' }
+  { id: `PO-${year.value}-0126`, supplier: '绿野农业', item: '有机西兰花', date: `${year.value}-01-21`, amt: '24,000.00', status: 'ing', desc: '运输中' },
+  { id: `PO-${year.value}-0127`, supplier: '山野土特产', item: '干香菇', date: `${year.value}-01-20`, amt: '18,500.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0128`, supplier: '优质农产品', item: '有机胡萝卜', date: `${year.value}-01-20`, amt: '9,800.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0129`, supplier: '四季蔬菜', item: '紫甘蓝', date: `${year.value}-01-19`, amt: '15,200.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0130`, supplier: '草原乳业', item: '鲜牛奶', date: `${year.value}-01-19`, amt: '65,000.00', status: 'ing', desc: '运输中' },
+  { id: `PO-${year.value}-0131`, supplier: '深海渔场', item: '冷冻对虾', date: `${year.value}-01-18`, amt: '120,000.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0132`, supplier: '调味品总厂', item: '酱油/醋', date: `${year.value}-01-18`, amt: '8,500.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0133`, supplier: '面粉厂', item: '高筋面粉', date: `${year.value}-01-17`, amt: '22,000.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0134`, supplier: '食用油公司', item: '花生油', date: `${year.value}-01-17`, amt: '56,000.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0136`, supplier: '豆制品厂', item: '老豆腐', date: `${year.value}-01-16`, amt: '4,500.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0137`, supplier: '冻品批发', item: '冷冻鸡翅', date: `${year.value}-01-16`, amt: '32,000.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0139`, supplier: '干货行', item: '黑木耳', date: `${year.value}-01-15`, amt: '11,000.00', status: 'done', desc: '已完成' },
+  { id: `PO-${year.value}-0140`, supplier: '水果基地', item: '巨峰葡萄', date: `${year.value}-01-15`, amt: '48,000.00', status: 'done', desc: '已完成' }
 ])
 
 // 状态

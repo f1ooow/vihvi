@@ -222,7 +222,7 @@ async def get_purchase_items(
             poi.quantity as "采购数量",
             poi.unit_price as "单价(元)",
             (poi.quantity * poi.unit_price) as "采购金额(元)",
-            po.arrival_date as 预计到货日,
+            po.arrival_date as 到货日期,
             po.status as 订单状态,
             poi.qualified_qty as 合格数量,
             poi.unqualified_qty as 不合格数量,

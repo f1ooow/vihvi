@@ -1,16 +1,48 @@
 <template>
   <el-config-provider :locale="zhCn">
-    <div class="app-container">
+    <!-- 首页布局：全屏显示首页组件 -->
+    <router-view v-if="isHomePage" />
+
+    <!-- 仿真平台布局：header + sidebar + content -->
+    <div v-else class="app-container">
       <!-- 头部 -->
       <header class="app-header">
         <div class="logo">
+          <el-button
+            type="primary"
+            plain
+            size="small"
+            class="home-btn"
+            @click="goHome"
+          >
+            <el-icon><HomeFilled /></el-icon>
+            首页
+          </el-button>
           <div class="logo-icon">
             <el-icon :size="22"><Van /></el-icon>
           </div>
           <span>智慧物流与供应链仿真系统</span>
         </div>
         <div class="header-right">
-          <span class="header-time">{{ currentTime }}</span>
+          <el-popover placement="bottom" :width="240" trigger="click">
+            <template #reference>
+              <span class="header-time clickable">{{ systemStore.formattedDate }}</span>
+            </template>
+            <div class="year-selector">
+              <div class="year-selector-title">选择系统年份</div>
+              <div class="year-grid">
+                <el-button
+                  v-for="year in availableYears"
+                  :key="year"
+                  :type="year === systemStore.systemYear ? 'primary' : 'default'"
+                  size="small"
+                  @click="systemStore.setYear(year)"
+                >
+                  {{ year }}
+                </el-button>
+              </div>
+            </div>
+          </el-popover>
           <div class="user-info">
             <el-icon :size="32" class="avatar"><Avatar /></el-icon>
             <span>供应链管理专员</span>
@@ -113,8 +145,6 @@
                 <span>物流运输</span>
               </template>
               <el-menu-item index="/logistics/multimodal">冷链多式联运</el-menu-item>
-              <el-menu-item index="/logistics/map">城市配送地图</el-menu-item>
-              <el-menu-item index="/logistics/savings">节约里程法</el-menu-item>
               <el-menu-item index="/logistics/routing">路线规划</el-menu-item>
             </el-sub-menu>
 
@@ -152,20 +182,28 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
-import { Menu } from '@element-plus/icons-vue'
+import { Menu, HomeFilled } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
 
 const route = useRoute()
-// 固定系统日期，与项目三教学场景一致（春节前采购）
-const currentTime = ref('2026年01月22日')
+const router = useRouter()
+const systemStore = useSystemStore()
+
+// 可选年份列表（2026-2035）
+const availableYears = [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035]
 
 const activeMenu = computed(() => route.path)
 
-// 需要全屏显示的路由（项目5的三个复杂页面 + 决策沙盘）
+// 当前是否为首页
+const isHomePage = computed(() => {
+  return route.meta.layout === 'home'
+})
+
+// 需要全屏显示的路由（项目5的页面 + 决策沙盘）
 const fullscreenRoutes = [
   '/logistics/multimodal',  // 冷链多式联运
-  '/logistics/map',         // 城市配送地图
   '/logistics/routing',     // 路线规划
   '/data-center/sandbox'    // 需求波动决策沙盘
 ]
@@ -196,6 +234,11 @@ const onSidebarLeave = () => {
   if (isFullscreenPage.value) {
     sidebarHovering.value = false
   }
+}
+
+// 返回首页
+const goHome = () => {
+  router.push('/')
 }
 
 </script>
@@ -230,6 +273,10 @@ const onSidebarLeave = () => {
   font-weight: 600;
 }
 
+.home-btn {
+  margin-right: 8px;
+}
+
 .logo-icon {
   width: 36px;
   height: 36px;
@@ -251,6 +298,30 @@ const onSidebarLeave = () => {
 .header-time {
   font-size: 14px;
   opacity: 0.9;
+}
+
+.header-time.clickable {
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.header-time.clickable:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.year-selector-title {
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.year-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
 }
 
 .user-info {

@@ -388,18 +388,26 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Goods, ArrowLeft, Connection, Edit, Message, Cloudy,
   CircleCheckFilled, CircleCloseFilled, Document, Box, Tickets, Check,
   QuestionFilled, Close, WarningFilled, House, Shop, Sunrise, View
 } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
+
+// 生成带年份的订单ID
+function generateOrderId(seq) {
+  return `PO-${systemStore.systemYear}-${seq}`
+}
 
 // 预设数据
 const orders = ref([
   {
-    id: 'PO-2026-0131',
+    id: generateOrderId('0131'),
     payId: 'PAY-003',
     supplier: '得力办公用品',
     item: 'A4打印纸',
@@ -419,7 +427,7 @@ const orders = ref([
     status: 'pending'
   },
   {
-    id: 'PO-2026-0130',
+    id: generateOrderId('0130'),
     payId: 'PAY-002',
     supplier: '优质农产品合作社',
     item: '有机胡萝卜',
@@ -439,7 +447,7 @@ const orders = ref([
     status: 'pending'
   },
   {
-    id: 'PO-2026-0129',
+    id: generateOrderId('0129'),
     payId: 'PAY-001',
     supplier: '阳光生态农场',
     item: '有机西蓝花',
@@ -632,12 +640,25 @@ function handleKeydown(e) {
   }
 }
 
+// 更新所有订单的年份
+function updateOrderYears() {
+  const seqs = ['0131', '0130', '0129']
+  orders.value.forEach((order, index) => {
+    order.id = generateOrderId(seqs[index])
+  })
+}
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+})
+
+// 监听系统年份变化，更新订单ID
+watch(() => systemStore.systemYear, () => {
+  updateOrderYears()
 })
 </script>
 

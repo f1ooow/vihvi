@@ -272,7 +272,7 @@
       <p><strong>本次采购订单任务标准填写方案：</strong></p>
       <ul class="god-list">
         <li><b>供应商：</b> <span class="god-answer">阳光生态农场</span> (已核准供应商)</li>
-        <li><b>交货日期：</b> <span class="god-answer">2026-01-25</span> (3天后)</li>
+        <li><b>交货日期：</b> <span class="god-answer">系统日期+3天</span></li>
         <li><b>订单明细示例：</b>
           <ul style="margin-top: 5px">
             <li>有机番茄 / 5kg/箱 / 50箱 / 箱 / 120元 = <span class="god-answer">6,000元</span></li>
@@ -291,20 +291,20 @@
 
     <!-- 页脚彩蛋触发区 -->
     <div class="footer-trigger" @click="handleFooterClick" title="点击5次开启上帝模式">
-      Sys Ver 2.6.0 (Build 20260601) | SmartChain Tech
+      Sys Ver 2.6.0 (Build {{ systemStore.systemYear }}0601) | SmartChain Tech
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
 
 const API_BASE = 'http://localhost:8000/api/v1'
 
-// 系统日期
-const SYSTEM_DATE = new Date('2026-01-22')
+const systemStore = useSystemStore()
 
 // 视图状态
 const currentView = ref('list')
@@ -320,25 +320,31 @@ const statusFilters = [
 // 已核准供应商列表（从数据库获取）
 const approvedSuppliers = ref([])
 
+// 生成订单列表数据
+function buildOrderList() {
+  const year = systemStore.systemYear
+  return [
+    {
+      orderNo: `PO-${year}-0098`,
+      supplierName: '厦门宏发包装厂',
+      orderDate: `${year}-01-10`,
+      totalAmount: 5400.00,
+      status: '已入库',
+      items: [
+        { name: '瓦楞纸箱(大)', spec: '60x40x30cm', qty: 200, unit: '个', price: 18, total: 3600 },
+        { name: '瓦楞纸箱(中)', spec: '40x30x25cm', qty: 150, unit: '个', price: 12, total: 1800 }
+      ],
+      paymentTerm: '月结30天',
+      deliveryTerm: 'DDP 我方仓库',
+      contact: '陈经理',
+      phone: '13905968888',
+      address: '福建省厦门市集美区杏林工业园'
+    }
+  ]
+}
+
 // 订单列表
-const orderList = ref([
-  {
-    orderNo: 'PO-2026-0098',
-    supplierName: '厦门宏发包装厂',
-    orderDate: '2026-01-10',
-    totalAmount: 5400.00,
-    status: '已入库',
-    items: [
-      { name: '瓦楞纸箱(大)', spec: '60x40x30cm', qty: 200, unit: '个', price: 18, total: 3600 },
-      { name: '瓦楞纸箱(中)', spec: '40x30x25cm', qty: 150, unit: '个', price: 12, total: 1800 }
-    ],
-    paymentTerm: '月结30天',
-    deliveryTerm: 'DDP 我方仓库',
-    contact: '陈经理',
-    phone: '13905968888',
-    address: '福建省厦门市集美区杏林工业园'
-  }
-])
+const orderList = ref(buildOrderList())
 
 const filteredOrders = computed(() => {
   let list = orderList.value
@@ -377,11 +383,15 @@ const orderTotal = computed(() => {
 
 // 生成订单编号
 function generateOrderNo() {
-  const year = SYSTEM_DATE.getFullYear()
-  const month = String(SYSTEM_DATE.getMonth() + 1).padStart(2, '0')
-  const day = String(SYSTEM_DATE.getDate()).padStart(2, '0')
   const seq = String(orderList.value.length + 125).padStart(4, '0')
-  return `PO-${year}-${seq}`
+  return systemStore.generateOrderNo('PO-', seq)
+}
+
+// 计算交货日期（系统日期+3天）
+function getDeliveryDate() {
+  const date = new Date(systemStore.systemDate)
+  date.setDate(date.getDate() + 3)
+  return formatDate(date)
 }
 
 // 打开新建视图
@@ -389,7 +399,7 @@ function openCreateView() {
   newOrder.value = {
     orderNo: generateOrderNo(),
     supplierId: null,
-    deliveryDate: formatDate(new Date(SYSTEM_DATE.getTime() + 3 * 24 * 60 * 60 * 1000)),
+    deliveryDate: getDeliveryDate(),
     paymentTerm: '月结60天',
     deliveryTerm: 'DDP 我方仓库',
     items: [{ name: '', spec: '', qty: 0, unit: '', price: 0, total: 0 }]
@@ -452,7 +462,7 @@ function submitOrder() {
     orderNo: newOrder.value.orderNo,
     supplierId: newOrder.value.supplierId,
     supplierName: supplierName,
-    orderDate: formatDate(SYSTEM_DATE),
+    orderDate: systemStore.systemDateISO,
     deliveryDate: newOrder.value.deliveryDate,
     totalAmount: orderTotal.value,
     status: '已发送',
@@ -557,6 +567,16 @@ onMounted(() => {
   loadApprovedSuppliers()
 })
 
+// 监听系统年份变化，更新订单列表
+watch(() => systemStore.systemYear, () => {
+  orderList.value = buildOrderList()
+  // 如果在新建订单页面，同步更新订单号和交货日期
+  if (currentView.value === 'create') {
+    newOrder.value.orderNo = generateOrderNo()
+    newOrder.value.deliveryDate = getDeliveryDate()
+  }
+})
+
 // 上帝模式
 const godModeVisible = ref(false)
 let clickCount = 0
@@ -584,7 +604,7 @@ function autoFillGod() {
     newOrder.value.supplierId = approvedSuppliers.value[0].id
   }
 
-  newOrder.value.deliveryDate = '2026-01-25'
+  newOrder.value.deliveryDate = getDeliveryDate()
   newOrder.value.paymentTerm = '月结60天'
   newOrder.value.deliveryTerm = 'DDP 我方仓库'
   newOrder.value.items = [

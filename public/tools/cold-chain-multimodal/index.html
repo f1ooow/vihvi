@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>冷链多式联运方案设计仿真系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header class="header">
+        <div class="header-left">
+            <div class="logo">
+                <span class="logo-icon">🚚</span>
+                <span class="logo-text">冷链多式联运方案设计仿真系统</span>
+            </div>
+        </div>
+        <div class="header-center">
+            <span class="task-title">学习任务1 - 活动2：设计多式联运方案</span>
+        </div>
+        <div class="header-right">
+            <button class="btn btn-primary" onclick="validatePlan()">✓ 校验方案</button>
+            <button class="btn btn-secondary" onclick="saveDraft()">💾 保存草稿</button>
+        </div>
+    </header>
+
+    <!-- 主体内容区 -->
+    <main class="main-container">
+        <!-- 左侧工具面板 -->
+        <aside class="left-panel">
+            <div class="panel-section">
+                <h3 class="section-title">添加节点</h3>
+                <div class="property-form">
+                    <div class="form-group">
+                        <label>节点名称</label>
+                        <input type="text" id="newNodeName" placeholder="如：漳州蔬菜基地">
+                    </div>
+                    <div class="form-group">
+                        <label>节点类型</label>
+                        <select id="newNodeType">
+                            <option value="origin">产地</option>
+                            <option value="transfer">中转站</option>
+                            <option value="destination">目的地</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>节点位置信息</label>
+                        <input type="text" id="newNodeAddress" placeholder="如：福建省漳州市">
+                        <small style="color:#666;font-size:11px;">输入详细地址，或直接输入经纬度</small>
+                    </div>
+                    <div class="form-group">
+                        <label>或手动输入坐标</label>
+                        <div class="range-input">
+                            <input type="number" id="newNodeLat" placeholder="纬度" step="0.0001" style="width:80px">
+                            <input type="number" id="newNodeLon" placeholder="经度" step="0.0001" style="width:80px">
+                        </div>
+                        <small style="color:#666;font-size:11px;">例：漳州 24.5, 117.6</small>
+                    </div>
+                    <div class="form-group">
+                        <label>运输方式</label>
+                        <select id="newNodeTransport">
+                            <option value="road">公路运输</option>
+                            <option value="rail">铁路运输</option>
+                            <option value="air">航空运输</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>温控要求（℃）</label>
+                        <div class="range-input">
+                            <input type="number" id="newNodeTempMin" value="0" style="width:60px"> ～
+                            <input type="number" id="newNodeTempMax" value="4" style="width:60px">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>设施配置</label>
+                        <div class="checkbox-group">
+                            <label><input type="checkbox" id="newNodeColdStorage"> 冷库</label>
+                            <label><input type="checkbox" id="newNodePreCooling"> 预冷库</label>
+                        </div>
+                    </div>
+                    <div class="form-group" id="newNodeTransferTimeGroup" style="display:none;">
+                        <label>换装时间（分钟）</label>
+                        <input type="number" id="newNodeTransferTime" placeholder="≤20分钟" max="60" value="0" style="width:100%">
+                        <small style="color:#FB8C00;font-size:11px;">建议控制在20分钟以内</small>
+                    </div>
+                    <button class="btn btn-primary btn-block" onclick="addNodeToMap()">添加节点</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 中央地图区 -->
+        <div class="canvas-container">
+            <div class="canvas-toolbar">
+                <div class="toolbar-left">
+                    <span class="toolbar-text">🗺️ 冷链多式联运地图</span>
+                </div>
+                <div class="toolbar-center">
+                    <span class="canvas-info" id="mapInfo">已添加 0 个节点</span>
+                </div>
+                <div class="toolbar-right">
+                    <button class="toolbar-btn" onclick="mapManager.map.setView([24.5, 117.6], 8)">重置视图</button>
+                </div>
+            </div>
+
+            <div id="map" style="width: 100%; height: calc(100% - 50px);"></div>
+            <div class="canvas-footer">
+                <span class="status-text" id="statusText">就绪 - 在左侧输入节点信息并点击"添加节点"</span>
+            </div>
+        </div>
+
+        <!-- 右侧属性面板 -->
+        <aside class="right-panel">
+            <!-- 任务信息 -->
+            <div class="panel-section">
+                <h3 class="section-title">任务信息</h3>
+                <div class="info-card">
+                    <div class="info-row">
+                        <span class="info-label">货物：</span>
+                        <span class="info-value">有机叶菜 5吨</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">起点：</span>
+                        <span class="info-value">漳州蔬菜基地</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">终点：</span>
+                        <span class="info-value">北京批发市场</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">运输距离：</span>
+                        <span class="info-value">约2000公里</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">温控要求：</span>
+                        <span class="info-value highlight">0-4℃</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">货物损耗率上限：</span>
+                        <span class="info-value highlight">≤5%</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">断链时间上限：</span>
+                        <span class="info-value highlight">≤20分钟</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 运输路线节点列表 -->
+            <div class="panel-section">
+                <h3 class="section-title">运输路线</h3>
+                <div id="routeDetails" class="route-list-container">
+                    <p style="color: #999; text-align: center; padding: 20px; font-size: 12px;">暂无路线信息<br>请在左侧添加节点</p>
+                </div>
+            </div>
+
+            <!-- 节点属性 -->
+            <div class="panel-section" id="nodePropertiesPanel" style="display:none;">
+                <h3 class="section-title">节点属性</h3>
+                <div class="property-form">
+                    <div class="form-group">
+                        <label>节点名称</label>
+                        <input type="text" id="nodeName" placeholder="输入节点名称">
+                    </div>
+                    <div class="form-group">
+                        <label>节点类型</label>
+                        <select id="nodeType">
+                            <option value="origin">产地</option>
+                            <option value="transfer">中转站</option>
+                            <option value="destination">目的地</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>位置信息</label>
+                        <input type="text" id="nodeLocation" placeholder="如：福建省漳州市">
+                    </div>
+                    <div class="form-group">
+                        <label>运输方式</label>
+                        <select id="nodeTransportMode">
+                            <option value="">请选择</option>
+                            <option value="road">公路运输</option>
+                            <option value="rail">铁路运输</option>
+                            <option value="air">航空运输</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>温控要求（℃）</label>
+                        <div class="range-input">
+                            <input type="number" id="nodeTempMin" value="0" style="width:60px"> ～
+                            <input type="number" id="nodeTempMax" value="4" style="width:60px">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>设施配置</label>
+                        <div class="checkbox-group">
+                            <label><input type="checkbox" id="hasColdStorage"> 冷库</label>
+                            <label><input type="checkbox" id="hasPreCooling"> 预冷库</label>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary btn-block" onclick="updateNodeProperties()">应用修改</button>
+                </div>
+            </div>
+
+            <!-- 连线属性 -->
+            <div class="panel-section" id="linePropertiesPanel" style="display:none;">
+                <h3 class="section-title">运输段信息</h3>
+                <div class="property-form">
+                    <div class="form-group">
+                        <label>起点</label>
+                        <input type="text" id="lineFrom" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>终点</label>
+                        <input type="text" id="lineTo" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>运输方式</label>
+                        <input type="text" id="lineTransport" readonly>
+                    </div>
+                    <p style="font-size:12px;color:#666;margin-top:10px;">
+                        提示：使用"距离标签"和"时间标签"在连线旁标注运输距离和时间
+                    </p>
+                </div>
+            </div>
+
+            <!-- 换装时间设置 -->
+            <div class="panel-section" id="transferTimePanel" style="display:none;">
+                <h3 class="section-title">换装时间设置</h3>
+                <div class="property-form">
+                    <div class="form-group">
+                        <label>中转站名称</label>
+                        <input type="text" id="transferNodeName" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>换装时间（分钟）</label>
+                        <input type="number" id="transferTime" placeholder="≤20分钟" max="60">
+                    </div>
+                    <div class="form-group warning-box" id="transferWarning" style="display:none;">
+                        <span class="warning-icon">⚠️</span>
+                        <span class="warning-text">换装时间超过20分钟！</span>
+                    </div>
+                    <button class="btn btn-primary btn-block" onclick="updateTransferTime()">应用修改</button>
+                </div>
+            </div>
+
+            <!-- 时间汇总 -->
+            <div class="panel-section">
+                <h3 class="section-title">全程运输汇总</h3>
+                <div class="summary-card">
+                    <div class="summary-row">
+                        <span class="summary-label">运输距离合计：</span>
+                        <span class="summary-value" id="totalDistance">0 公里</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">运输时间合计：</span>
+                        <span class="summary-value" id="totalTransportTime">0 小时</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">换装时间合计：</span>
+                        <span class="summary-value" id="totalTransferTime">0 分钟</span>
+                    </div>
+                    <div class="summary-row total">
+                        <span class="summary-label">全程总耗时：</span>
+                        <span class="summary-value" id="totalTime">0 小时</span>
+                    </div>
+                    <hr>
+                    <div class="summary-row">
+                        <span class="summary-label">运输成本：</span>
+                        <span class="summary-value" id="totalCost">待计算</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">总损耗率：</span>
+                        <span class="summary-value status-pending" id="totalLossRate">待计算</span>
+                    </div>
+                    <div class="summary-row total">
+                        <span class="summary-label">总成本（含损耗）：</span>
+                        <span class="summary-value" id="totalCostWithDamage">待计算</span>
+                    </div>
+                    <hr>
+                    <div class="summary-row">
+                        <span class="summary-label">综合评分（加权）：</span>
+                        <span class="summary-value status-pending" id="weightedScore">待计算</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">时效评估：</span>
+                        <span class="summary-value status-pending" id="timeStatus">待计算</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-label">断链达标：</span>
+                        <span class="summary-value status-pending" id="transferStatus">待计算</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- 底部操作栏 -->
+    <footer class="footer">
+        <div class="footer-left">
+        </div>
+        <div class="footer-center">
+        </div>
+        <div class="footer-right">
+        </div>
+    </footer>
+
+    <!-- 校验结果弹窗 -->
+    <div class="modal" id="validateModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>方案校验结果</h2>
+                <button class="modal-close" onclick="closeValidateModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="validateResult">
+                <!-- 校验结果将在这里显示 -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeValidateModal()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.min.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/mapManager.js"></script>
+    <script src="js/animation.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

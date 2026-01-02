@@ -503,7 +503,7 @@
           </div>
           <div class="info-row">
             <span class="label">生成时间：</span>
-            <span class="value">2026-01-22 10:20</span>
+            <span class="value">{{ systemStore.offsetDate('2024-01-22') }} 10:20</span>
           </div>
         </div>
         <el-table :data="pickingItems" border size="small">
@@ -546,10 +546,14 @@
 <script setup>
 import { ref, computed, reactive } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useSystemStore } from '@/stores/system'
 import {
   Clock, CircleCheck, Connection, List, Refresh, Document, Check, Delete, Plus,
   Box, OfficeBuilding, CircleCheckFilled, Warning, UploadFilled, Link, Printer
 } from '@element-plus/icons-vue'
+
+// 系统状态
+const systemStore = useSystemStore()
 
 // 订单数据
 const orders = ref([

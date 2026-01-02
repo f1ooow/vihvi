@@ -16,6 +16,9 @@ const PlaceholderView = {
   `
 }
 
+// 首页
+import HomeView from '../views/Home/HomeView.vue'
+
 // 已开发的组件
 import SalesData from '../views/DataCenter/SalesData.vue'
 import PurchaseData from '../views/DataCenter/PurchaseData.vue'
@@ -46,8 +49,6 @@ import WarehouseInbound from '../views/Warehouse/WarehouseInbound.vue'
 import WarehouseStock from '../views/Warehouse/WarehouseStock.vue'
 import WarehouseOutbound from '../views/Warehouse/WarehouseOutbound.vue'
 import ColdChainMultimodal from '../views/Logistics/ColdChainMultimodal.vue'
-import CityDeliveryMap from '../views/Logistics/CityDeliveryMap.vue'
-import SavingsMethod from '../views/Logistics/SavingsMethod.vue'
 import RoutePlanning from '../views/Logistics/RoutePlanning.vue'
 import OrderManagement from '../views/Delivery/OrderManagement.vue'
 import PickingManagement from '../views/Delivery/PickingManagement.vue'
@@ -55,8 +56,16 @@ import DeliveryDispatch from '../views/Delivery/DeliveryDispatch.vue'
 import MarketSandbox from '../views/Sandbox/MarketSandbox.vue'
 
 const routes = [
+  // 首页 - 项目/任务/活动导航
   {
     path: '/',
+    name: 'Home',
+    component: HomeView,
+    meta: { title: '首页', layout: 'home' }
+  },
+  // 直达仿真平台入口
+  {
+    path: '/platform',
     redirect: '/data-center/sales'
   },
 
@@ -256,18 +265,6 @@ const routes = [
     name: 'LogisticsMultimodal',
     component: ColdChainMultimodal,
     meta: { title: '冷链多式联运' }
-  },
-  {
-    path: '/logistics/map',
-    name: 'LogisticsMap',
-    component: CityDeliveryMap,
-    meta: { title: '城市配送地图' }
-  },
-  {
-    path: '/logistics/savings',
-    name: 'LogisticsSavings',
-    component: SavingsMethod,
-    meta: { title: '节约里程法' }
   },
   {
     path: '/logistics/routing',

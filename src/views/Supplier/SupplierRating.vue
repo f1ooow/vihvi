@@ -162,7 +162,7 @@
         <div class="ticket-title">供应商绩效评分汇总单</div>
         <div class="ticket-meta">
           <div>供应商：<strong>{{ currentSupplier.name }}</strong></div>
-          <div>周期：2026年Q3</div>
+          <div>周期：{{ systemStore.systemYear }}年Q3</div>
         </div>
         <div class="ticket-divider"></div>
         <div class="ticket-row">
@@ -245,6 +245,9 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 // 供应商数据（与 SupplierAudit.vue 共用，含教学陷阱）
 const SUPPLIERS = [

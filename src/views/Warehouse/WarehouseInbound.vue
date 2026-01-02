@@ -174,7 +174,7 @@
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="生产批次号" required>
-              <el-input v-model="inboundForm.batchNo" placeholder="如：20260115A" />
+              <el-input v-model="inboundForm.batchNo" :placeholder="`如：${systemStore.systemYear}0115A`" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -278,86 +278,92 @@
 import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Clock, Document, CircleCheck, List } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 // 订单筛选
 const orderFilter = ref('all')
 
-// 订单数据
-const orders = ref([
-  {
-    orderId: 'PO-2026-0115-001',
-    supplier: '漳州绿源农业合作社',
-    product: '蜜柚干',
-    quantity: 500,
-    expectedDate: '2026-01-20',
-    status: '待验收',
-    packageType: '箱装',
-    weight: 2.5,
-    size: '35×25×18'
-  },
-  {
-    orderId: 'PO-2026-0115-002',
-    supplier: '平和县蜜柚加工厂',
-    product: '蜜柚干',
-    quantity: 300,
-    expectedDate: '2026-01-21',
-    status: '待验收',
-    packageType: '箱装',
-    weight: 2.5,
-    size: '35×25×18'
-  },
-  {
-    orderId: 'PO-2026-0112-001',
-    supplier: '漳州绿源农业合作社',
-    product: '蜜柚干',
-    quantity: 450,
-    expectedDate: '2026-01-18',
-    status: '已入库',
-    packageType: '箱装',
-    weight: 2.5,
-    size: '35×25×18',
-    inboundRecord: {
-      inboundNo: 'IN-2026-0118-001',
-      acceptQuantity: 450,
-      batchNo: '20260115A',
-      productionDate: '2026-01-15',
-      expiryDate: '2027-01-15',
-      location: 'A-01-01',
-      inboundTime: '2026-01-18 14:30',
-      operator: '张明',
-      remark: '验收合格，无破损'
+// 订单数据 - 使用 computed 实现年份动态化
+const orders = computed(() => {
+  const year = systemStore.systemYear
+  const nextYear = year + 1
+  return [
+    {
+      orderId: `PO-${year}-0115-001`,
+      supplier: '漳州绿源农业合作社',
+      product: '蜜柚干',
+      quantity: 500,
+      expectedDate: `${year}-01-20`,
+      status: '待验收',
+      packageType: '箱装',
+      weight: 2.5,
+      size: '35×25×18'
+    },
+    {
+      orderId: `PO-${year}-0115-002`,
+      supplier: '平和县蜜柚加工厂',
+      product: '蜜柚干',
+      quantity: 300,
+      expectedDate: `${year}-01-21`,
+      status: '待验收',
+      packageType: '箱装',
+      weight: 2.5,
+      size: '35×25×18'
+    },
+    {
+      orderId: `PO-${year}-0112-001`,
+      supplier: '漳州绿源农业合作社',
+      product: '蜜柚干',
+      quantity: 450,
+      expectedDate: `${year}-01-18`,
+      status: '已入库',
+      packageType: '箱装',
+      weight: 2.5,
+      size: '35×25×18',
+      inboundRecord: {
+        inboundNo: `IN-${year}-0118-001`,
+        acceptQuantity: 450,
+        batchNo: `${year}0115A`,
+        productionDate: `${year}-01-15`,
+        expiryDate: `${nextYear}-01-15`,
+        location: 'A-01-01',
+        inboundTime: `${year}-01-18 14:30`,
+        operator: '张明',
+        remark: '验收合格，无破损'
+      }
+    },
+    {
+      orderId: `PO-${year}-0110-001`,
+      supplier: '南靖土楼食品有限公司',
+      product: '蜜柚干',
+      quantity: 600,
+      expectedDate: `${year}-01-16`,
+      status: '已入库',
+      packageType: '箱装',
+      weight: 2.5,
+      size: '35×25×18',
+      inboundRecord: {
+        inboundNo: `IN-${year}-0116-001`,
+        acceptQuantity: 598,
+        batchNo: `${year}0112B`,
+        productionDate: `${year}-01-12`,
+        expiryDate: `${nextYear}-01-12`,
+        location: 'A-01-02',
+        inboundTime: `${year}-01-16 09:45`,
+        operator: '张明',
+        remark: '2箱外包装破损，退回'
+      }
     }
-  },
-  {
-    orderId: 'PO-2026-0110-001',
-    supplier: '南靖土楼食品有限公司',
-    product: '蜜柚干',
-    quantity: 600,
-    expectedDate: '2026-01-16',
-    status: '已入库',
-    packageType: '箱装',
-    weight: 2.5,
-    size: '35×25×18',
-    inboundRecord: {
-      inboundNo: 'IN-2026-0116-001',
-      acceptQuantity: 598,
-      batchNo: '20260112B',
-      productionDate: '2026-01-12',
-      expiryDate: '2027-01-12',
-      location: 'A-01-02',
-      inboundTime: '2026-01-16 09:45',
-      operator: '张明',
-      remark: '2箱外包装破损，退回'
-    }
-  }
-])
+  ]
+})
 
 // 统计数据
 const pendingCount = computed(() => orders.value.filter(o => o.status === '待验收').length)
 const completedCount = computed(() => orders.value.filter(o => o.status === '已入库').length)
 const todayInboundCount = computed(() => {
-  // 系统日期是 2026-01-22
-  return orders.value.filter(o => o.inboundRecord?.inboundTime?.startsWith('2026-01-22')).length
+  return orders.value.filter(o => o.inboundRecord?.inboundTime?.startsWith(systemStore.systemDateISO)).length
 })
 
 // 筛选后的订单
@@ -423,7 +429,8 @@ const submitInbound = () => {
   }
 
   // 生成入库单号
-  const inboundNo = `IN-2026-0122-${String(Math.floor(Math.random() * 900) + 100).padStart(3, '0')}`
+  const dateStr = systemStore.systemDateISO.replace(/-/g, '').slice(4) // MMDD
+  const inboundNo = `IN-${systemStore.systemYear}-${dateStr}-${String(Math.floor(Math.random() * 900) + 100).padStart(3, '0')}`
 
   // 更新订单状态
   const order = orders.value.find(o => o.orderId === inboundForm.orderId)
@@ -442,7 +449,7 @@ const submitInbound = () => {
       productionDate: inboundForm.productionDate,
       expiryDate: inboundForm.expiryDate,
       location: inboundForm.location,
-      inboundTime: '2026-01-22 ' + new Date().toTimeString().slice(0, 5),
+      inboundTime: systemStore.systemDateISO + ' ' + new Date().toTimeString().slice(0, 5),
       operator: '张明',
       remark: inboundForm.remark
     }

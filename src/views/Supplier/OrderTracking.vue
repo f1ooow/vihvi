@@ -6,7 +6,7 @@
         <el-icon :size="32"><Cloudy /></el-icon>
       </div>
       <div class="scenario-content">
-        <h4>当前情景：风险预警 (2026-01-22)</h4>
+        <h4>当前情景：风险预警 ({{ systemStore.systemYear }}-01-22)</h4>
         <p>
           距离 <strong>A级供应商"{{ scenario.supplierName }}"</strong> 的订单（{{ scenario.orderNo }}）最终交货日仅剩
           <strong>{{ scenario.daysLeft }}天</strong>。据了解，因当地<strong>连日特大暴雨</strong>，导致蔬菜采摘困难且部分道路积水，进度慢了半天，存在延期风险。请根据供应商等级和客观不可抗力因素，选择合适的策略进行沟通。
@@ -192,7 +192,7 @@
 
         <el-descriptions title="情景设定" :column="2" border>
           <el-descriptions-item label="供应商">阳光生态农场 (A级)</el-descriptions-item>
-          <el-descriptions-item label="订单号">PO-2026-0125</el-descriptions-item>
+          <el-descriptions-item label="订单号">PO-{{ systemStore.systemYear }}-0125</el-descriptions-item>
           <el-descriptions-item label="风险事件">暴雨延期</el-descriptions-item>
           <el-descriptions-item label="距离交货">3天</el-descriptions-item>
         </el-descriptions>
@@ -229,17 +229,21 @@ import {
   Cloudy, Connection, Edit, Message, Promotion, View,
   CircleCheckFilled, CircleCloseFilled, WarningFilled, House, Monitor, Avatar, Bell
 } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
+const year = computed(() => systemStore.systemYear)
 
 // 情景数据
-const scenario = ref({
+const scenario = computed(() => ({
   supplierName: '阳光生态农场',
-  orderNo: 'PO-2026-0125',
+  orderNo: `PO-${year.value}-0125`,
   daysLeft: 3,
   riskType: '暴雨延期'
-})
+}))
 
 // 初始事件流数据
-const initialEvents = [
+const initialEvents = computed(() => [
   {
     time: '15:10',
     type: 'alert',
@@ -259,7 +263,7 @@ const initialEvents = [
     type: 'system',
     icon: 'system',
     source: '供应商管理系统',
-    content: '订单 <strong>PO-2026-0125</strong> 状态更新：<span style="color:#1890ff">生产包装中</span> (进度 60%)。'
+    content: `订单 <strong>PO-${year.value}-0125</strong> 状态更新：<span style="color:#1890ff">生产包装中</span> (进度 60%)。`
   },
   {
     time: '10:00',
@@ -268,9 +272,9 @@ const initialEvents = [
     source: '采购部经理',
     content: '<strong>@小林</strong> 这批有机西蓝花是明天门店"春节生鲜专场"的主打引流品，海报都发出去了，<strong>绝对不能断货！</strong>务必确保明天早上8点前入库上架！'
   }
-]
+])
 
-const eventList = ref([...initialEvents])
+const eventList = ref([...initialEvents.value])
 const eventStreamRef = ref(null)
 const isLive = ref(true)
 

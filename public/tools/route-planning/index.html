@@ -4,17 +4,69 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>物流路线规划仿真系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+    <!-- 顶部标题栏 -->
+    <header class="header">
+        <div class="header-left">
+            <h1>物流路线规划仿真</h1>
+            <span class="mode-tag">学生实操模式</span>
+        </div>
+        <div class="header-center">
+            <div class="time-control">
+                <label>查看时段:</label>
+                <select id="timeViewSelect">
+                    <option value="current">当前时间</option>
+                    <option value="morning">早高峰 (07:00-09:00)</option>
+                    <option value="evening">晚高峰 (17:00-19:00)</option>
+                    <option value="normal">非高峰时段</option>
+                </select>
+                <div class="time-slider-container">
+                    <input type="range" id="timeSlider" min="360" max="1080" value="360" step="10">
+                    <span class="time-display" id="sliderTimeDisplay">06:00</span>
+                </div>
+            </div>
+        </div>
+        <div class="header-right">
+            <span class="sim-time" id="simTime">当前时间: 06:00</span>
+        </div>
+    </header>
+
     <!-- 主内容区 -->
-    <main class="main-content no-header">
+    <main class="main-content">
         <!-- 左侧面板 - 待配送订单 -->
         <aside class="left-panel">
             <div class="panel-header">
                 <h2>待配送订单</h2>
                 <span class="subtitle">(拖拽分配到车辆)</span>
             </div>
+
+            <!-- 客户管理区域 -->
+            <div class="customer-upload-section">
+                <button class="upload-toggle-btn" id="uploadToggleBtn">
+                    <span>📥</span>
+                    <span>客户管理</span>
+                    <span class="toggle-icon">▼</span>
+                </button>
+                <div class="upload-options" id="uploadOptions" style="display: none;">
+                    <button class="upload-btn" id="downloadTemplateBtn">
+                        <span>📄</span>
+                        <span>下载模板</span>
+                    </button>
+                    <button class="upload-btn" id="uploadFileBtn">
+                        <span>📤</span>
+                        <span>批量导入</span>
+                    </button>
+                    <button class="upload-btn" id="manualAddBtn">
+                        <span>✏️</span>
+                        <span>手动添加</span>
+                    </button>
+                    <input type="file" id="fileInput" accept=".csv,.xlsx" style="display: none;">
+                </div>
+            </div>
+
             <div class="filter-bar">
                 <select id="regionFilter">
                     <option value="all">全部区域</option>
@@ -45,19 +97,7 @@
 
         <!-- 中央区域 - 地图 -->
         <section class="map-section">
-            <!-- 地图工具栏 -->
-            <div class="map-toolbar">
-                <div class="zoom-controls">
-                    <button class="tool-btn" id="zoomOutBtn" title="缩小">-</button>
-                    <input type="number" class="zoom-input" id="zoomLevel" value="100" min="50" max="300" step="10">
-                    <span class="zoom-unit">%</span>
-                    <button class="tool-btn" id="zoomInBtn" title="放大">+</button>
-                    <button class="tool-btn" id="zoomResetBtn" title="重置视图">⟲</button>
-                </div>
-                <div class="map-info">
-                    <span>漳州市 芗城区·龙文区</span>
-                </div>
-            </div>
+            <!-- 地图工具栏已移除，使用Leaflet内置缩放控件 -->
 
             <!-- 车辆配置悬浮框 -->
             <div class="vehicle-config-panel" id="vehicleConfigPanel">
@@ -103,9 +143,9 @@
                 </div>
             </div>
 
-            <!-- Canvas地图容器 -->
-            <div class="canvas-container" id="canvasContainer">
-                <canvas id="mapCanvas"></canvas>
+            <!-- Leaflet地图容器 -->
+            <div class="leaflet-container" id="mapContainer">
+                <!-- Leaflet会在这里初始化地图 -->
             </div>
 
             <!-- 图例 -->
@@ -113,7 +153,7 @@
                 <div class="legend-section">
                     <span class="legend-title">节点类型</span>
                     <div class="legend-item">
-                        <div class="legend-icon depot"></div>
+                        <div class="legend-icon depot-building"></div>
                         <span>配送中心</span>
                     </div>
                     <div class="legend-item">
@@ -164,25 +204,8 @@
 
         <!-- 右侧面板 - 控制台 -->
         <aside class="right-panel">
-            <!-- 时间控制 - 从header移过来 -->
-            <div class="control-section time-control-section">
-                <h3>时间控制</h3>
-                <div class="time-info">
-                    <span class="sim-time" id="simTime">当前时间: 06:00</span>
-                </div>
-                <div class="setting-row">
-                    <label>查看时段:</label>
-                    <select id="timeViewSelect">
-                        <option value="current">当前时间</option>
-                        <option value="morning">早高峰 (07:00-09:00)</option>
-                        <option value="evening">晚高峰 (17:00-19:00)</option>
-                        <option value="normal">非高峰时段</option>
-                    </select>
-                </div>
-                <div class="time-slider-row">
-                    <input type="range" id="timeSlider" min="360" max="1080" value="360" step="10">
-                    <span class="time-display" id="sliderTimeDisplay">06:00</span>
-                </div>
+            <div class="panel-header">
+                <h2>控制台</h2>
             </div>
 
             <!-- 车辆设置 -->
@@ -201,6 +224,11 @@
                             <option value="3">3辆</option>
                             <option value="4">4辆</option>
                             <option value="5" selected>5辆</option>
+                            <option value="6">6辆</option>
+                            <option value="7">7辆</option>
+                            <option value="8">8辆</option>
+                            <option value="9">9辆</option>
+                            <option value="10">10辆</option>
                         </select>
                     </div>
                     <div class="setting-row">
@@ -248,7 +276,14 @@
 
             <!-- 规划控制按钮 -->
             <div class="control-section">
-                <h3>规划控制</h3>
+                <h3>🚚 车辆路线规划</h3>
+                <div class="planning-tips">
+                    <p class="tip-text">💡 操作提示：</p>
+                    <p class="tip-step">① 拖拽左侧订单到地图/路线面板</p>
+                    <p class="tip-step">② 点击"计算路线"优化配送顺序</p>
+                    <p class="tip-step">③ 点击"确认路线"切换下一辆车</p>
+                    <p class="tip-step">④ 所有车辆规划完成后"仿真试运行"</p>
+                </div>
                 <button class="control-btn primary" id="calculateRouteBtn">
                     <span class="btn-icon">📍</span>
                     计算路线
@@ -397,6 +432,107 @@
     <!-- 提示消息 -->
     <div class="toast-container" id="toastContainer"></div>
 
+    <!-- 手动添加客户弹窗 -->
+    <div class="modal-overlay" id="addCustomerModal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>手动添加客户点</h2>
+                <button class="modal-close" id="closeAddCustomerModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="addCustomerForm" class="customer-form">
+                    <div class="form-row">
+                        <label>客户编号 *</label>
+                        <input type="text" id="customerId" placeholder="例如: E01" required>
+                    </div>
+                    <div class="form-row">
+                        <label>客户名称 *</label>
+                        <input type="text" id="customerName" placeholder="例如: 某某超市" required>
+                    </div>
+                    <div class="form-row">
+                        <label>客户类型 *</label>
+                        <select id="customerType" required>
+                            <option value="">请选择</option>
+                            <option value="生鲜超市">生鲜超市</option>
+                            <option value="餐饮店">餐饮店</option>
+                            <option value="星级酒店">星级酒店</option>
+                            <option value="学校食堂">学校食堂</option>
+                            <option value="企业食堂">企业食堂</option>
+                            <option value="社区店">社区店</option>
+                            <option value="批发商">批发商</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label>地址 *</label>
+                        <input type="text" id="customerAddress" placeholder="详细地址" required>
+                    </div>
+                    <div class="form-row">
+                        <label>所属区域</label>
+                        <input type="text" id="customerRegion" list="regionList" placeholder="可选择或自定义区域">
+                        <datalist id="regionList">
+                            <option value="芗城北">
+                            <option value="芗城南">
+                            <option value="龙文西">
+                            <option value="龙文东">
+                        </datalist>
+                    </div>
+                    <div class="form-row-group">
+                        <div class="form-row">
+                            <label>纬度 *</label>
+                            <input type="number" id="customerLat" placeholder="24.51" step="0.0001" required>
+                        </div>
+                        <div class="form-row">
+                            <label>经度 *</label>
+                            <input type="number" id="customerLng" placeholder="117.65" step="0.0001" required>
+                        </div>
+                    </div>
+                    <div class="form-row-group">
+                        <div class="form-row">
+                            <label>时间窗开始 *</label>
+                            <input type="time" id="timeWindowStart" required>
+                        </div>
+                        <div class="form-row">
+                            <label>时间窗结束 *</label>
+                            <input type="time" id="timeWindowEnd" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <label>订单量(箱) *</label>
+                        <input type="number" id="customerDemand" placeholder="10" min="1" required>
+                    </div>
+                    <div class="form-row">
+                        <label>单箱重量(kg) *</label>
+                        <input type="number" id="customerUnitWeight" placeholder="3.0" step="0.1" min="0.1" required>
+                    </div>
+                    <div class="form-row">
+                        <label>货物类型 *</label>
+                        <input type="text" id="customerCargoType" placeholder="例如: 蔬菜、水果" required>
+                    </div>
+                    <div class="form-row">
+                        <label>优先级 *</label>
+                        <select id="customerPriority" required>
+                            <option value="">请选择</option>
+                            <option value="最紧急">最紧急</option>
+                            <option value="紧急">紧急</option>
+                            <option value="一般">一般</option>
+                            <option value="灵活">灵活</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label>特殊要求</label>
+                        <input type="text" id="customerSpecial" placeholder="选填">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="confirmAddCustomer">确认添加</button>
+                <button type="button" class="btn btn-secondary" id="cancelAddCustomer">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="data.js"></script>
     <script src="app.js"></script>
 </body>

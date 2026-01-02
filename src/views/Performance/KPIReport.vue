@@ -209,15 +209,18 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { Download, TrendCharts, Warning, DataLine, Top, Bottom } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import * as XLSX from 'xlsx'
 import { dbAPI } from '@/api/db'
+import { useSystemStore } from '@/stores/system'
 
-// 筛选条件
-const dateRange = ref(['2025-08', '2026-01'])
+const systemStore = useSystemStore()
+
+// 筛选条件 - 基于系统年份动态计算
+const dateRange = ref([`${systemStore.systemYear - 1}-08`, `${systemStore.systemYear}-01`])
 const selectedDimension = ref('all')
 const selectedKPI = ref('order_fulfillment_rate')
 
@@ -266,9 +269,10 @@ const trendChange = computed(() => {
   return reportData.value[reportData.value.length - 1].total_score - reportData.value[0].total_score
 })
 
-// 禁用未来日期
+// 禁用未来日期（基于系统年份动态计算）
 const disabledDate = (time) => {
-  return time.getTime() > new Date('2026-01-31').getTime()
+  const maxDate = new Date(systemStore.systemYear, 0, 31) // 系统年份的1月31日
+  return time.getTime() > maxDate.getTime()
 }
 
 const formatMonth = (month) => {
@@ -636,6 +640,13 @@ onUnmounted(() => {
   scoreChart?.dispose()
   dimensionChart?.dispose()
   kpiTrendChart?.dispose()
+})
+
+// 监听系统年份变化
+watch(() => systemStore.systemYear, async (newYear) => {
+  dateRange.value = [`${newYear - 1}-08`, `${newYear}-01`]
+  await fetchReportData()
+  updateCharts()
 })
 </script>
 

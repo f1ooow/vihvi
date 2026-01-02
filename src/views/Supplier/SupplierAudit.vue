@@ -203,7 +203,7 @@
                   <div class="stamp-inner">市场监督<br>管理局</div>
                 </div>
               </div>
-              <div class="issue-date">2026年01月05日</div>
+              <div class="issue-date">{{ systemStore.systemYear }}年01月05日</div>
             </div>
           </div>
         </div>
@@ -219,7 +219,7 @@
               <div class="cert-body">
                 <div class="cert-row">
                   <span class="cert-label">证书编号：</span>
-                  <span class="cert-val">ORG-2024-{{ 1000 + (currentSupplier?.id || 0) }}</span>
+                  <span class="cert-val">ORG-{{ systemStore.systemYear }}-{{ 1000 + (currentSupplier?.id || 0) }}</span>
                 </div>
                 <div class="cert-row">
                   <span class="cert-label">委托人：</span>
@@ -289,13 +289,16 @@
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 // 供应商数据（含陷阱）
 const suppliers = ref([
   { id: 1, name: "阳光生态农场", location: "厦门同安", owner: "王大阳", type: "normal" },
   { id: 2, name: "优质农产品合作社", location: "泉州安溪", owner: "林建国", type: "normal" },
   { id: 3, name: "绿野家庭农场", location: "龙岩上杭", owner: "陈绿野", type: "normal" },
-  { id: 4, name: "丰收农业发展有限公司", location: "南平建阳", owner: "张丰收", type: "trap_expired", reason: "认证证书过期 (2025年止)" },
+  { id: 4, name: "丰收农业发展有限公司", location: "南平建阳", owner: "张丰收", type: "trap_expired" },
   { id: 5, name: "鲜美农庄", location: "福州闽侯", owner: "刘鲜美", type: "normal" },
   { id: 6, name: "大地之子农业科技", location: "漳州芗城", owner: "赵大地", type: "normal" },
   { id: 7, name: "田园乐生态农业有限公司", location: "漳州龙海", owner: "李四", type: "trap_scope", reason: "经营范围无蔬菜种植" },
@@ -322,8 +325,8 @@ const rejectReason = ref('')
 const supplierList = computed(() => {
   return suppliers.value.map(s => ({
     ...s,
-    applyNo: `AP-2026-${1000 + s.id}`,
-    applyDate: '2026-01-15',
+    applyNo: `AP-${systemStore.systemYear}-${1000 + s.id}`,
+    applyDate: systemStore.systemDateISO,
     status: listStatus.value[s.id] || 'pending'
   }))
 })
@@ -347,10 +350,12 @@ const licenseScope = computed(() => {
 
 // 有机认证证书（陷阱判断）
 const certValidDate = computed(() => {
+  const nextYear = systemStore.systemYear + 1
+  const prevYear = systemStore.systemYear - 1
   if (currentSupplier.value?.type === 'trap_expired') {
-    return '2025年12月31日'
+    return `${prevYear}年12月31日`
   }
-  return '2027年12月31日'
+  return `${nextYear}年12月31日`
 })
 
 const certProduct = computed(() => {

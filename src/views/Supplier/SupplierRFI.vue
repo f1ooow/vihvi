@@ -208,7 +208,7 @@
             <p>4. <b>标杆客户：</b>提供 <span class="highlight">{{ currentRFI?.client || '无' }}</span> 等同类客户合作证明。</p>
           </div>
           <div class="doc-footer">
-            绿鲜源供应链管理部<br>{{ currentRFI?.createDate || '2026年01月16日' }}
+            绿鲜源供应链管理部<br>{{ currentRFI?.createDate || systemStore.formattedDate }}
           </div>
         </div>
       </el-card>
@@ -234,17 +234,20 @@
 
     <!-- 页脚彩蛋触发区 -->
     <div class="footer-trigger" @click="handleFooterClick" title="点击5次开启上帝模式">
-      Sys Ver 2.6.0 (Build 20260601) | SmartChain Tech
+      Sys Ver 2.6.0 (Build {{ systemStore.systemYear }}0601) | SmartChain Tech
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import html2canvas from 'html2canvas'
 import { jsPDF } from 'jspdf'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 // 视图状态
 const currentView = ref('list')
@@ -266,20 +269,31 @@ const supplierOptions = [
   { value: '新希望种植基地', label: '新希望种植基地 (莆田仙游)' }
 ]
 
+// 生成 RFI 列表数据
+function buildRFIList() {
+  const prevYear = systemStore.systemYear - 1
+  return [
+    {
+      rfiNo: `RFI-${prevYear}-0901`,
+      title: '年度包装纸箱采购询源',
+      receiver: '厦门宏发包装厂',
+      createDate: `${prevYear}-11-01`,
+      status: 'closed',
+      capacity: '5000 个/日',
+      facilities: '瓦楞生产线、印刷设备',
+      certs: 'ISO9001、FSC认证',
+      client: '永辉超市、盒马鲜生'
+    }
+  ]
+}
+
+// 生成 RFI 编号
+function generateRFINo(seq = 12) {
+  return `RFI-${systemStore.systemYear}-${String(seq).padStart(4, '0')}`
+}
+
 // RFI列表
-const rfiList = ref([
-  {
-    rfiNo: 'RFI-2025-0901',
-    title: '年度包装纸箱采购询源',
-    receiver: '厦门宏发包装厂',
-    createDate: '2025-11-01',
-    status: 'closed',
-    capacity: '5000 个/日',
-    facilities: '瓦楞生产线、印刷设备',
-    certs: 'ISO9001、FSC认证',
-    client: '永辉超市、盒马鲜生'
-  }
-])
+const rfiList = ref(buildRFIList())
 
 const filteredRFIList = computed(() => {
   if (!searchKeyword.value) return rfiList.value
@@ -292,7 +306,7 @@ const filteredRFIList = computed(() => {
 
 // 新建RFI表单
 const newRFI = ref({
-  rfiNo: 'RFI-2026-0012',
+  rfiNo: generateRFINo(12),
   title: '关于有机蔬菜供应能力的信息邀请',
   receiver: '',
   template: ''
@@ -345,7 +359,7 @@ function submitRFI() {
     rfiNo: newRFI.value.rfiNo,
     title: '有机蔬菜供应邀请',
     receiver: newRFI.value.receiver,
-    createDate: '2026-01-16',
+    createDate: systemStore.systemDateISO,
     status: 'waiting',
     capacity: templateData.value.capacity,
     facilities: facilities.join('、') || '无',
@@ -358,7 +372,7 @@ function submitRFI() {
 
   // 重置表单
   newRFI.value = {
-    rfiNo: `RFI-2026-${String(13 + rfiList.value.length).padStart(4, '0')}`,
+    rfiNo: generateRFINo(13 + rfiList.value.length),
     title: '关于有机蔬菜供应能力的信息邀请',
     receiver: '',
     template: ''
@@ -471,6 +485,12 @@ async function exportPDF() {
     exportLoading.value = false
   }
 }
+
+// 监听系统年份变化
+watch(() => systemStore.systemYear, () => {
+  rfiList.value = buildRFIList()
+  newRFI.value.rfiNo = generateRFINo(12 + rfiList.value.length)
+})
 </script>
 
 <style scoped>

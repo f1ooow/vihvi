@@ -128,7 +128,7 @@
 
           <div class="c-section">二、质量与交付</div>
           <p class="c-p">1. 产品须符合 GB/T 19630 有机标准，随货附带检测报告。</p>
-          <p class="c-p">2. 交付时间：2026年09月18日前。交付方式：DDP 甲方指定仓库。</p>
+          <p class="c-p">2. 交付时间：{{ systemStore.systemYear }}年09月18日前。交付方式：DDP 甲方指定仓库。</p>
           <p class="c-p">3. 运输要求：全程冷链 (2°C-6°C)。</p>
 
           <div class="c-section">三、结算与违约</div>
@@ -144,7 +144,7 @@
               <div class="sign-text">
                 甲方：绿鲜源供应链<br>
                 代表：李明<br>
-                日期：2026-01-22
+                日期：{{ systemStore.systemDateISO }}
               </div>
               <!-- 待盖章触发区 -->
               <div v-if="!buyerSigned" class="stamp-target" @click="openAuthDialog">
@@ -160,7 +160,7 @@
               <div class="sign-text">
                 乙方：{{ currentContract?.supplier }}<br>
                 代表：李场长<br>
-                日期：2026-01-22
+                日期：{{ systemStore.systemDateISO }}
               </div>
               <!-- 等待对方 -->
               <div v-if="buyerSigned && !sellerSigned" class="wait-tip">等待对方签署...</div>
@@ -325,98 +325,114 @@
 
     <!-- 页脚彩蛋触发区 -->
     <div class="footer-trigger" @click="handleFooterClick" title="点击5次开启上帝模式">
-      Sys Ver 2.6.0 (Build 20260601) | SmartChain Tech
+      Sys Ver 2.6.0 (Build {{ systemStore.systemYear }}0601) | SmartChain Tech
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 // 视图状态
 const currentView = ref('list')
 const activeTab = ref('pending')
 
+// 生成待办合同数据
+function buildPendingContracts() {
+  const year = systemStore.systemYear
+  return [
+    {
+      contractNo: `CON-${year}-0098`,
+      name: '有机蔬菜采购协议',
+      poNo: `PO-${year}-0125`,
+      supplier: '阳光生态农场',
+      createTime: `${year}-01-22 10:00`,
+      items: [
+        { name: '有机西兰花', qty: '200 箱', price: 120, total: 24000 },
+        { name: '有机小番茄', qty: '500 盒', price: 15, total: 7500 }
+      ]
+    }
+  ]
+}
+
 // 待办合同
-const pendingContracts = ref([
-  {
-    contractNo: 'CON-2026-0098',
-    name: '有机蔬菜采购协议',
-    poNo: 'PO-2026-0125',
-    supplier: '阳光生态农场',
-    createTime: '2026-01-22 10:00',
-    items: [
-      { name: '有机西兰花', qty: '200 箱', price: 120, total: 24000 },
-      { name: '有机小番茄', qty: '500 盒', price: 15, total: 7500 }
-    ]
-  }
-])
+const pendingContracts = ref(buildPendingContracts())
+
+// 生成历史归档数据
+function buildHistoryContracts() {
+  const year = systemStore.systemYear
+  const prevYear = year - 1
+  return [
+    {
+      contractNo: `CON-${year}-0085`,
+      name: '瓦楞纸箱采购框架协议',
+      poNo: `PO-${year}-0098`,
+      supplier: '厦门宏发包装厂',
+      archiveDate: `${year}-01-10`,
+      status: 'done',
+      items: [
+        { name: '瓦楞纸箱(大)', qty: '200 个', price: 18, total: 3600 },
+        { name: '瓦楞纸箱(中)', qty: '150 个', price: 12, total: 1800 }
+      ]
+    },
+    {
+      contractNo: `CON-${prevYear}-1120`,
+      name: '冷链物流服务合同',
+      poNo: `SV-${prevYear}-0055`,
+      supplier: '顺风冷链物流',
+      archiveDate: `${prevYear}-12-01`,
+      status: 'done',
+      items: [
+        { name: '冷链运输服务(市内)', qty: '50 次', price: 800, total: 40000 },
+        { name: '冷链运输服务(省内)', qty: '20 次', price: 2000, total: 40000 }
+      ]
+    },
+    {
+      contractNo: `CON-${prevYear}-1005`,
+      name: '办公用品集采合同',
+      poNo: `PO-${prevYear}-0800`,
+      supplier: '得力办公用品',
+      archiveDate: `${prevYear}-10-10`,
+      status: 'done',
+      items: [
+        { name: 'A4打印纸', qty: '100 箱', price: 120, total: 12000 },
+        { name: '签字笔(黑)', qty: '500 支', price: 3, total: 1500 },
+        { name: '文件夹', qty: '200 个', price: 8, total: 1600 }
+      ]
+    },
+    {
+      contractNo: `CON-${prevYear}-0922`,
+      name: '优质果苗购销合同',
+      poNo: `PO-${prevYear}-0750`,
+      supplier: '绿源种苗培育',
+      archiveDate: `${prevYear}-09-25`,
+      status: 'done',
+      items: [
+        { name: '脐橙苗(3年)', qty: '500 株', price: 45, total: 22500 },
+        { name: '蜜柚苗(2年)', qty: '300 株', price: 35, total: 10500 }
+      ]
+    },
+    {
+      contractNo: `CON-${prevYear}-0810`,
+      name: '水产养殖合作协议',
+      poNo: `PO-${prevYear}-0680`,
+      supplier: '东山水产养殖',
+      archiveDate: `${prevYear}-08-15`,
+      status: 'terminated',
+      items: [
+        { name: '鲈鱼(活)', qty: '1000 斤', price: 25, total: 25000 }
+      ]
+    }
+  ]
+}
 
 // 历史归档
-const historyContracts = ref([
-  {
-    contractNo: 'CON-2026-0085',
-    name: '瓦楞纸箱采购框架协议',
-    poNo: 'PO-2026-0098',
-    supplier: '厦门宏发包装厂',
-    archiveDate: '2026-01-10',
-    status: 'done',
-    items: [
-      { name: '瓦楞纸箱(大)', qty: '200 个', price: 18, total: 3600 },
-      { name: '瓦楞纸箱(中)', qty: '150 个', price: 12, total: 1800 }
-    ]
-  },
-  {
-    contractNo: 'CON-2025-1120',
-    name: '冷链物流服务合同',
-    poNo: 'SV-2025-0055',
-    supplier: '顺风冷链物流',
-    archiveDate: '2025-12-01',
-    status: 'done',
-    items: [
-      { name: '冷链运输服务(市内)', qty: '50 次', price: 800, total: 40000 },
-      { name: '冷链运输服务(省内)', qty: '20 次', price: 2000, total: 40000 }
-    ]
-  },
-  {
-    contractNo: 'CON-2025-1005',
-    name: '办公用品集采合同',
-    poNo: 'PO-2025-0800',
-    supplier: '得力办公用品',
-    archiveDate: '2025-10-10',
-    status: 'done',
-    items: [
-      { name: 'A4打印纸', qty: '100 箱', price: 120, total: 12000 },
-      { name: '签字笔(黑)', qty: '500 支', price: 3, total: 1500 },
-      { name: '文件夹', qty: '200 个', price: 8, total: 1600 }
-    ]
-  },
-  {
-    contractNo: 'CON-2025-0922',
-    name: '优质果苗购销合同',
-    poNo: 'PO-2025-0750',
-    supplier: '绿源种苗培育',
-    archiveDate: '2025-09-25',
-    status: 'done',
-    items: [
-      { name: '脐橙苗(3年)', qty: '500 株', price: 45, total: 22500 },
-      { name: '蜜柚苗(2年)', qty: '300 株', price: 35, total: 10500 }
-    ]
-  },
-  {
-    contractNo: 'CON-2025-0810',
-    name: '水产养殖合作协议',
-    poNo: 'PO-2025-0680',
-    supplier: '东山水产养殖',
-    archiveDate: '2025-08-15',
-    status: 'terminated',
-    items: [
-      { name: '鲈鱼(活)', qty: '1000 斤', price: 25, total: 25000 }
-    ]
-  }
-])
+const historyContracts = ref(buildHistoryContracts())
 
 // 当前签署的合同
 const currentContract = ref(null)
@@ -521,7 +537,7 @@ function archiveContract() {
     pendingContracts.value.splice(idx, 1)
     historyContracts.value.unshift({
       ...currentContract.value,
-      archiveDate: '2026-01-22',
+      archiveDate: systemStore.systemDateISO,
       status: 'done'
     })
   }
@@ -529,6 +545,12 @@ function archiveContract() {
   currentView.value = 'list'
   activeTab.value = 'history'
 }
+
+// 监听系统年份变化，更新合同数据
+watch(() => systemStore.systemYear, () => {
+  pendingContracts.value = buildPendingContracts()
+  historyContracts.value = buildHistoryContracts()
+})
 
 // 上帝模式
 const godModeVisible = ref(false)

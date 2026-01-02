@@ -144,7 +144,7 @@
           </div>
         </div>
 
-        <div class="section-title">绩效表现 (2026 Q3)</div>
+        <div class="section-title">绩效表现 ({{ systemStore.systemYear }} Q3)</div>
         <div class="score-panel">
           <div class="score-row" v-for="(s, idx) in scoreItems" :key="idx">
             <span class="score-label">{{ s.label }}</span>
@@ -199,6 +199,9 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useSystemStore } from '@/stores/system'
+
+const systemStore = useSystemStore()
 
 // 供应商数据（15条：10任务组 + 5背景组）
 const vendors = ref([

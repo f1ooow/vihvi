@@ -24,17 +24,17 @@ export const useSystemStore = defineStore('system', () => {
 
   // 格式化的系统日期（中文）
   const formattedDate = computed(() =>
-    `${systemYear.value}年01月22日`
+    `${systemYear.value}年${String(FIXED_MONTH).padStart(2, '0')}月${String(FIXED_DAY).padStart(2, '0')}日`
   )
 
   // ISO 格式的系统日期
   const systemDateISO = computed(() =>
-    `${systemYear.value}-01-22`
+    `${systemYear.value}-${String(FIXED_MONTH).padStart(2, '0')}-${String(FIXED_DAY).padStart(2, '0')}`
   )
 
   // 系统月份（YYYY-MM）
   const systemMonth = computed(() =>
-    `${systemYear.value}-01`
+    `${systemYear.value}-${String(FIXED_MONTH).padStart(2, '0')}`
   )
 
   // 上一年
@@ -47,8 +47,8 @@ export const useSystemStore = defineStore('system', () => {
    */
   function offsetDate(dateStr) {
     if (!dateStr || yearOffset.value === 0) return dateStr
-    // 匹配 2025 或 2026 开头的年份
-    return dateStr.replace(/\b(202[56])\b/g, (_, y) =>
+    // 匹配 2024-2026 年份（数据库可能有前一年数据）
+    return dateStr.replace(/\b(202[456])\b/g, (_, y) =>
       String(parseInt(y) + yearOffset.value)
     )
   }
@@ -60,12 +60,13 @@ export const useSystemStore = defineStore('system', () => {
    */
   function deoffsetDate(dateStr) {
     if (!dateStr || yearOffset.value === 0) return dateStr
-    const currentYear = systemYear.value
-    const prevDisplayYear = currentYear - 1
-    // 将当前显示年份转回基准年
-    return dateStr
-      .replace(new RegExp(`\\b${currentYear}\\b`, 'g'), String(BASE_YEAR))
-      .replace(new RegExp(`\\b${prevDisplayYear}\\b`, 'g'), String(BASE_YEAR - 1))
+    // 使用单次替换 + 回调函数避免级联替换问题
+    // 匹配显示年份范围：systemYear-2 到 systemYear
+    const displayYears = [systemYear.value, systemYear.value - 1, systemYear.value - 2]
+    const pattern = new RegExp(`\\b(${displayYears.join('|')})\\b`, 'g')
+    return dateStr.replace(pattern, (_, y) =>
+      String(parseInt(y) - yearOffset.value)
+    )
   }
 
   /**
@@ -92,8 +93,9 @@ export const useSystemStore = defineStore('system', () => {
    * @param {number} year - 年份（2026-2035）
    */
   function setYear(year) {
-    if (year >= 2026 && year <= 2035) {
-      systemYear.value = year
+    const numYear = Number(year)
+    if (Number.isInteger(numYear) && numYear >= 2026 && numYear <= 2035) {
+      systemYear.value = numYear
     }
   }
 

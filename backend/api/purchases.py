@@ -86,6 +86,18 @@ async def get_purchase_orders(
         "items": [dict(o) for o in orders]
     }
 
+@router.get("/with-supplier")
+async def get_purchase_orders_with_supplier(
+    status: Optional[str] = None,
+    supplier_id: Optional[int] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=10000)
+):
+    """获取采购订单列表（含供应商信息）- 兼容前端调用"""
+    return await get_purchase_orders(status, supplier_id, start_date, end_date, page, page_size)
+
 @router.get("/statistics")
 async def get_purchase_statistics(
     start_date: Optional[str] = None,

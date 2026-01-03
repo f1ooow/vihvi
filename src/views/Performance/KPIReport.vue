@@ -173,7 +173,7 @@
           </div>
           <div class="summary-text">
             <div class="summary-title">最佳表现月份</div>
-            <div class="summary-value">{{ bestMonth?.month }} ({{ bestMonth?.total_score }}分)</div>
+            <div class="summary-value">{{ bestMonth ? formatMonth(bestMonth.month) : '-' }} ({{ bestMonth?.total_score }}分)</div>
           </div>
         </div>
         <div class="summary-item">
@@ -182,7 +182,7 @@
           </div>
           <div class="summary-text">
             <div class="summary-title">需改进月份</div>
-            <div class="summary-value">{{ worstMonth?.month }} ({{ worstMonth?.total_score }}分)</div>
+            <div class="summary-value">{{ worstMonth ? formatMonth(worstMonth.month) : '-' }} ({{ worstMonth?.total_score }}分)</div>
           </div>
         </div>
         <div class="summary-item">
@@ -276,7 +276,10 @@ const disabledDate = (time) => {
 }
 
 const formatMonth = (month) => {
-  const [year, mon] = month.split('-')
+  if (!month || !month.includes('-')) return month || '-'
+  // 将基准年份转换为显示年份
+  const displayMonth = systemStore.offsetDate(month) || month
+  const [year, mon] = displayMonth.split('-')
   return `${year}年${mon}月`
 }
 
@@ -299,34 +302,30 @@ const formatChange = (change) => {
 // 获取报表数据
 const fetchReportData = async () => {
   try {
-    const [startMonth, endMonth] = dateRange.value
-    const result = await dbAPI.getKpiReport(startMonth, endMonth)
+    const [startMonth, endMonth] = dateRange.value || []
+    if (!startMonth || !endMonth) {
+      console.warn('日期范围未设置')
+      return
+    }
+    // 转换为基准年份查询数据库
+    const apiStart = systemStore.deoffsetDate(startMonth)
+    const apiEnd = systemStore.deoffsetDate(endMonth)
+    const result = await dbAPI.getKpiReport(apiStart, apiEnd)
     if (result.success && result.data) {
-      // 转换数据格式以匹配表格需求
+      // 转换数据格式以匹配表格需求（后端返回扁平字段）
       reportData.value = result.data.map(item => {
-        // 从 details 中提取各 KPI 的实际值
-        const detailsMap = {}
-        if (item.details) {
-          item.details.forEach(d => {
-            if (d.name === '订单履约率') detailsMap.order_fulfillment_rate = d.actual
-            if (d.name === '来料合格率') detailsMap.incoming_quality_rate = d.actual
-            if (d.name === '订单交付周期') detailsMap.order_delivery_cycle = d.actual
-            if (d.name === '物流费用率') detailsMap.logistics_cost_rate = d.actual
-            if (d.name === '库存损耗率') detailsMap.inventory_loss_rate = d.actual
-            if (d.name === '库存周转率') detailsMap.inventory_turnover = d.actual
-          })
-        }
+        const totalScore = item.total_score || 0
         return {
-          month: item.month,
-          order_fulfillment_rate: detailsMap.order_fulfillment_rate || 0,
-          incoming_quality_rate: detailsMap.incoming_quality_rate || 0,
-          order_delivery_cycle: detailsMap.order_delivery_cycle || 0,
-          logistics_cost_rate: detailsMap.logistics_cost_rate || 0,
-          inventory_loss_rate: detailsMap.inventory_loss_rate || 0,
-          inventory_turnover: detailsMap.inventory_turnover || 0,
-          total_score: item.total_score,
-          level: item.level,
-          color: item.total_score >= 80 ? '#52c41a' : item.total_score >= 70 ? '#faad14' : '#ff4d4f'
+          month: item.month || '',
+          order_fulfillment_rate: item.order_fulfillment_rate || 0,
+          incoming_quality_rate: item.incoming_quality_rate || 0,
+          order_delivery_cycle: item.order_delivery_cycle || 0,
+          logistics_cost_rate: item.logistics_cost_rate || 0,
+          inventory_loss_rate: item.inventory_loss_rate || 0,
+          inventory_turnover: item.inventory_turnover || 0,
+          total_score: totalScore,
+          level: item.level || '待改进',
+          color: totalScore >= 80 ? '#52c41a' : totalScore >= 70 ? '#faad14' : '#ff4d4f'
         }
       })
       updateCharts()
@@ -440,7 +439,7 @@ const updateDimensionChart = () => {
 
   // 计算单个KPI得分（基于红线-基准-挑战值区间）
   const calcScore = (actual, redLine, baseline, challenge, higherIsBetter = true) => {
-    if (actual === 0 || actual === undefined) return 70 // 无数据时给默认分
+    if (actual === null || actual === undefined || actual === 0 || Number.isNaN(actual)) return 0 // 无数据时不计分
     if (higherIsBetter) {
       if (actual >= challenge) return 100
       if (actual >= baseline) return 80 + (actual - baseline) / (challenge - baseline) * 20
@@ -611,7 +610,8 @@ const exportReport = () => {
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, '绩效报表')
 
-  const fileName = `供应链绩效报表_${dateRange.value[0]}_${dateRange.value[1]}.xlsx`
+  const [startMonth, endMonth] = dateRange.value
+  const fileName = `供应链绩效报表_${startMonth}_${endMonth}.xlsx`
   XLSX.writeFile(wb, fileName)
   ElMessage.success(`已导出: ${fileName}`)
 }

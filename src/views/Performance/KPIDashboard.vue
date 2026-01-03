@@ -254,7 +254,13 @@ const formatValue = (value, unit) => {
 
 const fetchDashboard = async () => {
   try {
-    const result = await dbAPI.getKpiDashboard(selectedMonth.value)
+    if (!selectedMonth.value) {
+      console.warn('月份未设置')
+      return
+    }
+    // 转换为基准年份查询数据库
+    const apiMonth = systemStore.deoffsetDate(selectedMonth.value)
+    const result = await dbAPI.getKpiDashboard(apiMonth)
     if (result.success) {
       dashboard.value = result.data
       // 从 kpi_details 中提取问题指标（得分低于80的）

@@ -107,7 +107,9 @@
       <!-- 费用明细表格 -->
       <el-table :data="tableData" v-loading="loading" stripe border show-overflow-tooltip style="width: 100%" max-height="500">
         <el-table-column v-if="displayFields.includes('费用编号')" prop="费用编号" label="费用编号" min-width="130" />
-        <el-table-column v-if="displayFields.includes('费用日期')" prop="费用日期" label="费用日期" min-width="110" />
+        <el-table-column v-if="displayFields.includes('费用日期')" prop="费用日期" label="费用日期" min-width="110">
+          <template #default="{ row }">{{ systemStore.offsetDate(row.费用日期) }}</template>
+        </el-table-column>
         <el-table-column v-if="displayFields.includes('费用类型')" prop="费用类型" label="费用类型" min-width="110">
           <template #default="{ row }">
             <el-tag size="small" :type="getTypeTagType(row.费用类型)">{{ row.费用类型 }}</el-tag>
@@ -304,8 +306,8 @@ function handleDateRangeChange(value) {
 async function fetchStats() {
   try {
     const params = {
-      start_date: filters.startDate || undefined,
-      end_date: filters.endDate || undefined
+      start_date: systemStore.deoffsetDate(filters.startDate) || undefined,
+      end_date: systemStore.deoffsetDate(filters.endDate) || undefined
     }
     const result = await dbAPI.getExpensesSummary(params)
     if (result.success) {
@@ -320,8 +322,8 @@ async function fetchData() {
     const params = {
       page: pagination.page,
       page_size: pagination.pageSize,
-      start_date: filters.startDate || undefined,
-      end_date: filters.endDate || undefined,
+      start_date: systemStore.deoffsetDate(filters.startDate) || undefined,
+      end_date: systemStore.deoffsetDate(filters.endDate) || undefined,
       expense_type: filters.expenseType || undefined,
       approval_status: filters.approvalStatus || undefined
     }
@@ -351,8 +353,8 @@ async function handleExport() {
     const params = {
       page: 1,
       page_size: 9999,
-      start_date: filters.startDate || undefined,
-      end_date: filters.endDate || undefined,
+      start_date: systemStore.deoffsetDate(filters.startDate) || undefined,
+      end_date: systemStore.deoffsetDate(filters.endDate) || undefined,
       expense_type: filters.expenseType || undefined,
       approval_status: filters.approvalStatus || undefined
     }
@@ -361,7 +363,18 @@ async function handleExport() {
       ElMessage.error(result.error || '获取数据失败')
       return
     }
-    const exportData = result.data.items.map(item => { const row = {}; exportFields.value.forEach(field => { row[field] = item[field] }); return row })
+    const exportData = result.data.items.map(item => {
+      const row = {}
+      exportFields.value.forEach(field => {
+        // 日期字段需要转换为显示年份
+        if (field === '费用日期') {
+          row[field] = systemStore.offsetDate(item[field])
+        } else {
+          row[field] = item[field]
+        }
+      })
+      return row
+    })
     const wb = XLSX.utils.book_new()
     const ws = XLSX.utils.json_to_sheet(exportData)
     ws['!cols'] = exportFields.value.map(() => ({ wch: 16 }))

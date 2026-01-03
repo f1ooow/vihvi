@@ -55,6 +55,9 @@
               >
                 查看详情
               </el-button>
+              <el-tag v-else-if="row.completed" type="success" size="small">
+                <span class="tag-content"><CircleCheckFilled class="tag-icon" /> 已处理</span>
+              </el-tag>
               <el-button
                 v-else
                 :type="row.status === 'error_critical' ? 'danger' : 'warning'"
@@ -276,8 +279,7 @@
         </div>
       </div>
       <template #footer>
-        <el-button v-if="resultSuccess" type="primary" @click="handleResultConfirm">返回列表</el-button>
-        <el-button v-else type="primary" @click="resultDialogVisible = false">重新判断</el-button>
+        <el-button v-if="!resultSuccess" type="primary" @click="resultDialogVisible = false">重新判断</el-button>
       </template>
     </el-dialog>
 
@@ -320,8 +322,8 @@ import { useSystemStore } from '@/stores/system'
 const systemStore = useSystemStore()
 const year = computed(() => systemStore.systemYear)
 
-// 订单数据
-const orders = computed(() => [
+// 订单数据 - 使用 ref 保持状态，避免返回列表时刷新
+const orders = ref([
   // 异常1：生菜 - 设备故障
   {
     id: `PO-${year.value}-0125`, supplier: '阳光生态农场', origin: '厦门同安', dest: '漳州总仓', item: '有机生菜',
@@ -331,7 +333,8 @@ const orders = computed(() => [
       { time: '01-20 23:45', content: '途经龙海，制冷机组故障停机！', isError: true },
       { time: '01-21 08:00', content: '到货验收：生菜全部腐烂，拒收。', isError: true }
     ],
-    correct: { type: 'quality', resp: 'breach' }, desc: '冷链设备故障'
+    correct: { type: 'quality', resp: 'breach' }, desc: '冷链设备故障',
+    completed: false
   },
   // 异常2：鸡蛋 - 山路颠簸
   {
@@ -342,7 +345,8 @@ const orders = computed(() => [
       { time: '01-20 13:00', content: '途经南靖山路，路面严重颠簸。' },
       { time: '01-21 09:00', content: '司机报备：震荡导致约10%破损。', isError: true }
     ],
-    correct: { type: 'quality', resp: 'breach' }, desc: '路面颠簸破损'
+    correct: { type: 'quality', resp: 'breach' }, desc: '路面颠簸破损',
+    completed: false
   },
   // 异常3：草莓 - 暴雨
   {
@@ -353,7 +357,8 @@ const orders = computed(() => [
       { time: '01-20 16:00', content: '三明段突发暴雨，高速封路。', isError: true },
       { time: '01-21 14:00', content: '车辆滞留服务区，预计延误。', isError: true }
     ],
-    correct: { type: 'delivery', resp: 'force' }, desc: '暴雨封路'
+    correct: { type: 'delivery', resp: 'force' }, desc: '暴雨封路',
+    completed: false
   },
   // 正常订单
   { id: 'PO-0126', supplier: '绿野农业', origin: '泉州安溪', dest: '漳州总仓', item: '有机西兰花', time: '01-20 08:00', status: 'normal', progress: 90, pathType: 'flat', driver: '张师傅', plate: '闽C-L8832', temp: '4.2℃', loc: '距仓库 10km' },
@@ -473,6 +478,11 @@ function submitDecision() {
   const order = currentOrder.value
   if (selectedRiskType.value === order.correct.type && selectedResp.value === order.correct.resp) {
     resultSuccess.value = true
+    // 标记订单为已完成
+    const targetOrder = orders.value.find(o => o.id === order.id)
+    if (targetOrder) {
+      targetOrder.completed = true
+    }
   } else {
     resultSuccess.value = false
   }

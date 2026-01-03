@@ -648,7 +648,7 @@ async function handleApiRequest(path, params, method = 'GET', body = null) {
     if (path === '/expenses/summary' && method === 'GET') {
       const sql = `
         SELECT
-          COUNT(*) as expense_count,
+          COUNT(*) as record_count,
           COALESCE(SUM(amount), 0) as total_amount,
           COALESCE(AVG(amount), 0) as avg_amount,
           SUM(CASE WHEN approval_status = '待审批' THEN 1 ELSE 0 END) as pending_count
@@ -658,7 +658,7 @@ async function handleApiRequest(path, params, method = 'GET', body = null) {
       if (result.success && result.data.length > 0) {
         return result.data[0]
       }
-      return { expense_count: 0, total_amount: 0, avg_amount: 0, pending_count: 0 }
+      return { record_count: 0, total_amount: 0, avg_amount: 0, pending_count: 0 }
     }
 
     // /expenses/:id DELETE - 删除费用记录

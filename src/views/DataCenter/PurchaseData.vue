@@ -168,7 +168,9 @@
         style="width: 100%"
         max-height="500"
       >
-        <el-table-column v-if="displayFields.includes('采购日期')" prop="采购日期" label="采购日期" min-width="110" />
+        <el-table-column v-if="displayFields.includes('采购日期')" prop="采购日期" label="采购日期" min-width="110">
+          <template #default="{ row }">{{ systemStore.offsetDate(row['采购日期']) }}</template>
+        </el-table-column>
         <el-table-column v-if="displayFields.includes('采购单号')" prop="采购单号" label="采购单号" min-width="140" />
         <el-table-column v-if="displayFields.includes('供应商')" prop="供应商" label="供应商" min-width="140" />
         <el-table-column v-if="displayFields.includes('产品编码')" prop="产品编码" label="产品编码" min-width="100" />
@@ -191,7 +193,9 @@
         <el-table-column v-if="displayFields.includes('采购金额(元)')" prop="采购金额(元)" label="采购金额(元)" min-width="120" align="right">
           <template #default="{ row }">{{ formatCurrency(row['采购金额(元)']) }}</template>
         </el-table-column>
-        <el-table-column v-if="displayFields.includes('到货日期')" prop="到货日期" label="到货日期" min-width="110" />
+        <el-table-column v-if="displayFields.includes('到货日期')" prop="到货日期" label="到货日期" min-width="110">
+          <template #default="{ row }">{{ systemStore.offsetDate(row['到货日期']) }}</template>
+        </el-table-column>
         <el-table-column v-if="displayFields.includes('验收结果')" prop="验收结果" label="验收结果" min-width="100" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.验收结果" size="small" :type="getInspectionType(row.验收结果)">{{ row.验收结果 }}</el-tag>
@@ -222,7 +226,9 @@
             <el-tag size="small" type="info">{{ row.supplier_category }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="order_date" label="采购日期" width="120" />
+        <el-table-column prop="order_date" label="采购日期" width="120">
+          <template #default="{ row }">{{ systemStore.offsetDate(row.order_date) }}</template>
+        </el-table-column>
         <el-table-column prop="total_amount" label="采购金额" width="120" align="right">
           <template #default="{ row }">
             {{ formatCurrency(row.total_amount) }}
@@ -233,7 +239,9 @@
             <el-tag :type="getStatusType(row.status)" size="small">{{ row.status }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="arrival_date" label="到货日期" width="120" />
+        <el-table-column prop="arrival_date" label="到货日期" width="120">
+          <template #default="{ row }">{{ systemStore.offsetDate(row.arrival_date) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="160" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="showOrderDetail(row)">详情</el-button>
@@ -630,8 +638,8 @@ function handleTabChange() {
 async function fetchItemsStats() {
   try {
     const params = {
-      start_date: filters.startDate,
-      end_date: filters.endDate
+      start_date: systemStore.deoffsetDate(filters.startDate),
+      end_date: systemStore.deoffsetDate(filters.endDate)
     }
     const result = await dbAPI.getPurchaseItemsSummary(params)
     if (result.success) {
@@ -645,8 +653,8 @@ async function fetchItemsStats() {
 async function fetchOrderStats() {
   try {
     const params = {
-      start_date: filters.startDate,
-      end_date: filters.endDate
+      start_date: systemStore.deoffsetDate(filters.startDate),
+      end_date: systemStore.deoffsetDate(filters.endDate)
     }
     const result = await dbAPI.getPurchaseOrderStatistics(params)
     if (result.success) {
@@ -663,8 +671,8 @@ async function fetchItems() {
     const params = {
       page: pagination.page,
       page_size: pagination.pageSize,
-      start_date: filters.startDate,
-      end_date: filters.endDate,
+      start_date: systemStore.deoffsetDate(filters.startDate),
+      end_date: systemStore.deoffsetDate(filters.endDate),
       category: filters.category,
       inspection_result: filters.inspectionResult
     }
@@ -689,8 +697,8 @@ async function fetchOrders() {
     const params = {
       page: pagination.page,
       page_size: pagination.pageSize,
-      start_date: filters.startDate,
-      end_date: filters.endDate,
+      start_date: systemStore.deoffsetDate(filters.startDate),
+      end_date: systemStore.deoffsetDate(filters.endDate),
       status: filters.status
     }
     const result = await dbAPI.getPurchaseOrdersWithSupplier(params)
@@ -767,8 +775,8 @@ async function handleExport() {
       const params = {
         page: 1,
         page_size: 9999,
-        start_date: filters.startDate,
-        end_date: filters.endDate,
+        start_date: systemStore.deoffsetDate(filters.startDate),
+        end_date: systemStore.deoffsetDate(filters.endDate),
         category: filters.category,
         inspection_result: filters.inspectionResult
       }
@@ -779,7 +787,14 @@ async function handleExport() {
       }
       const exportData = result.data.items.map(item => {
         const row = {}
-        exportFields.value.forEach(field => { row[field] = item[field] })
+        exportFields.value.forEach(field => {
+          // 日期字段需要转换为显示年份
+          if (field === '采购日期' || field === '到货日期') {
+            row[field] = systemStore.offsetDate(item[field])
+          } else {
+            row[field] = item[field]
+          }
+        })
         return row
       })
       const wb = XLSX.utils.book_new()
@@ -791,8 +806,8 @@ async function handleExport() {
       const params = {
         page: 1,
         page_size: 9999,
-        start_date: filters.startDate,
-        end_date: filters.endDate,
+        start_date: systemStore.deoffsetDate(filters.startDate),
+        end_date: systemStore.deoffsetDate(filters.endDate),
         status: filters.status
       }
       const result = await dbAPI.getPurchaseOrdersWithSupplier(params)
@@ -803,7 +818,14 @@ async function handleExport() {
       const fieldMap = { order_no: '采购单号', supplier_name: '供应商', supplier_category: '供应商类别', order_date: '采购日期', total_amount: '采购金额', status: '订单状态', arrival_date: '到货日期' }
       const exportData = result.data.items.map(item => {
         const row = {}
-        exportFields.value.forEach(field => { row[fieldMap[field]] = item[field] })
+        exportFields.value.forEach(field => {
+          // 日期字段需要转换为显示年份
+          if (field === 'order_date' || field === 'arrival_date') {
+            row[fieldMap[field]] = systemStore.offsetDate(item[field])
+          } else {
+            row[fieldMap[field]] = item[field]
+          }
+        })
         return row
       })
       const wb = XLSX.utils.book_new()

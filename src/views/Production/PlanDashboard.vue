@@ -27,9 +27,6 @@
           <el-form-item label="产品名称">
             <el-input v-model="filterForm.name" placeholder="请输入产品名称" clearable style="width: 160px" />
           </el-form-item>
-          <el-form-item label="日期范围">
-            <el-date-picker v-model="filterForm.dateRange" type="daterange" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" style="width: 240px" />
-          </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="searchProgress"><el-icon><Search /></el-icon> 查询</el-button>
             <el-button @click="resetFilter"><el-icon><RefreshLeft /></el-icon> 重置</el-button>
@@ -263,6 +260,36 @@
         <el-table-column prop="result" label="时效/后果" min-width="300" />
       </el-table>
     </el-dialog>
+
+    <!-- 预警报告打印模板(隐藏) -->
+    <div ref="alertReportRef" class="alert-report-print">
+      <h2 class="alert-report-title">生产预警报告</h2>
+      <p class="alert-report-meta">生成日期：{{ systemStore.systemDateISO }}</p>
+      <table class="alert-report-table">
+        <thead>
+          <tr>
+            <th>产品编号</th>
+            <th>产品名称</th>
+            <th>计划产量</th>
+            <th>实际产量</th>
+            <th>偏差率</th>
+            <th>预警状态</th>
+            <th>异常信息</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in monitorData" :key="row.productCode">
+            <td>{{ row.productCode }}</td>
+            <td>{{ row.productName }}</td>
+            <td>{{ row.planQty }}</td>
+            <td>{{ row.actualQty }}</td>
+            <td>{{ row.deviation }}</td>
+            <td>{{ row.alertText }}</td>
+            <td>{{ row.abnormal }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>
 
@@ -271,6 +298,9 @@ import { ref, shallowRef, computed, onMounted, onUnmounted, watch, nextTick } fr
 import { Search, RefreshLeft, Download, Document, Check, View, Edit, Loading, CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useSystemStore } from '@/stores/system'
+import * as XLSX from 'xlsx'
+import jsPDF from 'jspdf'
+import html2canvas from 'html2canvas'
 import * as echarts from 'echarts'
 
 const systemStore = useSystemStore()
@@ -279,9 +309,9 @@ const systemStore = useSystemStore()
 const activeTab = ref('progress')
 
 // 筛选表单
-const filterForm = ref({ code: '', name: '', dateRange: null })
+const filterForm = ref({ code: '', name: '' })
 const searchProgress = () => {}
-const resetFilter = () => { filterForm.value = { code: '', name: '', dateRange: null } }
+const resetFilter = () => { filterForm.value = { code: '', name: '' } }
 
 // 统计数据
 const stats = ref({ totalPlans: 12, inProgress: 5, completed: 6, delayed: 1 })
@@ -289,6 +319,9 @@ const stats = ref({ totalPlans: 12, inProgress: 5, completed: 6, delayed: 1 })
 // 趋势图
 const trendChartRef = ref(null)
 const trendChart = shallowRef(null)
+
+// 预警报告打印容器
+const alertReportRef = ref(null)
 
 // 构建趋势图配置
 function buildTrendOption(year) {
@@ -443,9 +476,92 @@ const thresholdConfig = ref({
 
 const saveThresholdConfig = () => { ElMessage.success('阈值配置已保存') }
 
-// 导出
-const exportDetail = () => { ElMessage.info('导出功能开发中') }
-const exportAlertReport = (type) => { ElMessage.info(`导出${type.toUpperCase()}报告功能开发中`) }
+// 导出生产计划明细
+const exportDetail = () => {
+  if (!detailData.value.length) {
+    ElMessage.warning('暂无明细可导出')
+    return
+  }
+  const data = detailData.value.map(item => ({
+    '计划编号': item.planNo,
+    '产品编号': item.productCode,
+    '产品名称': item.productName,
+    '计划数量': item.planQty,
+    '实际数量': item.actualQty,
+    '完成率': `${item.rate}%`,
+    '计划开始': item.startDate,
+    '计划结束': item.endDate,
+    '状态': item.status
+  }))
+  const ws = XLSX.utils.json_to_sheet(data)
+  ws['!cols'] = [
+    { wch: 16 }, { wch: 12 }, { wch: 22 }, { wch: 12 }, { wch: 12 },
+    { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 10 }
+  ]
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, '生产计划明细')
+  const fileName = `生产计划明细_${systemStore.systemDateISO}.xlsx`
+  XLSX.writeFile(wb, fileName)
+  ElMessage.success(`已导出: ${fileName}`)
+}
+
+// 导出预警报告
+const exportAlertReport = async (type) => {
+  if (!monitorData.value.length) {
+    ElMessage.warning('暂无预警数据可导出')
+    return
+  }
+  if (type === 'excel') {
+    const data = monitorData.value.map(row => ({
+      '产品编号': row.productCode,
+      '产品名称': row.productName,
+      '计划产量': row.planQty,
+      '实际产量': row.actualQty,
+      '偏差率': row.deviation,
+      '预警状态': row.alertText,
+      '异常信息': row.abnormal
+    }))
+    const ws = XLSX.utils.json_to_sheet(data)
+    ws['!cols'] = [
+      { wch: 12 }, { wch: 22 }, { wch: 12 }, { wch: 12 },
+      { wch: 10 }, { wch: 12 }, { wch: 24 }
+    ]
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, '生产预警报告')
+    const fileName = `生产预警报告_${systemStore.systemDateISO}.xlsx`
+    XLSX.writeFile(wb, fileName)
+    ElMessage.success(`已导出: ${fileName}`)
+    return
+  }
+  if (type === 'pdf') {
+    if (!alertReportRef.value) {
+      ElMessage.warning('预警报告模板未准备好')
+      return
+    }
+    await nextTick()
+    const canvas = await html2canvas(alertReportRef.value, { scale: 2, useCORS: true, backgroundColor: '#ffffff' })
+    const imgData = canvas.toDataURL('image/png')
+    const pdf = new jsPDF('p', 'mm', 'a4')
+    const pdfWidth = pdf.internal.pageSize.getWidth()
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width
+    const pageHeight = pdf.internal.pageSize.getHeight()
+    let heightLeft = pdfHeight
+    let position = 0
+    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight)
+    heightLeft -= pageHeight
+    while (heightLeft > 0) {
+      position -= pageHeight
+      pdf.addPage()
+      pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight)
+      heightLeft -= pageHeight
+    }
+    const fileName = `生产预警报告_${systemStore.systemDateISO}.pdf`
+    pdf.save(fileName)
+    ElMessage.success(`已导出: ${fileName}`)
+    return
+  }
+  ElMessage.warning('未知导出类型')
+}
 </script>
 
 <style scoped>
@@ -590,6 +706,50 @@ const exportAlertReport = (type) => { ElMessage.info(`导出${type.toUpperCase()
 .text-warning {
   color: #e6a23c;
   font-weight: 500;
+}
+
+/* 预警报告打印样式 */
+.alert-report-print {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 900px;
+  background: #fff;
+  color: #303133;
+  padding: 20px;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.alert-report-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.alert-report-meta {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #606266;
+  text-align: center;
+}
+
+.alert-report-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.alert-report-table th,
+.alert-report-table td {
+  border: 1px solid #e4e7ed;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.alert-report-table th {
+  background: #f5f7fa;
+  text-align: left;
+  font-weight: 600;
 }
 
 :deep(.el-card__header) {

@@ -254,6 +254,7 @@
 import { ref, computed } from 'vue'
 import { Plus, Delete, Document, Check, Download, View, Edit } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import * as XLSX from 'xlsx'
 import { useSystemStore } from '@/stores/system'
 
 const systemStore = useSystemStore()
@@ -464,7 +465,24 @@ const deleteReport = (row) => {
 }
 
 const exportReports = () => {
-  ElMessage.info('导出功能开发中')
+  if (reportData.value.length === 0) {
+    ElMessage.warning('暂无数据可导出')
+    return
+  }
+  const data = reportData.value.map(r => ({
+    '计划编号': r.planNo,
+    '计划名称': r.planName,
+    '产品名称': r.productName,
+    '计划负责人': r.manager,
+    '创建时间': r.createTime,
+    '状态': r.status
+  }))
+  const ws = XLSX.utils.json_to_sheet(data)
+  ws['!cols'] = [{ wch: 18 }, { wch: 25 }, { wch: 25 }, { wch: 12 }, { wch: 16 }, { wch: 10 }]
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, '供应链计划报告')
+  XLSX.writeFile(wb, `供应链计划报告_${systemStore.systemDateISO}.xlsx`)
+  ElMessage.success('导出成功')
 }
 </script>
 

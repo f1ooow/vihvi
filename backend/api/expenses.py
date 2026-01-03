@@ -146,7 +146,7 @@ async def get_expense_summary(
     """, params if params else None, fetch_one=True)
 
     return {
-        "expense_count": stats["expense_count"] or 0,
+        "record_count": stats["expense_count"] or 0,
         "total_amount": round(stats["total_amount"] or 0, 2),
         "avg_amount": round(stats["avg_amount"] or 0, 2),
         "pending_count": pending["count"] or 0,

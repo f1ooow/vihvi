@@ -36,10 +36,13 @@ def init_db():
     # 确保目录存在
     DB_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 如果数据库已存在，跳过初始化
-    if DB_PATH.exists():
+    # 如果数据库已存在且非空，跳过初始化
+    if DB_PATH.exists() and DB_PATH.stat().st_size > 0:
         print(f"数据库已存在: {DB_PATH}")
         return
+    elif DB_PATH.exists():
+        print(f"检测到空数据库文件，重新初始化: {DB_PATH}")
+        DB_PATH.unlink()  # 删除空文件
 
     print("初始化数据库...")
 

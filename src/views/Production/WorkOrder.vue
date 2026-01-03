@@ -331,20 +331,139 @@
         <el-pagination v-model:current-page="workOrderPage" :page-size="10" :total="filteredWorkOrders.length" layout="prev, pager, next" />
       </div>
     </el-card>
+
+    <!-- 工单打印模板(隐藏) -->
+    <div ref="printAreaRef" class="workorder-print">
+      <h2 class="print-title">生产工单</h2>
+      <p class="print-meta">生成日期：{{ systemStore.systemDateISO }}</p>
+      <table class="print-table print-basic">
+        <tbody>
+          <tr>
+            <th>提交人</th><td>{{ workOrderForm.creator || '-' }}</td>
+            <th>提交时间</th><td>{{ systemStore.systemDateISO }}</td>
+          </tr>
+          <tr>
+            <th>生产计划编号</th><td>{{ workOrderForm.planNo || '-' }}</td>
+            <th>生产计划名称</th><td>{{ workOrderForm.planName || '-' }}</td>
+          </tr>
+          <tr>
+            <th>领料仓库</th><td>{{ workOrderForm.warehouse || '-' }}</td>
+            <th>生产班组</th><td>{{ workOrderForm.team || '-' }}</td>
+          </tr>
+          <tr>
+            <th>班组人数</th><td>{{ workOrderForm.teamSize }}人</td>
+            <th>工单开始日期</th><td>{{ workOrderForm.startDate || '-' }}</td>
+          </tr>
+          <tr>
+            <th>工单完工日期</th><td>{{ workOrderForm.endDate || '-' }}</td>
+            <th>工单状态</th><td>{{ workOrderForm.status || '-' }}</td>
+          </tr>
+          <tr>
+            <th>生产工单名称</th><td>{{ workOrderForm.productName || '-' }}</td>
+            <th>生产工单编号</th><td>{{ generatedOrderNo }}</td>
+          </tr>
+          <tr>
+            <th>产品编号</th><td>{{ workOrderForm.productCode || '-' }}</td>
+            <th>生产数量</th><td>{{ workOrderForm.quantity }} {{ workOrderForm.unit }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <h3 class="print-section-title">生产工序明细表</h3>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th>工序号</th>
+            <th>工序名称</th>
+            <th>工作中心</th>
+            <th>标准工时(分)</th>
+            <th>实际工时(分)</th>
+            <th>状态</th>
+            <th>负责人</th>
+            <th>备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in processData" :key="row.stepNo">
+            <td>{{ row.stepNo }}</td>
+            <td>{{ row.processName || '-' }}</td>
+            <td>{{ row.workCenter || '-' }}</td>
+            <td>{{ row.standardTime }}</td>
+            <td>{{ row.actualTime }}</td>
+            <td>{{ row.status }}</td>
+            <td>{{ row.manager || '-' }}</td>
+            <td>{{ row.remark || '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <h3 class="print-section-title">物料产品明细表</h3>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th>物料名称</th>
+            <th>规格</th>
+            <th>单位用量</th>
+            <th>生产数量</th>
+            <th>需求总量</th>
+            <th>库存</th>
+            <th>缺口</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(row, idx) in materialData" :key="idx">
+            <td>{{ row.materialName || '-' }}</td>
+            <td>{{ row.spec || '-' }}</td>
+            <td>{{ row.unitQty }}</td>
+            <td>{{ row.productionQty }}</td>
+            <td>{{ row.totalNeed }}</td>
+            <td>{{ row.stock }}</td>
+            <td>{{ row.shortage }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <h3 class="print-section-title">质量检验项目</h3>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th>检验项目</th>
+            <th>检验标准</th>
+            <th>检验方法</th>
+            <th>检验结果</th>
+            <th>检验员</th>
+            <th>备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(row, idx) in qualityData" :key="idx">
+            <td>{{ row.item || '-' }}</td>
+            <td>{{ row.standard || '-' }}</td>
+            <td>{{ row.method || '-' }}</td>
+            <td>{{ row.result || '-' }}</td>
+            <td>{{ row.inspector || '-' }}</td>
+            <td>{{ row.remark || '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { Plus, Delete, Document, Check, Download, View, Edit, Printer } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useSystemStore } from '@/stores/system'
+import * as XLSX from 'xlsx'
+import jsPDF from 'jspdf'
+import html2canvas from 'html2canvas'
 
 const systemStore = useSystemStore()
 const defaultDate = computed(() => systemStore.systemDate)
 
 // 工单列表（提前声明，供工单编号计算使用）
 const workOrderList = ref([])
+
+// 打印区域引用
+const printAreaRef = ref(null)
 
 // 日期部分（用于工单编号）
 const datePart = computed(() => {
@@ -532,7 +651,32 @@ function formatSystemCreateTime(now) {
 
 // 保存和提交
 const saveDraft = () => { ElMessage.success('草稿已保存') }
-const printWorkOrder = () => { ElMessage.info('打印功能开发中') }
+const printWorkOrder = async () => {
+  if (!printAreaRef.value) {
+    ElMessage.warning('打印模板未准备好')
+    return
+  }
+  await nextTick()
+  const canvas = await html2canvas(printAreaRef.value, { scale: 2, useCORS: true, backgroundColor: '#ffffff' })
+  const imgData = canvas.toDataURL('image/png')
+  const pdf = new jsPDF('p', 'mm', 'a4')
+  const pdfWidth = pdf.internal.pageSize.getWidth()
+  const pdfHeight = (canvas.height * pdfWidth) / canvas.width
+  const pageHeight = pdf.internal.pageSize.getHeight()
+  let heightLeft = pdfHeight
+  let position = 0
+  pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight)
+  heightLeft -= pageHeight
+  while (heightLeft > 0) {
+    position -= pageHeight
+    pdf.addPage()
+    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight)
+    heightLeft -= pageHeight
+  }
+  const fileName = `生产工单_${generatedOrderNo.value}_${systemStore.systemDateISO}.pdf`
+  pdf.save(fileName)
+  ElMessage.success(`已导出: ${fileName}`)
+}
 const submitWorkOrder = () => {
   if (!workOrderForm.value.productCode || !workOrderForm.value.quantity) {
     ElMessage.warning('请填写完整的工单信息')
@@ -595,7 +739,33 @@ const deleteWorkOrder = (row) => {
     }
   }).catch(() => {})
 }
-const exportWorkOrders = () => { ElMessage.info('导出功能开发中') }
+const exportWorkOrders = () => {
+  if (!filteredWorkOrders.value.length) {
+    ElMessage.warning('暂无工单可导出')
+    return
+  }
+  const data = filteredWorkOrders.value.map(row => ({
+    '工单编号': row.orderNo,
+    '生产计划': row.planNo || '-',
+    '产品名称': row.productName || '-',
+    '生产数量': row.quantity ?? 0,
+    '完成数量': row.completed ?? 0,
+    '完成进度(%)': `${getProgress(row)}`,
+    '生产班组': row.team || '-',
+    '创建时间': row.createTime || '-',
+    '状态': row.status || '-'
+  }))
+  const ws = XLSX.utils.json_to_sheet(data)
+  ws['!cols'] = [
+    { wch: 14 }, { wch: 16 }, { wch: 22 }, { wch: 12 }, { wch: 12 },
+    { wch: 12 }, { wch: 14 }, { wch: 18 }, { wch: 10 }
+  ]
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, '生产工单')
+  const fileName = `生产工单_${systemStore.systemDateISO}.xlsx`
+  XLSX.writeFile(wb, fileName)
+  ElMessage.success(`已导出: ${fileName}`)
+}
 </script>
 
 <style scoped>
@@ -683,6 +853,64 @@ const exportWorkOrders = () => { ElMessage.info('导出功能开发中') }
 .text-danger {
   color: #f56c6c;
   font-weight: 500;
+}
+
+/* 工单打印样式 */
+.workorder-print {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 900px;
+  background: #fff;
+  color: #303133;
+  padding: 20px;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.print-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.print-meta {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #606266;
+  text-align: center;
+}
+
+.print-section-title {
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border-left: 3px solid #1890ff;
+  padding-left: 8px;
+}
+
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.print-table th,
+.print-table td {
+  border: 1px solid #dcdfe6;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.print-table thead th {
+  background: #f5f7fa;
+  font-weight: 600;
+}
+
+.print-basic th {
+  width: 120px;
+  background: #f5f7fa;
+  font-weight: 600;
 }
 
 :deep(.el-card__header) {

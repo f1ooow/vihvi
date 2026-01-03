@@ -115,9 +115,15 @@
         <el-table-column v-if="displayFields.includes('发货仓库')" prop="发货仓库" label="发货仓库" width="120" />
         <el-table-column v-if="displayFields.includes('车辆类型')" prop="车辆类型" label="车辆类型" width="100" />
         <el-table-column v-if="displayFields.includes('司机姓名')" prop="司机姓名" label="司机" width="80" />
-        <el-table-column v-if="displayFields.includes('发车时间')" prop="发车时间" label="发车时间" width="150" />
-        <el-table-column v-if="displayFields.includes('承诺时间')" prop="承诺时间" label="承诺时间" width="150" />
-        <el-table-column v-if="displayFields.includes('实际到达')" prop="实际到达" label="实际到达" width="150" />
+        <el-table-column v-if="displayFields.includes('发车时间')" prop="发车时间" label="发车时间" width="150">
+          <template #default="{ row }">{{ systemStore.offsetDate(row.发车时间) }}</template>
+        </el-table-column>
+        <el-table-column v-if="displayFields.includes('承诺时间')" prop="承诺时间" label="承诺时间" width="150">
+          <template #default="{ row }">{{ systemStore.offsetDate(row.承诺时间) }}</template>
+        </el-table-column>
+        <el-table-column v-if="displayFields.includes('实际到达')" prop="实际到达" label="实际到达" width="150">
+          <template #default="{ row }">{{ systemStore.offsetDate(row.实际到达) }}</template>
+        </el-table-column>
         <el-table-column v-if="displayFields.includes('配送距离')" prop="配送距离" label="距离(km)" width="90" align="right" />
         <el-table-column v-if="displayFields.includes('运费')" prop="运费" label="运费" width="100" align="right">
           <template #default="{ row }">{{ formatCurrency(row.运费) }}</template>
@@ -365,8 +371,8 @@ function handleDateRangeChange(value) {
 async function fetchStats() {
   try {
     const params = {
-      start_date: filters.startDate || undefined,
-      end_date: filters.endDate || undefined
+      start_date: systemStore.deoffsetDate(filters.startDate) || undefined,
+      end_date: systemStore.deoffsetDate(filters.endDate) || undefined
     }
     const result = await dbAPI.getDeliveriesSummary(params)
     if (result.success) {
@@ -381,8 +387,8 @@ async function fetchData() {
     const params = {
       page: pagination.page,
       page_size: pagination.pageSize,
-      start_date: filters.startDate || undefined,
-      end_date: filters.endDate || undefined,
+      start_date: systemStore.deoffsetDate(filters.startDate) || undefined,
+      end_date: systemStore.deoffsetDate(filters.endDate) || undefined,
       status: filters.status || undefined,
       vehicle_type: filters.vehicleType || undefined
     }
@@ -412,8 +418,8 @@ async function handleExport() {
     const params = {
       page: 1,
       page_size: 9999,
-      start_date: filters.startDate || undefined,
-      end_date: filters.endDate || undefined,
+      start_date: systemStore.deoffsetDate(filters.startDate) || undefined,
+      end_date: systemStore.deoffsetDate(filters.endDate) || undefined,
       status: filters.status || undefined,
       vehicle_type: filters.vehicleType || undefined
     }
@@ -424,7 +430,15 @@ async function handleExport() {
     }
     const exportData = result.data.items.map(item => {
       const row = {}
-      exportFields.value.forEach(field => { row[field] = item[field] })
+      const dateFields = ['发车时间', '承诺时间', '实际到达']
+      exportFields.value.forEach(field => {
+        // 日期字段需要转换为显示年份
+        if (dateFields.includes(field)) {
+          row[field] = systemStore.offsetDate(item[field])
+        } else {
+          row[field] = item[field]
+        }
+      })
       return row
     })
     const wb = XLSX.utils.book_new()

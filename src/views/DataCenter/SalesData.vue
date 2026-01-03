@@ -169,7 +169,9 @@
         style="width: 100%"
         max-height="500"
       >
-        <el-table-column v-if="displayFields.includes('销售日期')" prop="销售日期" label="销售日期" width="110" fixed />
+        <el-table-column v-if="displayFields.includes('销售日期')" prop="销售日期" label="销售日期" width="110" fixed>
+          <template #default="{ row }">{{ systemStore.offsetDate(row['销售日期']) }}</template>
+        </el-table-column>
         <el-table-column v-if="displayFields.includes('订单编号')" prop="订单编号" label="订单编号" width="130" />
         <el-table-column v-if="displayFields.includes('产品编码')" prop="产品编码" label="产品编码" width="100" />
         <el-table-column v-if="displayFields.includes('一级类目')" prop="一级类目" label="一级类目" width="100">
@@ -217,7 +219,9 @@
             <el-tag size="small" :type="getCustomerTypeTag(row.customer_type)">{{ row.customer_type }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="order_date" label="订单日期" width="120" />
+        <el-table-column prop="order_date" label="订单日期" width="120">
+          <template #default="{ row }">{{ systemStore.offsetDate(row.order_date) }}</template>
+        </el-table-column>
         <el-table-column prop="total_amount" label="订单金额" width="120" align="right">
           <template #default="{ row }">
             {{ formatCurrency(row.total_amount) }}
@@ -228,7 +232,9 @@
             <el-tag :type="getStatusType(row.status)" size="small">{{ row.status }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="delivery_date" label="预计配送" width="120" />
+        <el-table-column prop="delivery_date" label="预计配送" width="120">
+          <template #default="{ row }">{{ systemStore.offsetDate(row.delivery_date) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="160" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="showOrderDetail(row)">详情</el-button>
@@ -628,7 +634,7 @@ function handleTabChange() {
 
 async function fetchItemsStats() {
   try {
-    const params = { start_date: filters.startDate, end_date: filters.endDate }
+    const params = { start_date: systemStore.deoffsetDate(filters.startDate), end_date: systemStore.deoffsetDate(filters.endDate) }
     const result = await dbAPI.getSalesItemsSummary(params)
     if (result.success) {
       Object.assign(itemsStats, result.data)
@@ -640,7 +646,7 @@ async function fetchItemsStats() {
 
 async function fetchOrderStats() {
   try {
-    const params = { start_date: filters.startDate, end_date: filters.endDate }
+    const params = { start_date: systemStore.deoffsetDate(filters.startDate), end_date: systemStore.deoffsetDate(filters.endDate) }
     const result = await dbAPI.getSalesOrderStatistics(params)
     if (result.success) {
       Object.assign(orderStats, result.data)
@@ -656,8 +662,8 @@ async function fetchItems() {
     const params = {
       page: pagination.page,
       page_size: pagination.pageSize,
-      start_date: filters.startDate,
-      end_date: filters.endDate,
+      start_date: systemStore.deoffsetDate(filters.startDate),
+      end_date: systemStore.deoffsetDate(filters.endDate),
       category: filters.category,
       customer_type: filters.customerType
     }
@@ -682,8 +688,8 @@ async function fetchOrders() {
     const params = {
       page: pagination.page,
       page_size: pagination.pageSize,
-      start_date: filters.startDate,
-      end_date: filters.endDate,
+      start_date: systemStore.deoffsetDate(filters.startDate),
+      end_date: systemStore.deoffsetDate(filters.endDate),
       status: filters.status,
       customer_type: filters.customerType
     }
@@ -760,8 +766,8 @@ async function handleExport() {
       const params = {
         page: 1,
         page_size: 9999,
-        start_date: filters.startDate,
-        end_date: filters.endDate,
+        start_date: systemStore.deoffsetDate(filters.startDate),
+        end_date: systemStore.deoffsetDate(filters.endDate),
         category: filters.category,
         customer_type: filters.customerType
       }
@@ -769,7 +775,14 @@ async function handleExport() {
       if (!result.success) throw new Error('获取数据失败')
       const exportData = result.data.items.map(item => {
         const row = {}
-        exportFields.value.forEach(field => { row[field] = item[field] })
+        exportFields.value.forEach(field => {
+          // 日期字段需要转换为显示年份
+          if (field === '销售日期') {
+            row[field] = systemStore.offsetDate(item[field])
+          } else {
+            row[field] = item[field]
+          }
+        })
         return row
       })
       const wb = XLSX.utils.book_new()
@@ -781,8 +794,8 @@ async function handleExport() {
       const params = {
         page: 1,
         page_size: 9999,
-        start_date: filters.startDate,
-        end_date: filters.endDate,
+        start_date: systemStore.deoffsetDate(filters.startDate),
+        end_date: systemStore.deoffsetDate(filters.endDate),
         status: filters.status,
         customer_type: filters.customerType
       }
@@ -791,7 +804,14 @@ async function handleExport() {
       const fieldMap = { order_no: '订单编号', customer_name: '客户名称', customer_type: '客户类型', order_date: '订单日期', total_amount: '订单金额', status: '订单状态' }
       const exportData = result.data.items.map(item => {
         const row = {}
-        exportFields.value.forEach(field => { row[fieldMap[field]] = item[field] })
+        exportFields.value.forEach(field => {
+          // 日期字段需要转换为显示年份
+          if (field === 'order_date') {
+            row[fieldMap[field]] = systemStore.offsetDate(item[field])
+          } else {
+            row[fieldMap[field]] = item[field]
+          }
+        })
         return row
       })
       const wb = XLSX.utils.book_new()

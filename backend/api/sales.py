@@ -87,6 +87,18 @@ async def get_sales_orders(
         "items": [dict(o) for o in orders]
     }
 
+@router.get("/with-customer")
+async def get_sales_orders_with_customer(
+    status: Optional[str] = None,
+    customer_type: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=10000)
+):
+    """获取销售订单列表（含客户信息）- 兼容前端调用"""
+    return await get_sales_orders(status, customer_type, start_date, end_date, page, page_size)
+
 @router.get("/statistics")
 async def get_sales_statistics(
     start_date: Optional[str] = None,

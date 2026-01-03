@@ -337,9 +337,21 @@ async def get_kpi_report(
          "inventory_turnover": 8.35},
     ]
 
+    # 根据传入的时间范围过滤数据
+    filtered_data = []
+    for data in historical_data:
+        month = data.get("month")
+        if start_month and month < start_month:
+            continue
+        if end_month and month > end_month:
+            continue
+        filtered_data.append(data)
+
+    data_source = filtered_data if filtered_data else historical_data
+
     # 为每条记录计算综合得分
     result = []
-    for data in historical_data[-limit:]:
+    for data in data_source[-limit:]:
         total_weighted_score = 0
         for key, definition in KPI_DEFINITIONS.items():
             actual = data.get(key, 0)

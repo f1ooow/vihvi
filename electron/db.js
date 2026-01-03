@@ -121,7 +121,7 @@ function getProductCategories() {
 }
 
 // ============ Suppliers API ============
-function getSuppliers({ page = 1, page_size = 50, search }) {
+function getSuppliers({ page = 1, page_size = 50, search, status }) {
   const db = getDb()
   let query = 'SELECT * FROM suppliers WHERE 1=1'
   const params = {}
@@ -129,6 +129,11 @@ function getSuppliers({ page = 1, page_size = 50, search }) {
   if (search) {
     query += ' AND (name LIKE @search OR code LIKE @search)'
     params.search = `%${search}%`
+  }
+
+  if (status) {
+    query += ' AND status = @status'
+    params.status = status
   }
 
   const countQuery = query.replace('SELECT *', 'SELECT COUNT(*) as total')

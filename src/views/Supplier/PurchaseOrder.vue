@@ -301,8 +301,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
-
-const API_BASE = 'http://localhost:8000/api/v1'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
 
@@ -543,10 +542,11 @@ const defaultSuppliers = [
 // 加载已核准供应商
 async function loadApprovedSuppliers() {
   try {
-    const res = await fetch(`${API_BASE}/suppliers?status=approved&page_size=100`)
-    const data = await res.json()
-    if (data?.items && data.items.length > 0) {
-      approvedSuppliers.value = data.items.map(s => ({
+    const result = await dbAPI.getSuppliers({ status: '合格', page_size: 100 })
+    if (!result?.success) throw new Error(result?.error || '获取供应商失败')
+    const items = result?.data?.items || []
+    if (items.length > 0) {
+      approvedSuppliers.value = items.map(s => ({
         id: s.id,
         name: s.name,
         contact: s.legal_rep || '负责人',

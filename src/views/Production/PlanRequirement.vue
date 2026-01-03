@@ -1,5 +1,5 @@
 <template>
-  <div class="plan-requirement">
+  <div class="plan-requirement page-container">
     <!-- 页面标题 -->
     <div class="page-header">
       <h2>生产计划需求</h2>
@@ -83,23 +83,23 @@
         </div>
       </template>
       <el-table :data="planDetails" border style="width: 100%">
-        <el-table-column label="选择产品" min-width="200">
+        <el-table-column label="选择产品" min-width="160">
           <template #default="{ row, $index }">
-            <el-select v-model="row.productId" placeholder="请选择产品" @change="handleProductSelect(row, $index)" filterable style="width: 100%">
+            <el-select v-model="row.productId" placeholder="请选择" @change="handleProductSelect(row, $index)" filterable style="width: 100%">
               <el-option v-for="p in productOptions" :key="p.code" :label="p.name" :value="p.code" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="产品名称" min-width="180" />
-        <el-table-column prop="code" label="产品编码" min-width="100" />
-        <el-table-column prop="attr" label="产品属性" min-width="80" />
-        <el-table-column prop="spec" label="规格型号" min-width="100" />
-        <el-table-column label="计划生产数量" min-width="120">
+        <el-table-column prop="name" label="产品名称" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="code" label="产品编码" min-width="100" show-overflow-tooltip />
+        <el-table-column prop="attr" label="属性" min-width="80" show-overflow-tooltip />
+        <el-table-column prop="spec" label="规格" min-width="100" show-overflow-tooltip />
+        <el-table-column label="计划数量" min-width="110">
           <template #default="{ row }">
             <el-input-number v-model="row.quantity" :min="0" controls-position="right" style="width: 100%" />
           </template>
         </el-table-column>
-        <el-table-column prop="unit" label="生产单位" min-width="70" align="center" />
+        <el-table-column prop="unit" label="单位" min-width="60" align="center" />
         <el-table-column label="获取方式" min-width="100">
           <template #default="{ row }">
             <el-select v-model="row.source" style="width: 100%">
@@ -109,7 +109,7 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="60" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button type="danger" link @click="removeProductRow($index)">
               <el-icon><Delete /></el-icon>
@@ -140,7 +140,6 @@
 
       <!-- 年货节市场预测表 -->
       <div v-show="activeTab === 'forecast'" class="table-section">
-        <div class="section-title">"绿鲜源"年货节市场预测表</div>
         <div class="search-section">
           <el-form :inline="true" :model="forecastSearch">
             <el-form-item label="产品编号">
@@ -156,20 +155,20 @@
           </el-form>
         </div>
         <el-table :data="filteredForecastData" stripe border>
-          <el-table-column prop="code" label="产品编号" min-width="100" />
-          <el-table-column prop="name" label="产品名称" min-width="200" />
+          <el-table-column prop="code" label="产品编号" min-width="100" show-overflow-tooltip />
+          <el-table-column prop="name" label="产品名称" min-width="160" show-overflow-tooltip />
           <el-table-column prop="unit" label="单位" min-width="60" align="center" />
-          <el-table-column prop="t1" label="T+1" min-width="70" align="right" />
-          <el-table-column prop="t2" label="T+2" min-width="70" align="right" />
-          <el-table-column prop="t3" label="T+3" min-width="70" align="right" />
-          <el-table-column prop="t4" label="T+4" min-width="70" align="right" />
-          <el-table-column prop="t5" label="T+5" min-width="70" align="right" />
-          <el-table-column label="BOM结构表" min-width="90" align="center">
+          <el-table-column prop="t1" label="T+1" min-width="80" align="right" />
+          <el-table-column prop="t2" label="T+2" min-width="80" align="right" />
+          <el-table-column prop="t3" label="T+3" min-width="80" align="right" />
+          <el-table-column prop="t4" label="T+4" min-width="80" align="right" />
+          <el-table-column prop="t5" label="T+5" min-width="80" align="right" />
+          <el-table-column label="BOM结构表" min-width="110" align="center" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link @click="showBOMModal(row)"><el-icon><View /></el-icon> 查看</el-button>
             </template>
           </el-table-column>
-          <el-table-column label="库存与物流参数" min-width="110" align="center">
+          <el-table-column label="库存与物流参数" min-width="135" align="center" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link @click="showInventoryModal(row)"><el-icon><View /></el-icon> 查看</el-button>
             </template>
@@ -180,7 +179,6 @@
 
       <!-- 区域市场分布与运力表 -->
       <div v-show="activeTab === 'distribution'" class="table-section">
-        <div class="section-title">区域市场分布与运力表</div>
         <div class="search-section">
           <el-form :inline="true" :model="distributionSearch">
             <el-form-item label="产品编号">
@@ -202,13 +200,13 @@
           </el-form>
         </div>
         <el-table :data="paginatedDistributionData" stripe border>
-          <el-table-column prop="code" label="产品编号" min-width="100" />
-          <el-table-column prop="name" label="产品名称" min-width="200" />
-          <el-table-column prop="destination" label="配送目的地" min-width="100" />
-          <el-table-column prop="weight" label="销售权重预测" min-width="100" align="center" />
-          <el-table-column prop="stock" label="分仓现有成品库存" min-width="120" align="right" />
-          <el-table-column prop="time" label="运输时间" min-width="80" align="center" />
-          <el-table-column prop="cold" label="是否需要冷链" min-width="100" align="center">
+          <el-table-column prop="code" label="产品编号" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="name" label="产品名称" min-width="220" show-overflow-tooltip />
+          <el-table-column prop="destination" label="配送目的地" min-width="150" show-overflow-tooltip />
+          <el-table-column prop="weight" label="销售权重预测" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="stock" label="分仓现有成品库存" min-width="150" show-overflow-tooltip />
+          <el-table-column prop="time" label="运输时间" min-width="100" show-overflow-tooltip />
+          <el-table-column prop="cold" label="是否需要冷链" min-width="120" align="center">
             <template #default="{ row }">
               <el-tag :type="row.cold === '是' ? 'primary' : 'info'" size="small">{{ row.cold }}</el-tag>
             </template>
@@ -227,7 +225,6 @@
 
       <!-- 需求与产能参数表 -->
       <div v-show="activeTab === 'demand'" class="table-section">
-        <div class="section-title">需求与产能参数表</div>
         <div class="search-section">
           <el-form :inline="true">
             <el-form-item label="选择时间">
@@ -238,18 +235,18 @@
           </el-form>
         </div>
         <el-table :data="currentDemandData" stripe border>
-          <el-table-column prop="code" label="编号" min-width="100" />
-          <el-table-column prop="name" label="产品名称" min-width="200" />
-          <el-table-column prop="demand" label="市场总需求" min-width="90" align="right" />
-          <el-table-column prop="unit" label="单位" min-width="60" align="center" />
-          <el-table-column prop="capacity" label="正常产能(8小时工作制)" min-width="150" />
-          <el-table-column prop="speed" label="产线生产速度" min-width="110" />
-          <el-table-column label="成本决策" min-width="80" align="center">
+          <el-table-column prop="code" label="编号" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="name" label="产品名称" min-width="220" show-overflow-tooltip />
+          <el-table-column prop="demand" label="市场总需求" min-width="120" align="right" show-overflow-tooltip />
+          <el-table-column prop="unit" label="单位" min-width="80" align="center" />
+          <el-table-column prop="capacity" label="正常产能(8小时工作制)" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="speed" label="产线生产速度" min-width="150" show-overflow-tooltip />
+          <el-table-column label="成本决策" min-width="100" align="center" fixed="right">
             <template #default>
               <el-button type="primary" link @click="costModalVisible = true"><el-icon><View /></el-icon> 查看</el-button>
             </template>
           </el-table-column>
-          <el-table-column label="物流发运" min-width="80" align="center">
+          <el-table-column label="物流发运" min-width="100" align="center" fixed="right">
             <template #default>
               <el-button type="primary" link @click="logisticsModalVisible = true"><el-icon><View /></el-icon> 查看</el-button>
             </template>
@@ -262,42 +259,42 @@
     <!-- BOM结构表弹窗 -->
     <el-dialog v-model="bomModalVisible" :title="`产品BOM结构表 - ${currentProduct?.name || ''} (${currentProduct?.code || ''})`" width="900px">
       <el-table :data="currentBOMData" stripe border>
-        <el-table-column prop="no" label="序号" width="60" align="center" />
-        <el-table-column prop="name" label="物料名称" min-width="150" />
-        <el-table-column prop="spec" label="规格" min-width="100" />
-        <el-table-column prop="usage" label="单套用量" min-width="80" align="center" />
-        <el-table-column prop="price" label="采购单价" min-width="100" align="right" />
-        <el-table-column prop="capacity" label="产线日最大产能" min-width="120" align="right" />
+        <el-table-column prop="no" label="序号" width="80" align="center" />
+        <el-table-column prop="name" label="物料名称" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="spec" label="规格" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="usage" label="单套用量" min-width="100" />
+        <el-table-column prop="price" label="采购单价" min-width="120" align="right" />
+        <el-table-column prop="capacity" label="产线日最大产能" min-width="150" show-overflow-tooltip />
       </el-table>
     </el-dialog>
 
     <!-- 库存与物流参数弹窗 -->
     <el-dialog v-model="inventoryModalVisible" :title="`库存与物流参数表 - ${currentProduct?.name || ''} (${currentProduct?.code || ''})`" width="950px">
       <el-table :data="currentInventoryData" stripe border>
-        <el-table-column prop="no" label="序号" width="60" align="center" />
-        <el-table-column prop="name" label="物料名称" min-width="150" />
-        <el-table-column prop="current" label="现有库存量" min-width="100" align="right" />
-        <el-table-column prop="inTransit" label="在途库存(T+3日前可到货)" min-width="160" align="right" />
-        <el-table-column prop="safety" label="安全库存" min-width="100" align="right" />
-        <el-table-column prop="leadTime" label="采购/生产提前期" min-width="130" />
+        <el-table-column prop="no" label="序号" width="80" align="center" />
+        <el-table-column prop="name" label="物料名称" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="current" label="现有库存量" min-width="120" align="right" />
+        <el-table-column prop="inTransit" label="在途库存(T+3日前可到货)" min-width="200" align="right" show-overflow-tooltip />
+        <el-table-column prop="safety" label="安全库存" min-width="120" align="right" />
+        <el-table-column prop="leadTime" label="采购/生产提前期" min-width="150" show-overflow-tooltip />
       </el-table>
     </el-dialog>
 
     <!-- 成本决策参数弹窗 -->
     <el-dialog v-model="costModalVisible" title="成本决策参数表" width="700px">
       <el-table :data="costDecisionData" stripe border>
-        <el-table-column prop="option" label="方案选项" min-width="120" />
-        <el-table-column prop="standard" label="成本计算标准" min-width="100" align="center" />
-        <el-table-column prop="note" label="备注" min-width="200" />
+        <el-table-column prop="option" label="方案选项" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="standard" label="成本计算标准" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="note" label="备注" min-width="250" show-overflow-tooltip />
       </el-table>
     </el-dialog>
 
     <!-- 物流发运参数弹窗 -->
     <el-dialog v-model="logisticsModalVisible" title="物流发运参数表" width="700px">
       <el-table :data="logisticsShippingData" stripe border>
-        <el-table-column prop="type" label="客户类型" min-width="120" />
-        <el-table-column prop="quantity" label="订单量" min-width="100" align="center" />
-        <el-table-column prop="requirement" label="运输要求" min-width="250" />
+        <el-table-column prop="type" label="客户类型" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="quantity" label="订单量" min-width="120" align="right" />
+        <el-table-column prop="requirement" label="运输要求" min-width="300" show-overflow-tooltip />
       </el-table>
     </el-dialog>
   </div>
@@ -305,7 +302,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { Search, RefreshLeft, View, Plus, Delete } from '@element-plus/icons-vue'
+import { Search, RefreshLeft, View, Plus, Delete, Document } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
 
 const systemStore = useSystemStore()
@@ -716,8 +713,9 @@ const logisticsShippingData = [
 </script>
 
 <style scoped>
-.plan-requirement {
+.page-container {
   padding: 20px;
+  background-color: #f0f2f5;
 }
 
 .page-header {
@@ -728,17 +726,23 @@ const logisticsShippingData = [
   font-size: 22px;
   font-weight: 500;
   color: #303133;
-  margin: 0 0 8px 0;
+  margin: 0;
 }
 
 .page-header .subtitle {
   font-size: 14px;
-  color: #909399;
-  margin: 0;
+  color: #606266;
+  margin-top: 8px;
 }
 
 .form-card {
   margin-bottom: 20px;
+}
+
+:deep(.el-card) {
+  border-radius: 8px;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
 .card-title-bar {
@@ -787,13 +791,20 @@ const logisticsShippingData = [
   justify-content: space-between;
   align-items: center;
   margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #ebeef5;
 }
 
 .pagination-info {
   font-size: 13px;
-  color: #909399;
+  color: #606266;
   margin-top: 12px;
+}
+
+:deep(.el-card__header) {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+:deep(.el-card__body) {
+  padding: 20px;
 }
 </style>

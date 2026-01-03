@@ -5,35 +5,40 @@
       <div class="nav-header">
         <div class="logo-area">
           <div class="logo-icon">
-            <el-icon :size="18"><Van /></el-icon>
+            <el-icon :size="20"><Van /></el-icon>
           </div>
-          <span class="logo-text">智慧物流与供应链仿真系统</span>
+          <span class="logo-text">智慧物流与供应链仿真平台</span>
         </div>
       </div>
 
       <el-tree
         ref="treeRef"
-        :data="navigationTree"
+        :data="filteredNavigationTree"
         :props="treeProps"
         node-key="id"
         highlight-current
-        :expand-on-click-node="false"
+        accordion
+        :expand-on-click-node="true"
         :default-expanded-keys="defaultExpandedKeys"
         @node-click="handleNodeClick"
+        @node-expand="handleNodeExpand"
         class="nav-tree"
+        icon-class="el-icon-arrow-right"
       >
         <template #default="{ node, data }">
-          <span class="tree-node">
-            <span class="node-dot" :class="{ simulation: data.simulation, project: data.type === 'project', task: data.type === 'task' }"></span>
+          <div class="tree-node-content">
+            <div class="node-indicator" :class="data.type"></div>
             <span class="node-label">{{ node.label }}</span>
-          </span>
+          </div>
         </template>
       </el-tree>
 
       <div class="nav-footer">
         <button class="entry-btn" @click="enterPlatform">
-          进入仿真平台
-          <el-icon><Right /></el-icon>
+          <span class="btn-text">进入仿真平台</span>
+          <div class="btn-icon">
+            <el-icon><Right /></el-icon>
+          </div>
         </button>
       </div>
     </aside>
@@ -67,7 +72,7 @@
 
       <!-- 项目文档视图 -->
       <div v-else class="doc-view">
-        <div :id="currentProject.id" class="project-section">
+        <div class="project-section">
           <div class="project-card">
             <div class="project-icon">
               <el-icon :size="24"><Notebook /></el-icon>
@@ -88,7 +93,7 @@
             v-show="taskIndex === activeTaskIndex"
             class="task-slide"
           >
-            <div :id="task.id" class="task-section">
+            <div class="task-section">
               <div class="task-header">
                 <span class="task-number">{{ String(taskIndex + 1).padStart(2, '0') }}</span>
                 <div class="task-info">
@@ -157,6 +162,7 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
+import { Van, Right, Notebook, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import { navigationTree, activityRouteMap } from '@/data/homeNavigation.js'
 
 const router = useRouter()
@@ -170,9 +176,21 @@ const treeProps = {
   label: 'label'
 }
 
+// 过滤导航树，只保留 Project 和 Task 层级
+// Project 节点保留，Task 节点保留但清空其 children (Activity)
+const filteredNavigationTree = computed(() => {
+  return navigationTree.map(project => ({
+    ...project,
+    children: project.children?.map(task => ({
+      ...task,
+      children: [] // 清空 Task 的 children，即不显示 Activity
+    }))
+  }))
+})
+
 const defaultExpandedKeys = computed(() => {
-  if (navigationTree.length > 0) {
-    return [navigationTree[0].id]
+  if (filteredNavigationTree.value.length > 0) {
+    return [filteredNavigationTree.value[0].id]
   }
   return []
 })
@@ -202,6 +220,21 @@ const findProjectByNode = (nodeId) => {
   return null
 }
 
+// 处理节点展开事件：自动选中第一个任务
+const handleNodeExpand = (data) => {
+  if (data.type === 'project' && data.children && data.children.length > 0) {
+    // 自动选中第一个任务
+    const firstTask = data.children[0]
+    nextTick(() => {
+      if (treeRef.value) {
+        treeRef.value.setCurrentKey(firstTask.id)
+        // 触发选中逻辑
+        handleNodeClick(firstTask)
+      }
+    })
+  }
+}
+
 const handleNodeClick = async (data) => {
   const project = findProjectByNode(data.id)
   if (!project) return
@@ -210,39 +243,49 @@ const handleNodeClick = async (data) => {
   if (!currentProject.value || currentProject.value.id !== project.id) {
     currentProject.value = project
     activeTaskIndex.value = 0
+    
+    // 切换项目时，滚动条复位
+    if (detailPanelRef.value) {
+      detailPanelRef.value.scrollTop = 0
+    }
+    
     await nextTick()
   }
 
   // 根据节点类型处理
   if (data.type === 'project') {
-    // 点击项目：滚动到项目卡片
-    const element = document.getElementById(data.id)
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // 点击项目：不进行滚动跳转，只是确保选中状态
+    // 如果项目被折叠，el-tree 会自动展开，触发 handleNodeExpand 自动选任务
+    // 如果项目已展开，点击项目标题也尝试选中第一个任务
+    if (data.children && data.children.length > 0) {
+       // 选中第一个任务
+       // 更新 activeTaskIndex
+       activeTaskIndex.value = 0
+       const firstTask = data.children[0]
+       // 如果需要，稍微延迟更新 tree 的选中状态
+       nextTick(() => {
+         if(treeRef.value) treeRef.value.setCurrentKey(firstTask.id)
+       })
     }
+
   } else if (data.type === 'task') {
     // 点击任务：切换到对应任务
     const taskIndex = currentProject.value.children?.findIndex(t => t.id === data.id)
     if (taskIndex >= 0) {
       activeTaskIndex.value = taskIndex
-    }
-  } else if (data.type === 'activity') {
-    // 点击活动：先切换到所属任务，再滚动到活动
-    const parentTaskIndex = currentProject.value.children?.findIndex(
-      task => task.children?.some(a => a.id === data.id)
-    )
-    if (parentTaskIndex >= 0) {
-      activeTaskIndex.value = parentTaskIndex
-      await nextTick()
-      const element = document.getElementById(data.id)
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      }
+      // 切换任务也不需要整页滚动，因为是在轮播里切换
     }
   }
 }
 
 const enterPlatform = () => {
+  if (currentProject.value) {
+     const firstSimActivity = currentProject.value.children?.[0]?.children?.find(a => a.simulation);
+     if (firstSimActivity) {
+       jumpToSimulation(firstSimActivity);
+       return;
+     }
+  }
   router.push('/data-center/sales')
 }
 
@@ -262,131 +305,231 @@ const jumpToSimulation = (activity) => {
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  background: #0f0f0f;
+  background: #f8fafc;
 }
 
-/* 左侧导航 */
+/* 左侧导航面板 */
 .nav-panel {
-  width: 280px;
-  min-width: 280px;
-  background: #0f0f0f;
+  width: 320px;
+  min-width: 320px;
+  background: #1e1e24; /* 深色背景 */
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #1f1f1f;
+  border-right: 1px solid rgba(255,255,255,0.05);
+  box-shadow: 4px 0 24px rgba(0,0,0,0.2);
+  z-index: 10;
+  position: relative;
 }
 
+/* 顶部Logo区域 */
 .nav-header {
-  padding: 20px 16px;
+  padding: 16px 20px 0; /* 减少底部 padding */
+  margin-bottom: 8px;
 }
 
 .logo-area {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.05);
+  border-radius: 12px;
 }
 
 .logo-icon {
-  width: 32px;
-  height: 32px;
-  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
 }
 
 .logo-text {
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  letter-spacing: -0.3px;
+  font-size: 16px;
+  font-weight: 700;
+  color: rgba(255,255,255,0.95);
+  letter-spacing: 0.5px;
+  white-space: nowrap; /* 不换行 */
 }
 
+/* 树形导航 */
 .nav-tree {
   flex: 1;
   overflow-y: auto;
-  padding: 0 8px;
+  padding: 0 16px;
   background: transparent;
-  --el-tree-node-hover-bg-color: rgba(255, 255, 255, 0.05);
-  --el-tree-text-color: rgba(255, 255, 255, 0.7);
+  --el-tree-node-hover-bg-color: rgba(255, 255, 255, 0.04);
+  --el-tree-text-color: rgba(255, 255, 255, 0.65);
   --el-tree-expand-icon-color: rgba(255, 255, 255, 0.3);
 }
 
 .nav-tree :deep(.el-tree-node__content) {
-  height: 32px;
-  border-radius: 6px;
-  margin-bottom: 1px;
+  height: 52px; /* 增加高度 */
+  border-radius: 8px;
+  margin-bottom: 8px; /* 增加间距 */
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.nav-tree :deep(.el-tree-node__content:hover) {
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .nav-tree :deep(.el-tree-node.is-current > .el-tree-node__content) {
-  background: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.15), rgba(59, 130, 246, 0.05));
+  border-color: rgba(59, 130, 246, 0.3);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.1);
 }
 
-.tree-node {
+.nav-tree :deep(.el-tree-node.is-current .node-label) {
+  color: #fff;
+  font-weight: 600;
+}
+
+.nav-tree :deep(.el-tree-node__expand-icon) {
+  font-size: 14px;
+  padding: 6px;
+}
+
+.nav-tree :deep(.el-tree-node__expand-icon.is-leaf) {
+  color: transparent;
+}
+
+.tree-node-content {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: 10px;
+  font-size: 14px;
+  width: 100%;
+  overflow: hidden;
 }
 
-.node-dot {
+.node-indicator {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255,255,255,0.2);
+  transition: all 0.3s ease;
+  flex-shrink: 0;
 }
 
-.node-dot.project {
-  background: #3b82f6;
+/* 激活状态下的指示点 */
+.nav-tree :deep(.el-tree-node.is-current .node-indicator) {
+  transform: scale(1.2);
 }
 
-.node-dot.task {
-  background: #22c55e;
+.node-indicator.project {
+  background: #3b82f6; /* 蓝色 */
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.4);
 }
 
-.node-dot.simulation {
-  background: #f59e0b;
+.node-indicator.task {
+  background: #a8a29e; /* 灰色 */
+}
+
+/* 任务激活时变色 */
+.nav-tree :deep(.el-tree-node.is-current .node-indicator.task) {
+  background: #22c55e; /* 绿色 */
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.4);
 }
 
 .node-label {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: 'Inter', system-ui, sans-serif;
+  letter-spacing: 0.2px;
 }
 
+/* 底部按钮 */
 .nav-footer {
-  padding: 16px;
-  border-top: 1px solid #1f1f1f;
+  padding: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(0,0,0,0.1);
 }
 
 .entry-btn {
   width: 100%;
-  height: 40px;
-  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  height: 48px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   border: none;
-  border-radius: 8px;
+  border-radius: 12px;
   color: #fff;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: opacity 0.2s, transform 0.2s;
+  justify-content: space-between;
+  padding: 0 20px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  position: relative;
+  overflow: hidden;
+}
+
+.entry-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to right, transparent, rgba(255,255,255,0.2), transparent);
+  transform: translateX(-100%);
+  transition: transform 0.5s;
 }
 
 .entry-btn:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
 }
 
-/* 右侧内容区 */
+.entry-btn:hover::after {
+  transform: translateX(100%);
+}
+
+.entry-btn:active {
+  transform: translateY(0);
+}
+
+.btn-icon {
+  width: 24px;
+  height: 24px;
+  background: rgba(255,255,255,0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+/* 滚动条美化 */
+.nav-tree::-webkit-scrollbar {
+  width: 4px;
+}
+
+.nav-tree::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+}
+
+.nav-tree::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 右侧内容区适配 */
 .detail-panel {
   flex: 1;
   overflow-y: auto;
   background: #fff;
+  position: relative;
 }
 
 /* 欢迎页 */
@@ -461,19 +604,23 @@ const jumpToSimulation = (activity) => {
 
 /* 文档视图 */
 .doc-view {
-  padding: 48px 64px 80px;
+  padding: 32px 48px; /* 减少内边距 */
   max-width: 1080px;
   margin: 0 auto;
+  height: 100%; /* 占满高度 */
+  display: flex;
+  flex-direction: column;
 }
 
 .project-section {
-  margin-bottom: 48px;
+  margin-bottom: 32px; /* 减少间距 */
+  flex-shrink: 0; /* 防止被压缩 */
 }
 
 .project-card {
   display: flex;
   gap: 20px;
-  padding: 28px;
+  padding: 24px; /* 减少内边距 */
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
   border-radius: 14px;
   border: 1px solid #e2e8f0;
@@ -500,13 +647,13 @@ const jumpToSimulation = (activity) => {
   font-size: 24px;
   font-weight: 700;
   color: #0f172a;
-  margin: 0 0 12px;
+  margin: 0 0 8px; /* 减少间距 */
   letter-spacing: -0.3px;
 }
 
 .project-desc {
-  font-size: 15px;
-  line-height: 1.75;
+  font-size: 14px; /* 稍微减小字体 */
+  line-height: 1.6;
   color: #475569;
   margin: 0;
 }
@@ -646,14 +793,20 @@ const jumpToSimulation = (activity) => {
 /* 任务轮播样式 */
 .task-carousel-wrapper {
   position: relative;
+  flex: 1; /* 占据剩余空间 */
+  display: flex;
+  flex-direction: column;
 }
 
 .task-slide {
   /* 任务内容容器 */
+  flex: 1; /* 让内容区也尝试占满 */
 }
 
 /* 自定义分页指示器 */
 .carousel-pagination {
+  margin-top: auto; /* 推到底部 */
+  padding-top: 32px;
   display: flex;
   align-items: center;
   justify-content: center;

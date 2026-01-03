@@ -428,6 +428,10 @@ const goHome = () => {
   flex-shrink: 0;
 }
 
+.sidebar.collapsed .sidebar-footer {
+  display: none;
+}
+
 .sidebar-footer .home-btn {
   width: 100%;
   height: 40px;

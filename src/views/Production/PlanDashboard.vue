@@ -1,5 +1,5 @@
 <template>
-  <div class="plan-dashboard">
+  <div class="plan-dashboard page-container">
     <!-- 页面标题 -->
     <div class="page-header">
       <h2>生产计划看板</h2>
@@ -38,44 +38,36 @@
       </el-card>
 
       <!-- 统计卡片 -->
-      <el-row :gutter="16" class="stat-cards">
-        <el-col :span="6">
-          <el-card class="stat-card">
+      <div class="plan-stat-cards">
+        <el-card class="stat-card">
             <div class="stat-content">
               <div class="stat-value primary">{{ stats.totalPlans }}</div>
               <div class="stat-label">计划总数</div>
             </div>
             <el-icon :size="40" class="stat-icon primary"><Document /></el-icon>
           </el-card>
-        </el-col>
-        <el-col :span="6">
-          <el-card class="stat-card">
+        <el-card class="stat-card">
             <div class="stat-content">
               <div class="stat-value warning">{{ stats.inProgress }}</div>
               <div class="stat-label">进行中</div>
             </div>
             <el-icon :size="40" class="stat-icon warning"><Loading /></el-icon>
           </el-card>
-        </el-col>
-        <el-col :span="6">
-          <el-card class="stat-card">
+        <el-card class="stat-card">
             <div class="stat-content">
               <div class="stat-value success">{{ stats.completed }}</div>
               <div class="stat-label">已完成</div>
             </div>
             <el-icon :size="40" class="stat-icon success"><CircleCheckFilled /></el-icon>
           </el-card>
-        </el-col>
-        <el-col :span="6">
-          <el-card class="stat-card">
+        <el-card class="stat-card">
             <div class="stat-content">
               <div class="stat-value danger">{{ stats.delayed }}</div>
               <div class="stat-label">异常/延误</div>
             </div>
             <el-icon :size="40" class="stat-icon danger"><WarningFilled /></el-icon>
           </el-card>
-        </el-col>
-      </el-row>
+      </div>
 
       <!-- 生产计划趋势图 -->
       <el-card class="chart-card">
@@ -94,19 +86,19 @@
           </div>
         </template>
         <el-table :data="paginatedDetailData" stripe border style="width: 100%">
-          <el-table-column prop="planNo" label="计划编号" min-width="130" />
-          <el-table-column prop="productCode" label="产品编号" min-width="100" />
-          <el-table-column prop="productName" label="产品名称" min-width="180" />
+          <el-table-column prop="planNo" label="计划编号" min-width="150" show-overflow-tooltip />
+          <el-table-column prop="productCode" label="产品编号" min-width="100" show-overflow-tooltip />
+          <el-table-column prop="productName" label="产品名称" min-width="160" show-overflow-tooltip />
           <el-table-column prop="planQty" label="计划数量" min-width="90" align="right" />
           <el-table-column prop="actualQty" label="实际数量" min-width="90" align="right" />
           <el-table-column label="完成率" min-width="120">
             <template #default="{ row }">
-              <el-progress :percentage="row.rate" :stroke-width="8" :status="getProgressStatus(row.rate)" />
+              <el-progress :percentage="row.rate" :stroke-width="12" :status="getProgressStatus(row.rate)" />
             </template>
           </el-table-column>
-          <el-table-column prop="startDate" label="计划开始" min-width="100" />
-          <el-table-column prop="endDate" label="计划结束" min-width="100" />
-          <el-table-column label="状态" min-width="90" align="center">
+          <el-table-column prop="startDate" label="计划开始" min-width="110" align="center" />
+          <el-table-column prop="endDate" label="计划结束" min-width="110" align="center" />
+          <el-table-column label="状态" min-width="80" align="center">
             <template #default="{ row }">
               <el-tag :type="getStatusType(row.status)" size="small">{{ row.status }}</el-tag>
             </template>
@@ -124,11 +116,11 @@
           <span class="card-title-bar">生产状态监控表</span>
         </template>
         <el-table :data="monitorData" stripe border style="width: 100%">
-          <el-table-column prop="productCode" label="产品编号" min-width="100" />
-          <el-table-column prop="productName" label="产品名称" min-width="180" />
+          <el-table-column prop="productCode" label="产品编号" min-width="100" show-overflow-tooltip />
+          <el-table-column prop="productName" label="产品名称" min-width="160" show-overflow-tooltip />
           <el-table-column prop="planQty" label="计划产量" min-width="90" align="right" />
           <el-table-column prop="actualQty" label="实际产量" min-width="90" align="right" />
-          <el-table-column label="偏差率" min-width="100" align="center">
+          <el-table-column label="偏差率" min-width="90" align="right">
             <template #default="{ row }">
               <span :class="getDeviationClass(row.deviation)">{{ row.deviation }}</span>
             </template>
@@ -138,8 +130,8 @@
               <el-tag :type="row.alertType" size="small">{{ row.alertText }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="abnormal" label="异常信息" min-width="200" />
-          <el-table-column label="决策建议" min-width="150">
+          <el-table-column prop="abnormal" label="异常信息" min-width="160" show-overflow-tooltip />
+          <el-table-column label="决策建议" min-width="100" align="center" fixed="right">
             <template #default="{ row }">
               <el-button v-if="row.hasDecision" type="primary" link @click="showDecision(row)">
                 <el-icon><View /></el-icon> 查看
@@ -173,13 +165,13 @@
           </el-form>
         </div>
         <el-table :data="paginatedThresholdData" stripe border style="width: 100%">
-          <el-table-column prop="productCode" label="产品编号" min-width="100" />
-          <el-table-column prop="productName" label="产品名称" min-width="180" />
-          <el-table-column prop="dailyConsume" label="日均消耗量" min-width="100" align="right" />
-          <el-table-column prop="safetyStock" label="安全库存" min-width="90" align="right" />
-          <el-table-column prop="leadTime" label="采购提前期(天)" min-width="110" align="center" />
-          <el-table-column prop="transitTime" label="运输时间(天)" min-width="100" align="center" />
-          <el-table-column label="操作" min-width="80" align="center">
+          <el-table-column prop="productCode" label="产品编号" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="productName" label="产品名称" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="dailyConsume" label="日均消耗量" min-width="110" align="right" />
+          <el-table-column prop="safetyStock" label="安全库存" min-width="100" align="right" />
+          <el-table-column prop="leadTime" label="采购提前期(天)" min-width="130" align="right" />
+          <el-table-column prop="transitTime" label="运输时间(天)" min-width="120" align="right" />
+          <el-table-column label="操作" min-width="100" align="center" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link @click="editThreshold(row)"><el-icon><Edit /></el-icon> 编辑</el-button>
             </template>
@@ -267,7 +259,7 @@
     <el-dialog v-model="decisionDialogVisible" title="动态调整决策表" width="800px">
       <el-table :data="decisionData" border>
         <el-table-column prop="strategy" label="策略选项" min-width="180" />
-        <el-table-column prop="cost" label="成本" min-width="140" align="center" />
+        <el-table-column prop="cost" label="成本" min-width="140" />
         <el-table-column prop="result" label="时效/后果" min-width="300" />
       </el-table>
     </el-dialog>
@@ -457,8 +449,9 @@ const exportAlertReport = (type) => { ElMessage.info(`导出${type.toUpperCase()
 </script>
 
 <style scoped>
-.plan-dashboard {
+.page-container {
   padding: 20px;
+  background-color: #f0f2f5;
 }
 
 .page-header {
@@ -469,35 +462,40 @@ const exportAlertReport = (type) => { ElMessage.info(`导出${type.toUpperCase()
   font-size: 22px;
   font-weight: 500;
   color: #303133;
-  margin: 0 0 8px 0;
+  margin: 0;
 }
 
 .page-header .subtitle {
   font-size: 14px;
-  color: #909399;
-  margin: 0;
+  color: #606266;
+  margin-top: 8px;
 }
 
 .tab-buttons {
-  margin-bottom: 16px;
+  margin-bottom: 20px;
   display: flex;
   gap: 12px;
 }
 
 .filter-card {
-  margin-bottom: 16px;
-}
-
-.filter-card :deep(.el-card__body) {
-  padding: 16px;
+  margin-bottom: 20px;
 }
 
 .filter-card :deep(.el-form-item) {
   margin-bottom: 0;
 }
 
-.stat-cards {
-  margin-bottom: 16px;
+:deep(.el-card) {
+  border-radius: 8px;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.plan-stat-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin-bottom: 20px;
 }
 
 .stat-card {
@@ -530,7 +528,7 @@ const exportAlertReport = (type) => { ElMessage.info(`导出${type.toUpperCase()
 
 .stat-label {
   font-size: 14px;
-  color: #909399;
+  color: #606266;
 }
 
 .stat-icon {
@@ -577,13 +575,11 @@ const exportAlertReport = (type) => { ElMessage.info(`导出${type.toUpperCase()
   justify-content: space-between;
   align-items: center;
   margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #ebeef5;
 }
 
 .pagination-info {
   font-size: 13px;
-  color: #909399;
+  color: #606266;
 }
 
 .text-danger {
@@ -594,5 +590,14 @@ const exportAlertReport = (type) => { ElMessage.info(`导出${type.toUpperCase()
 .text-warning {
   color: #e6a23c;
   font-weight: 500;
+}
+
+:deep(.el-card__header) {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+:deep(.el-card__body) {
+  padding: 20px;
 }
 </style>

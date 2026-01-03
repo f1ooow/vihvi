@@ -1,5 +1,5 @@
 <template>
-  <div class="plan-formulation">
+  <div class="plan-formulation page-container">
     <!-- 页面标题 -->
     <div class="page-header">
       <h2>生产计划制定</h2>
@@ -71,7 +71,7 @@
       </template>
       <el-table :data="purchaseData" border style="width: 100%">
         <el-table-column type="index" label="序号" width="60" align="center" />
-        <el-table-column label="物料名称" min-width="180">
+        <el-table-column label="物料名称" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">
             <el-select v-model="row.materialName" placeholder="请选择物料" filterable style="width: 100%">
               <el-option-group v-for="group in materialGroups" :key="group.label" :label="group.label">
@@ -80,7 +80,7 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="规格" min-width="100">
+        <el-table-column label="规格" min-width="100" show-overflow-tooltip>
           <template #default="{ row }"><el-input v-model="row.spec" placeholder="规格" /></template>
         </el-table-column>
         <el-table-column label="BOM用量" min-width="90">
@@ -89,16 +89,16 @@
         <el-table-column label="净需求" min-width="90">
           <template #default="{ row }"><el-input-number v-model="row.netDemand" :min="0" controls-position="right" style="width: 100%" /></template>
         </el-table-column>
-        <el-table-column label="提前期(天)" min-width="90">
+        <el-table-column label="提前期(天)" min-width="95">
           <template #default="{ row }"><el-input-number v-model="row.leadTime" :min="0" controls-position="right" style="width: 100%" /></template>
         </el-table-column>
-        <el-table-column label="下单时间" min-width="140">
+        <el-table-column label="下单时间" min-width="135">
           <template #default="{ row }"><el-date-picker v-model="row.orderTime" type="date" placeholder="选择日期" style="width: 100%" /></template>
         </el-table-column>
-        <el-table-column label="备注" min-width="120">
+        <el-table-column label="备注" min-width="120" show-overflow-tooltip>
           <template #default="{ row }"><el-input v-model="row.remark" placeholder="备注" /></template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="70" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button type="danger" link @click="removePurchaseRow($index)"><el-icon><Delete /></el-icon></el-button>
           </template>
@@ -119,10 +119,10 @@
       </template>
       <el-table :data="productionData" border style="width: 100%">
         <el-table-column type="index" label="序号" width="60" align="center" />
-        <el-table-column label="时间" min-width="140">
+        <el-table-column label="时间" min-width="135">
           <template #default="{ row }"><el-date-picker v-model="row.date" type="date" placeholder="选择日期" style="width: 100%" /></template>
         </el-table-column>
-        <el-table-column label="班次类型" min-width="140">
+        <el-table-column label="班次类型" min-width="130">
           <template #default="{ row }">
             <el-select v-model="row.shiftType" placeholder="请选择" style="width: 100%">
               <el-option label="正常班(8小时)" value="正常班(8小时)" />
@@ -135,11 +135,11 @@
         <el-table-column label="计划产量(份)" min-width="110">
           <template #default="{ row }"><el-input-number v-model="row.planQty" :min="0" controls-position="right" style="width: 100%" @change="updateCumulativeProduction" /></template>
         </el-table-column>
-        <el-table-column prop="cumulativeQty" label="累计产量(份)" min-width="110" align="right" />
-        <el-table-column label="配套资源要求" min-width="200">
+        <el-table-column prop="cumulativeQty" label="累计产量(份)" min-width="110" show-overflow-tooltip />
+        <el-table-column label="配套资源要求" min-width="180" show-overflow-tooltip>
           <template #default="{ row }"><el-input v-model="row.resources" placeholder="如：人员、设备等" /></template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="70" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button type="danger" link @click="removeProductionRow($index)"><el-icon><Delete /></el-icon></el-button>
           </template>
@@ -160,7 +160,7 @@
       </template>
       <el-table :data="distributionData" border style="width: 100%">
         <el-table-column type="index" label="序号" width="60" align="center" />
-        <el-table-column label="目标区域" min-width="140">
+        <el-table-column label="目标区域" min-width="120" show-overflow-tooltip>
           <template #default="{ row }">
             <el-select v-model="row.targetArea" placeholder="请选择" style="width: 100%">
               <el-option v-for="area in areaOptions" :key="area" :label="area" :value="area" />
@@ -170,10 +170,10 @@
         <el-table-column label="分配数量(份)" min-width="110">
           <template #default="{ row }"><el-input-number v-model="row.allocQty" :min="0" controls-position="right" style="width: 100%" /></template>
         </el-table-column>
-        <el-table-column label="发运时间" min-width="180">
+        <el-table-column label="发运时间" min-width="170">
           <template #default="{ row }"><el-date-picker v-model="row.shipTime" type="datetime" placeholder="选择时间" style="width: 100%" /></template>
         </el-table-column>
-        <el-table-column label="运输方式" min-width="140">
+        <el-table-column label="运输方式" min-width="130" show-overflow-tooltip>
           <template #default="{ row }">
             <el-select v-model="row.transportMode" placeholder="请选择" style="width: 100%">
               <el-option label="4.2米冷链专车" value="4.2米冷链专车" />
@@ -183,7 +183,7 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="70" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button type="danger" link @click="removeDistributionRow($index)"><el-icon><Delete /></el-icon></el-button>
           </template>
@@ -204,17 +204,17 @@
         </div>
       </template>
       <el-table :data="paginatedReportData" stripe border style="width: 100%">
-        <el-table-column prop="planNo" label="计划编号" min-width="140" />
-        <el-table-column prop="planName" label="计划名称" min-width="180" />
-        <el-table-column prop="productName" label="产品名称" min-width="180" />
-        <el-table-column prop="manager" label="计划负责人" min-width="100" />
-        <el-table-column prop="createTime" label="创建时间" min-width="150" />
-        <el-table-column label="状态" min-width="90" align="center">
+        <el-table-column prop="planNo" label="计划编号" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="planName" label="计划名称" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="productName" label="产品名称" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="manager" label="计划负责人" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="createTime" label="创建时间" min-width="160" show-overflow-tooltip />
+        <el-table-column label="状态" min-width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small">{{ row.status }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" min-width="160" align="center">
+        <el-table-column label="操作" min-width="180" align="center" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="viewReport(row)"><el-icon><View /></el-icon> 查看</el-button>
             <el-button type="warning" link @click="editReport(row)"><el-icon><Edit /></el-icon> 编辑</el-button>
@@ -469,8 +469,9 @@ const exportReports = () => {
 </script>
 
 <style scoped>
-.plan-formulation {
+.page-container {
   padding: 20px;
+  background-color: #f0f2f5;
 }
 
 .page-header {
@@ -481,17 +482,23 @@ const exportReports = () => {
   font-size: 22px;
   font-weight: 500;
   color: #303133;
-  margin: 0 0 8px 0;
+  margin: 0;
 }
 
 .page-header .subtitle {
   font-size: 14px;
-  color: #909399;
-  margin: 0;
+  color: #606266;
+  margin-top: 8px;
 }
 
 .form-card {
   margin-bottom: 20px;
+}
+
+:deep(.el-card) {
+  border-radius: 8px;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
 .card-title-bar {
@@ -517,9 +524,7 @@ const exportReports = () => {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  padding: 16px 0 0;
   margin-top: 16px;
-  border-top: 1px solid #ebeef5;
 }
 
 .pagination-section {
@@ -527,23 +532,30 @@ const exportReports = () => {
   justify-content: space-between;
   align-items: center;
   margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #ebeef5;
 }
 
 .pagination-info {
   font-size: 13px;
-  color: #909399;
+  color: #606266;
 }
 
 .empty-state {
   text-align: center;
-  padding: 40px 20px;
-  color: #909399;
+  padding: 60px 20px;
+  color: #a8abb2;
 }
 
 .empty-state p {
   margin-top: 12px;
   font-size: 14px;
+}
+
+:deep(.el-card__header) {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+:deep(.el-card__body) {
+  padding: 20px;
 }
 </style>

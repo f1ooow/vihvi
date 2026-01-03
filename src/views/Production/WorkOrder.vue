@@ -1,5 +1,5 @@
 <template>
-  <div class="work-order">
+  <div class="work-order page-container">
     <!-- 页面标题 -->
     <div class="page-header">
       <h2>填写生产工单</h2>
@@ -140,18 +140,18 @@
       <el-alert title="提示：根据生产数量和BOM配方自动计算物料需求。请确认物料库存充足，如有不足请及时采购。" type="info" :closable="false" show-icon style="margin-bottom: 12px" />
       <el-table :data="materialData" border style="width: 100%">
         <el-table-column type="index" label="序号" width="60" align="center" />
-        <el-table-column label="物料名称" min-width="160">
+        <el-table-column label="物料名称" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             <el-select v-model="row.materialName" placeholder="请选择物料" filterable style="width: 100%" @change="onMaterialSelect(row)">
               <el-option v-for="m in materialOptions" :key="m.name" :label="m.name" :value="m.name" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column prop="spec" label="规格" min-width="100" />
-        <el-table-column prop="unitQty" label="单位用量" min-width="80" align="center" />
-        <el-table-column prop="productionQty" label="生产数量" min-width="80" align="center" />
-        <el-table-column prop="totalNeed" label="总需求量" min-width="90" align="right" />
-        <el-table-column label="当前库存" min-width="90">
+        <el-table-column prop="spec" label="规格" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="unitQty" label="单位用量" min-width="90" align="right" />
+        <el-table-column prop="productionQty" label="生产数量" min-width="90" align="right" />
+        <el-table-column prop="totalNeed" label="总需求量" min-width="100" align="right" />
+        <el-table-column label="当前库存" min-width="110" align="right">
           <template #default="{ row }"><el-input-number v-model="row.stock" :min="0" size="small" controls-position="right" style="width: 100%" @change="calculateShortage(row)" /></template>
         </el-table-column>
         <el-table-column prop="shortage" label="缺料数量" min-width="90" align="right">
@@ -159,12 +159,12 @@
             <span :class="{ 'text-danger': row.shortage > 0 }">{{ row.shortage }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="物料状态" min-width="90" align="center">
+        <el-table-column label="物料状态" min-width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.shortage > 0 ? 'danger' : 'success'" size="small">{{ row.shortage > 0 ? '缺料' : '充足' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="70" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button type="danger" link @click="removeMaterialRow($index)"><el-icon><Delete /></el-icon></el-button>
           </template>
@@ -181,28 +181,28 @@
         </div>
       </template>
       <el-table :data="processData" border style="width: 100%">
-        <el-table-column prop="stepNo" label="工序号" width="70" align="center" />
-        <el-table-column label="工序名称" min-width="150">
+        <el-table-column prop="stepNo" label="工序号" width="80" align="center" />
+        <el-table-column label="工序名称" min-width="160" show-overflow-tooltip>
           <template #default="{ row }">
             <el-select v-model="row.processName" placeholder="请选择工序" style="width: 100%">
               <el-option v-for="p in processOptions" :key="p" :label="p" :value="p" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="工作中心" min-width="130">
+        <el-table-column label="工作中心" min-width="140" show-overflow-tooltip>
           <template #default="{ row }">
             <el-select v-model="row.workCenter" placeholder="请选择" style="width: 100%">
               <el-option v-for="c in workCenterOptions" :key="c" :label="c" :value="c" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="标准工时(分)" min-width="100">
+        <el-table-column label="标准工时(分)" min-width="120" align="right">
           <template #default="{ row }"><el-input-number v-model="row.standardTime" :min="0" size="small" controls-position="right" style="width: 100%" /></template>
         </el-table-column>
-        <el-table-column label="实际工时(分)" min-width="100">
+        <el-table-column label="实际工时(分)" min-width="120" align="right">
           <template #default="{ row }"><el-input-number v-model="row.actualTime" :min="0" size="small" controls-position="right" style="width: 100%" /></template>
         </el-table-column>
-        <el-table-column label="工序状态" min-width="100">
+        <el-table-column label="工序状态" min-width="120">
           <template #default="{ row }">
             <el-select v-model="row.status" style="width: 100%">
               <el-option label="未开始" value="未开始" />
@@ -212,13 +212,13 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="负责人" min-width="100">
+        <el-table-column label="负责人" min-width="120">
           <template #default="{ row }"><el-input v-model="row.manager" placeholder="负责人" /></template>
         </el-table-column>
-        <el-table-column label="备注" min-width="120">
+        <el-table-column label="备注" min-width="150" show-overflow-tooltip>
           <template #default="{ row }"><el-input v-model="row.remark" placeholder="备注" /></template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="70" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button type="danger" link @click="removeProcessRow($index)"><el-icon><Delete /></el-icon></el-button>
           </template>
@@ -236,13 +236,13 @@
       </template>
       <el-table :data="qualityData" border style="width: 100%">
         <el-table-column type="index" label="序号" width="60" align="center" />
-        <el-table-column label="检验项目" min-width="140">
+        <el-table-column label="检验项目" min-width="160" show-overflow-tooltip>
           <template #default="{ row }"><el-input v-model="row.item" placeholder="如：重量检验" /></template>
         </el-table-column>
-        <el-table-column label="检验标准" min-width="140">
+        <el-table-column label="检验标准" min-width="180" show-overflow-tooltip>
           <template #default="{ row }"><el-input v-model="row.standard" placeholder="如：误差±5g" /></template>
         </el-table-column>
-        <el-table-column label="检验方法" min-width="100">
+        <el-table-column label="检验方法" min-width="120">
           <template #default="{ row }">
             <el-select v-model="row.method" placeholder="请选择" style="width: 100%">
               <el-option label="全检" value="全检" />
@@ -251,7 +251,7 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="检验结果" min-width="100">
+        <el-table-column label="检验结果" min-width="120">
           <template #default="{ row }">
             <el-select v-model="row.result" placeholder="待检验" style="width: 100%">
               <el-option label="待检验" value="" />
@@ -260,13 +260,13 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="检验人" min-width="100">
+        <el-table-column label="检验人" min-width="120">
           <template #default="{ row }"><el-input v-model="row.inspector" placeholder="检验人姓名" /></template>
         </el-table-column>
-        <el-table-column label="备注" min-width="120">
+        <el-table-column label="备注" min-width="150" show-overflow-tooltip>
           <template #default="{ row }"><el-input v-model="row.remark" placeholder="备注" /></template>
         </el-table-column>
-        <el-table-column label="操作" width="70" align="center">
+        <el-table-column label="操作" width="70" align="center" fixed="right">
           <template #default="{ $index }">
             <el-button type="danger" link @click="removeQualityRow($index)"><el-icon><Delete /></el-icon></el-button>
           </template>
@@ -297,13 +297,13 @@
         </div>
       </template>
       <el-table :data="paginatedWorkOrders" stripe border style="width: 100%">
-        <el-table-column prop="orderNo" label="工单编号" min-width="130" />
-        <el-table-column prop="planNo" label="生产计划" min-width="130" />
-        <el-table-column prop="productName" label="产品名称" min-width="180" />
-        <el-table-column prop="quantity" label="生产数量" min-width="90" align="right" />
-        <el-table-column prop="completed" label="完成数量" min-width="90" align="right" />
-        <el-table-column prop="team" label="生产班组" min-width="90" />
-        <el-table-column prop="createTime" label="创建时间" min-width="150" />
+        <el-table-column prop="orderNo" label="工单编号" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="planNo" label="生产计划" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="productName" label="产品名称" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="quantity" label="生产数量" min-width="85" align="right" />
+        <el-table-column prop="completed" label="完成数量" min-width="85" align="right" />
+        <el-table-column prop="team" label="生产班组" min-width="100" show-overflow-tooltip />
+        <el-table-column prop="createTime" label="创建时间" min-width="140" show-overflow-tooltip />
         <el-table-column label="状态" min-width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small">{{ row.status }}</el-tag>
@@ -311,10 +311,10 @@
         </el-table-column>
         <el-table-column label="完成进度" min-width="100">
           <template #default="{ row }">
-            <el-progress :percentage="getProgress(row)" :stroke-width="6" />
+            <el-progress :percentage="getProgress(row)" :stroke-width="12" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" min-width="130" align="center">
+        <el-table-column label="操作" min-width="140" align="center" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="viewWorkOrder(row)"><el-icon><View /></el-icon></el-button>
             <el-button type="warning" link @click="editWorkOrder(row)"><el-icon><Edit /></el-icon></el-button>
@@ -599,8 +599,9 @@ const exportWorkOrders = () => { ElMessage.info('导出功能开发中') }
 </script>
 
 <style scoped>
-.work-order {
+.page-container {
   padding: 20px;
+  background-color: #f0f2f5;
 }
 
 .page-header {
@@ -611,17 +612,23 @@ const exportWorkOrders = () => { ElMessage.info('导出功能开发中') }
   font-size: 22px;
   font-weight: 500;
   color: #303133;
-  margin: 0 0 8px 0;
+  margin: 0;
 }
 
 .page-header .subtitle {
   font-size: 14px;
-  color: #909399;
-  margin: 0;
+  color: #606266;
+  margin-top: 8px;
 }
 
 .form-card {
   margin-bottom: 20px;
+}
+
+:deep(.el-card) {
+  border-radius: 8px;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
 .card-title-bar {
@@ -647,9 +654,7 @@ const exportWorkOrders = () => { ElMessage.info('导出功能开发中') }
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  padding: 16px 0 0;
   margin-top: 16px;
-  border-top: 1px solid #ebeef5;
 }
 
 .pagination-section {
@@ -657,19 +662,17 @@ const exportWorkOrders = () => { ElMessage.info('导出功能开发中') }
   justify-content: space-between;
   align-items: center;
   margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #ebeef5;
 }
 
 .pagination-info {
   font-size: 13px;
-  color: #909399;
+  color: #606266;
 }
 
 .empty-state {
   text-align: center;
-  padding: 40px 20px;
-  color: #909399;
+  padding: 60px 20px;
+  color: #a8abb2;
 }
 
 .empty-state p {
@@ -680,5 +683,14 @@ const exportWorkOrders = () => { ElMessage.info('导出功能开发中') }
 .text-danger {
   color: #f56c6c;
   font-weight: 500;
+}
+
+:deep(.el-card__header) {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+:deep(.el-card__body) {
+  padding: 20px;
 }
 </style>

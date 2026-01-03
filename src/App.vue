@@ -8,38 +8,25 @@
       <!-- 头部 -->
       <header class="app-header">
         <div class="logo">
-          <el-button
-            type="primary"
-            plain
-            size="small"
-            class="home-btn"
-            @click="goHome"
-          >
-            <el-icon><HomeFilled /></el-icon>
-            首页
-          </el-button>
           <div class="logo-icon">
             <el-icon :size="22"><Van /></el-icon>
           </div>
           <span>智慧物流与供应链仿真系统</span>
         </div>
         <div class="header-right">
-          <el-popover placement="bottom" :width="240" trigger="click">
+          <el-popover placement="bottom" :width="140" trigger="click">
             <template #reference>
               <span class="header-time clickable">{{ systemStore.formattedDate }}</span>
             </template>
-            <div class="year-selector">
-              <div class="year-selector-title">选择系统年份</div>
-              <div class="year-grid">
-                <el-button
-                  v-for="year in availableYears"
-                  :key="year"
-                  :type="year === systemStore.systemYear ? 'primary' : 'default'"
-                  size="small"
-                  @click="systemStore.setYear(year)"
-                >
-                  {{ year }}
-                </el-button>
+            <div class="year-list">
+              <div
+                v-for="year in availableYears"
+                :key="year"
+                class="year-item"
+                :class="{ active: year === currentYear }"
+                @click="onYearChange(year)"
+              >
+                {{ year }}年
               </div>
             </div>
           </el-popover>
@@ -91,10 +78,10 @@
                 <el-icon><SetUp /></el-icon>
                 <span>生产计划</span>
               </template>
-              <el-menu-item index="/production/planning">生产计划管理</el-menu-item>
-              <el-menu-item index="/production/evaluation">生产计划评估</el-menu-item>
-              <el-menu-item index="/production/monitoring">生产计划监控</el-menu-item>
-              <el-menu-item index="/production/warning">生产计划预警</el-menu-item>
+              <el-menu-item index="/production/requirement">生产计划需求</el-menu-item>
+              <el-menu-item index="/production/formulation">生产计划制定</el-menu-item>
+              <el-menu-item index="/production/work-order">填写生产工单</el-menu-item>
+              <el-menu-item index="/production/dashboard">生产计划看板</el-menu-item>
             </el-sub-menu>
 
             <!-- 供应商管理（项目三全部内容） -->
@@ -169,6 +156,14 @@
               <el-menu-item index="/performance/report">绩效报表</el-menu-item>
             </el-sub-menu>
           </el-menu>
+
+          <!-- 底部返回首页按钮 -->
+          <div class="sidebar-footer">
+            <button class="home-btn" @click="goHome">
+              <el-icon><HomeFilled /></el-icon>
+              返回首页
+            </button>
+          </div>
         </aside>
 
         <!-- 内容区 -->
@@ -193,6 +188,15 @@ const systemStore = useSystemStore()
 
 // 可选年份列表（2026-2035）
 const availableYears = [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035]
+
+// 当前选中的年份
+const currentYear = ref(systemStore.systemYear)
+
+// 年份变更处理
+const onYearChange = (year) => {
+  currentYear.value = year
+  systemStore.setYear(year)
+}
 
 const activeMenu = computed(() => route.path)
 
@@ -273,10 +277,6 @@ const goHome = () => {
   font-weight: 600;
 }
 
-.home-btn {
-  margin-right: 8px;
-}
-
 .logo-icon {
   width: 36px;
   height: 36px;
@@ -311,17 +311,28 @@ const goHome = () => {
   background: rgba(255, 255, 255, 0.15);
 }
 
-.year-selector-title {
-  font-size: 12px;
-  color: #999;
-  margin-bottom: 12px;
-  text-align: center;
+.year-list {
+  max-height: 240px;
+  overflow-y: auto;
 }
 
-.year-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
+.year-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 14px;
+  color: #333;
+  transition: background 0.15s;
+}
+
+.year-item:hover {
+  background: #f5f5f5;
+}
+
+.year-item.active {
+  color: #409eff;
+  font-weight: 500;
+  background: #ecf5ff;
 }
 
 .user-info {
@@ -352,10 +363,11 @@ const goHome = () => {
 .sidebar {
   width: 220px;
   background: #001529;
-  overflow-y: auto;
   overflow-x: hidden;
   flex-shrink: 0;
   transition: width 0.3s ease;
+  display: flex;
+  flex-direction: column;
 }
 
 /* 侧边栏收起状态 */
@@ -405,7 +417,37 @@ const goHome = () => {
 }
 
 .sidebar-menu {
+  flex: 1;
   border-right: none;
+  overflow-y: auto;
+}
+
+.sidebar-footer {
+  padding: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.sidebar-footer .home-btn {
+  width: 100%;
+  height: 40px;
+  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.sidebar-footer .home-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
 }
 
 .sidebar-menu :deep(.el-sub-menu__title) {

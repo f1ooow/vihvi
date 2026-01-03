@@ -7,7 +7,7 @@
           <div class="logo-icon">
             <el-icon :size="18"><Van /></el-icon>
           </div>
-          <span class="logo-text">智慧物流仿真系统</span>
+          <span class="logo-text">智慧物流与供应链仿真系统</span>
         </div>
       </div>
 
@@ -79,40 +79,74 @@
           </div>
         </div>
 
-        <div
-          v-for="(task, taskIndex) in currentProject.children"
-          :key="task.id"
-          :id="task.id"
-          class="task-section"
-        >
-          <div class="task-header">
-            <span class="task-number">{{ String(taskIndex + 1).padStart(2, '0') }}</span>
-            <div class="task-info">
-              <h2 class="task-title">{{ task.label }}</h2>
-              <p class="task-desc">{{ task.description }}</p>
+        <!-- 任务轮播区域 - 自定义实现 -->
+        <div class="task-carousel-wrapper">
+          <!-- 当前任务内容 -->
+          <div
+            v-for="(task, taskIndex) in currentProject.children"
+            :key="task.id"
+            v-show="taskIndex === activeTaskIndex"
+            class="task-slide"
+          >
+            <div :id="task.id" class="task-section">
+              <div class="task-header">
+                <span class="task-number">{{ String(taskIndex + 1).padStart(2, '0') }}</span>
+                <div class="task-info">
+                  <h2 class="task-title">{{ task.label }}</h2>
+                  <p class="task-desc">{{ task.description }}</p>
+                </div>
+              </div>
+
+              <div class="activities-list">
+                <div
+                  v-for="(activity, actIndex) in task.children"
+                  :key="activity.id"
+                  :id="activity.id"
+                  class="activity-item"
+                  :class="{ clickable: activity.simulation }"
+                  @click="activity.simulation && jumpToSimulation(activity)"
+                >
+                  <div class="activity-index">{{ actIndex + 1 }}</div>
+                  <div class="activity-content">
+                    <div class="activity-header">
+                      <h3 class="activity-title">{{ activity.label }}</h3>
+                      <span v-if="activity.simulation" class="activity-link">
+                        进入平台 <el-icon><Right /></el-icon>
+                      </span>
+                    </div>
+                    <p class="activity-desc">{{ activity.content }}</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="activities-list">
-            <div
-              v-for="(activity, actIndex) in task.children"
-              :key="activity.id"
-              :id="activity.id"
-              class="activity-item"
-              :class="{ clickable: activity.simulation }"
-              @click="activity.simulation && jumpToSimulation(activity)"
+          <!-- 分页控制器 -->
+          <div v-if="currentProject.children?.length > 1" class="carousel-pagination">
+            <button
+              class="pagination-btn"
+              :disabled="activeTaskIndex === 0"
+              @click="activeTaskIndex--"
             >
-              <div class="activity-index">{{ actIndex + 1 }}</div>
-              <div class="activity-content">
-                <div class="activity-header">
-                  <h3 class="activity-title">{{ activity.label }}</h3>
-                  <span v-if="activity.simulation" class="activity-link">
-                    进入平台 <el-icon><Right /></el-icon>
-                  </span>
-                </div>
-                <p class="activity-desc">{{ activity.content }}</p>
-              </div>
+              <el-icon><ArrowLeft /></el-icon>
+            </button>
+            <div class="pagination-dots">
+              <button
+                v-for="(task, index) in currentProject.children"
+                :key="task.id"
+                class="pagination-dot"
+                :class="{ active: index === activeTaskIndex }"
+                @click="activeTaskIndex = index"
+              />
             </div>
+            <span class="pagination-text">{{ activeTaskIndex + 1 }} / {{ currentProject.children.length }}</span>
+            <button
+              class="pagination-btn"
+              :disabled="activeTaskIndex === currentProject.children.length - 1"
+              @click="activeTaskIndex++"
+            >
+              <el-icon><ArrowRight /></el-icon>
+            </button>
           </div>
         </div>
       </div>
@@ -129,6 +163,7 @@ const router = useRouter()
 const treeRef = ref(null)
 const detailPanelRef = ref(null)
 const currentProject = ref(null)
+const activeTaskIndex = ref(0)
 
 const treeProps = {
   children: 'children',
@@ -171,14 +206,39 @@ const handleNodeClick = async (data) => {
   const project = findProjectByNode(data.id)
   if (!project) return
 
+  // 切换项目时重置轮播索引
   if (!currentProject.value || currentProject.value.id !== project.id) {
     currentProject.value = project
+    activeTaskIndex.value = 0
     await nextTick()
   }
 
-  const element = document.getElementById(data.id)
-  if (element) {
-    element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  // 根据节点类型处理
+  if (data.type === 'project') {
+    // 点击项目：滚动到项目卡片
+    const element = document.getElementById(data.id)
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  } else if (data.type === 'task') {
+    // 点击任务：切换到对应任务
+    const taskIndex = currentProject.value.children?.findIndex(t => t.id === data.id)
+    if (taskIndex >= 0) {
+      activeTaskIndex.value = taskIndex
+    }
+  } else if (data.type === 'activity') {
+    // 点击活动：先切换到所属任务，再滚动到活动
+    const parentTaskIndex = currentProject.value.children?.findIndex(
+      task => task.children?.some(a => a.id === data.id)
+    )
+    if (parentTaskIndex >= 0) {
+      activeTaskIndex.value = parentTaskIndex
+      await nextTick()
+      const element = document.getElementById(data.id)
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+    }
   }
 }
 
@@ -452,9 +512,9 @@ const jumpToSimulation = (activity) => {
 }
 
 .task-section {
-  margin-bottom: 40px;
-  padding-left: 24px;
-  border-left: 2px solid #e2e8f0;
+  margin-bottom: 0;
+  padding: 0;
+  border-left: none;
 }
 
 .task-header {
@@ -581,5 +641,85 @@ const jumpToSimulation = (activity) => {
   line-height: 1.65;
   color: #64748b;
   margin: 0;
+}
+
+/* 任务轮播样式 */
+.task-carousel-wrapper {
+  position: relative;
+}
+
+.task-slide {
+  /* 任务内容容器 */
+}
+
+/* 自定义分页指示器 */
+.carousel-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.pagination-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #64748b;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pagination-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: none;
+  background: #e2e8f0;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.pagination-dot:hover {
+  background: #cbd5e1;
+}
+
+.pagination-dot.active {
+  background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+  width: 20px;
+  border-radius: 4px;
+}
+
+.pagination-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748b;
+  min-width: 40px;
+  text-align: center;
 }
 </style>

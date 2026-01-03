@@ -1,158 +1,266 @@
 <template>
-  <div class="plan-management">
+  <div class="plan-requirement">
     <!-- 页面标题 -->
     <div class="page-header">
-      <h2>生产计划管理</h2>
-      <p class="subtitle">查看年货节市场预测及区域市场分布数据</p>
+      <h2>生产计划需求</h2>
+      <p class="subtitle">查看并录入生产计划需求信息，分析市场预测数据</p>
     </div>
 
-    <!-- Tab切换 -->
-    <div class="tab-buttons">
-      <el-button
-        :type="activeTab === 'forecast' ? 'primary' : 'default'"
-        @click="activeTab = 'forecast'"
-      >
-        年货节市场预测表
-      </el-button>
-      <el-button
-        :type="activeTab === 'distribution' ? 'primary' : 'default'"
-        @click="activeTab = 'distribution'"
-      >
-        区域市场分布与运力表
-      </el-button>
-    </div>
-
-    <!-- 年货节市场预测表 -->
-    <el-card v-show="activeTab === 'forecast'" class="table-card">
-      <div class="card-title">
-        <span class="title-bar">"绿鲜源"年货节市场预测表</span>
-      </div>
-
-      <!-- 查询区域 -->
-      <div class="search-section">
-        <el-form :inline="true" :model="forecastSearch">
-          <el-form-item label="产品编号">
-            <el-input v-model="forecastSearch.code" placeholder="请输入产品编号" clearable style="width: 160px" />
-          </el-form-item>
-          <el-form-item label="产品名称">
-            <el-input v-model="forecastSearch.name" placeholder="请输入产品名称" clearable style="width: 180px" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="searchForecast">
-              <el-icon><Search /></el-icon> 查询
-            </el-button>
-            <el-button @click="resetForecastSearch">
-              <el-icon><RefreshLeft /></el-icon> 重置
-            </el-button>
-          </el-form-item>
-        </el-form>
-      </div>
-
-      <!-- 数据表格 -->
-      <el-table :data="filteredForecastData" stripe border style="width: 100%">
-        <el-table-column prop="code" label="产品编号" min-width="100" />
-        <el-table-column prop="name" label="产品名称" min-width="200" />
-        <el-table-column prop="unit" label="单位" min-width="60" align="center" />
-        <el-table-column prop="t1" label="T+1" min-width="80" align="right" />
-        <el-table-column prop="t2" label="T+2" min-width="80" align="right" />
-        <el-table-column prop="t3" label="T+3" min-width="80" align="right" />
-        <el-table-column prop="t4" label="T+4" min-width="80" align="right" />
-        <el-table-column prop="t5" label="T+5" min-width="80" align="right" />
-        <el-table-column label="BOM结构表" min-width="100" align="center">
-          <template #default="{ row }">
-            <el-button type="primary" link @click="showBOMModal(row)">
-              <el-icon><View /></el-icon> 查看
-            </el-button>
-          </template>
-        </el-table-column>
-        <el-table-column label="库存与物流参数" min-width="120" align="center">
-          <template #default="{ row }">
-            <el-button type="primary" link @click="showInventoryModal(row)">
-              <el-icon><View /></el-icon> 查看
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <!-- 分页 -->
-      <div class="pagination-section">
-        <span class="pagination-info">共 {{ filteredForecastData.length }} 条记录</span>
-      </div>
+    <!-- 生产计划信息 -->
+    <el-card class="form-card">
+      <template #header>
+        <span class="card-title-bar">生产计划信息</span>
+      </template>
+      <el-form :model="planForm" label-width="120px">
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="生产计划名称">
+              <el-input v-model="planForm.name" placeholder="请输入生产计划名称" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="计划开始日期">
+              <el-date-picker
+                v-model="planForm.startDate"
+                type="date"
+                placeholder="选择开始日期"
+                style="width: 100%"
+                :default-value="defaultDate"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="计划完工日期">
+              <el-date-picker
+                v-model="planForm.endDate"
+                type="date"
+                placeholder="选择完工日期"
+                style="width: 100%"
+                :default-value="defaultDate"
+              />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="计划标签">
+              <el-select v-model="planForm.tag" placeholder="请选择计划标签" style="width: 100%">
+                <el-option label="主计划" value="主计划" />
+                <el-option label="辅计划" value="辅计划" />
+                <el-option label="班组计划" value="班组计划" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="生产计划负责人">
+              <el-input v-model="planForm.manager" placeholder="请输入负责人姓名" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="生产计划编号">
+              <el-input :value="generatedPlanNo" readonly />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="成品编号">
+              <el-input :value="generatedProductNo" readonly />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
     </el-card>
 
-    <!-- 区域市场分布与运力表 -->
-    <el-card v-show="activeTab === 'distribution'" class="table-card">
-      <div class="card-title">
-        <span class="title-bar">区域市场分布与运力表</span>
-      </div>
-
-      <!-- 查询区域 -->
-      <div class="search-section">
-        <el-form :inline="true" :model="distributionSearch">
-          <el-form-item label="产品编号">
-            <el-input v-model="distributionSearch.code" placeholder="请输入产品编号" clearable style="width: 160px" />
-          </el-form-item>
-          <el-form-item label="配送目的地">
-            <el-input v-model="distributionSearch.destination" placeholder="请输入配送目的地" clearable style="width: 160px" />
-          </el-form-item>
-          <el-form-item label="是否需要冷链">
-            <el-select v-model="distributionSearch.coldChain" placeholder="全部" clearable style="width: 100px">
-              <el-option label="是" value="是" />
-              <el-option label="否" value="否" />
+    <!-- 生产计划明细 -->
+    <el-card class="form-card">
+      <template #header>
+        <div class="card-header-flex">
+          <span class="card-title-bar">生产计划明细</span>
+          <el-button type="primary" size="small" @click="addProductRow">
+            <el-icon><Plus /></el-icon> 添加产品
+          </el-button>
+        </div>
+      </template>
+      <el-table :data="planDetails" border style="width: 100%">
+        <el-table-column label="选择产品" min-width="200">
+          <template #default="{ row, $index }">
+            <el-select v-model="row.productId" placeholder="请选择产品" @change="handleProductSelect(row, $index)" filterable style="width: 100%">
+              <el-option v-for="p in productOptions" :key="p.code" :label="p.name" :value="p.code" />
             </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="searchDistribution">
-              <el-icon><Search /></el-icon> 查询
-            </el-button>
-            <el-button @click="resetDistributionSearch">
-              <el-icon><RefreshLeft /></el-icon> 重置
-            </el-button>
-          </el-form-item>
-        </el-form>
-      </div>
-
-      <!-- 数据表格 -->
-      <el-table
-        :data="paginatedDistributionData"
-        stripe
-        border
-        style="width: 100%"
-      >
-        <el-table-column prop="code" label="产品编号" min-width="100" />
-        <el-table-column prop="name" label="产品名称" min-width="200" />
-        <el-table-column prop="destination" label="配送目的地" min-width="120" />
-        <el-table-column prop="weight" label="销售权重预测" min-width="100" align="center" />
-        <el-table-column prop="stock" label="分仓现有成品库存" min-width="130" align="right" />
-        <el-table-column prop="time" label="运输时间" min-width="90" align="center" />
-        <el-table-column prop="cold" label="是否需要冷链" min-width="100" align="center">
+          </template>
+        </el-table-column>
+        <el-table-column prop="name" label="产品名称" min-width="180" />
+        <el-table-column prop="code" label="产品编码" min-width="100" />
+        <el-table-column prop="attr" label="产品属性" min-width="80" />
+        <el-table-column prop="spec" label="规格型号" min-width="100" />
+        <el-table-column label="计划生产数量" min-width="120">
           <template #default="{ row }">
-            <el-tag :type="row.cold === '是' ? 'primary' : 'info'" size="small">
-              {{ row.cold }}
-            </el-tag>
+            <el-input-number v-model="row.quantity" :min="0" controls-position="right" style="width: 100%" />
+          </template>
+        </el-table-column>
+        <el-table-column prop="unit" label="生产单位" min-width="70" align="center" />
+        <el-table-column label="获取方式" min-width="100">
+          <template #default="{ row }">
+            <el-select v-model="row.source" style="width: 100%">
+              <el-option label="自制" value="自制" />
+              <el-option label="外购" value="外购" />
+              <el-option label="委外" value="委外" />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="70" align="center">
+          <template #default="{ $index }">
+            <el-button type="danger" link @click="removeProductRow($index)">
+              <el-icon><Delete /></el-icon>
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
+    </el-card>
 
-      <!-- 分页 -->
-      <div class="pagination-section">
-        <span class="pagination-info">共 {{ filteredDistributionData.length }} 条记录</span>
-        <el-pagination
-          v-model:current-page="distributionPage"
-          :page-size="10"
-          :total="filteredDistributionData.length"
-          layout="prev, pager, next"
-          @current-change="handleDistributionPageChange"
-        />
+    <!-- 市场预测表 -->
+    <el-card class="form-card">
+      <template #header>
+        <span class="card-title-bar">市场预测表</span>
+      </template>
+
+      <!-- Tab按钮 -->
+      <div class="tab-buttons">
+        <el-button :type="activeTab === 'forecast' ? 'primary' : 'default'" @click="activeTab = 'forecast'">
+          绿鲜源年货节市场预测表
+        </el-button>
+        <el-button :type="activeTab === 'distribution' ? 'primary' : 'default'" @click="activeTab = 'distribution'">
+          区域市场分布与运力表
+        </el-button>
+        <el-button :type="activeTab === 'demand' ? 'primary' : 'default'" @click="activeTab = 'demand'">
+          需求与产能参数表
+        </el-button>
+      </div>
+
+      <!-- 年货节市场预测表 -->
+      <div v-show="activeTab === 'forecast'" class="table-section">
+        <div class="section-title">"绿鲜源"年货节市场预测表</div>
+        <div class="search-section">
+          <el-form :inline="true" :model="forecastSearch">
+            <el-form-item label="产品编号">
+              <el-input v-model="forecastSearch.code" placeholder="请输入产品编号" clearable style="width: 140px" />
+            </el-form-item>
+            <el-form-item label="产品名称">
+              <el-input v-model="forecastSearch.name" placeholder="请输入产品名称" clearable style="width: 160px" />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" @click="searchForecast"><el-icon><Search /></el-icon> 查询</el-button>
+              <el-button @click="resetForecastSearch"><el-icon><RefreshLeft /></el-icon> 重置</el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+        <el-table :data="filteredForecastData" stripe border>
+          <el-table-column prop="code" label="产品编号" min-width="100" />
+          <el-table-column prop="name" label="产品名称" min-width="200" />
+          <el-table-column prop="unit" label="单位" min-width="60" align="center" />
+          <el-table-column prop="t1" label="T+1" min-width="70" align="right" />
+          <el-table-column prop="t2" label="T+2" min-width="70" align="right" />
+          <el-table-column prop="t3" label="T+3" min-width="70" align="right" />
+          <el-table-column prop="t4" label="T+4" min-width="70" align="right" />
+          <el-table-column prop="t5" label="T+5" min-width="70" align="right" />
+          <el-table-column label="BOM结构表" min-width="90" align="center">
+            <template #default="{ row }">
+              <el-button type="primary" link @click="showBOMModal(row)"><el-icon><View /></el-icon> 查看</el-button>
+            </template>
+          </el-table-column>
+          <el-table-column label="库存与物流参数" min-width="110" align="center">
+            <template #default="{ row }">
+              <el-button type="primary" link @click="showInventoryModal(row)"><el-icon><View /></el-icon> 查看</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div class="pagination-info">共 {{ filteredForecastData.length }} 条记录</div>
+      </div>
+
+      <!-- 区域市场分布与运力表 -->
+      <div v-show="activeTab === 'distribution'" class="table-section">
+        <div class="section-title">区域市场分布与运力表</div>
+        <div class="search-section">
+          <el-form :inline="true" :model="distributionSearch">
+            <el-form-item label="产品编号">
+              <el-input v-model="distributionSearch.code" placeholder="请输入产品编号" clearable style="width: 140px" />
+            </el-form-item>
+            <el-form-item label="配送目的地">
+              <el-input v-model="distributionSearch.destination" placeholder="请输入配送目的地" clearable style="width: 140px" />
+            </el-form-item>
+            <el-form-item label="是否需要冷链">
+              <el-select v-model="distributionSearch.coldChain" placeholder="全部" clearable style="width: 100px">
+                <el-option label="是" value="是" />
+                <el-option label="否" value="否" />
+              </el-select>
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" @click="searchDistribution"><el-icon><Search /></el-icon> 查询</el-button>
+              <el-button @click="resetDistributionSearch"><el-icon><RefreshLeft /></el-icon> 重置</el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+        <el-table :data="paginatedDistributionData" stripe border>
+          <el-table-column prop="code" label="产品编号" min-width="100" />
+          <el-table-column prop="name" label="产品名称" min-width="200" />
+          <el-table-column prop="destination" label="配送目的地" min-width="100" />
+          <el-table-column prop="weight" label="销售权重预测" min-width="100" align="center" />
+          <el-table-column prop="stock" label="分仓现有成品库存" min-width="120" align="right" />
+          <el-table-column prop="time" label="运输时间" min-width="80" align="center" />
+          <el-table-column prop="cold" label="是否需要冷链" min-width="100" align="center">
+            <template #default="{ row }">
+              <el-tag :type="row.cold === '是' ? 'primary' : 'info'" size="small">{{ row.cold }}</el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div class="pagination-section">
+          <span class="pagination-info">共 {{ filteredDistributionData.length }} 条记录</span>
+          <el-pagination
+            v-model:current-page="distributionPage"
+            :page-size="10"
+            :total="filteredDistributionData.length"
+            layout="prev, pager, next"
+          />
+        </div>
+      </div>
+
+      <!-- 需求与产能参数表 -->
+      <div v-show="activeTab === 'demand'" class="table-section">
+        <div class="section-title">需求与产能参数表</div>
+        <div class="search-section">
+          <el-form :inline="true">
+            <el-form-item label="选择时间">
+              <el-select v-model="selectedTime" placeholder="选择时间" style="width: 100px" @change="updateDemandData">
+                <el-option v-for="i in 15" :key="i" :label="`T${i}`" :value="`T${i}`" />
+              </el-select>
+            </el-form-item>
+          </el-form>
+        </div>
+        <el-table :data="currentDemandData" stripe border>
+          <el-table-column prop="code" label="编号" min-width="100" />
+          <el-table-column prop="name" label="产品名称" min-width="200" />
+          <el-table-column prop="demand" label="市场总需求" min-width="90" align="right" />
+          <el-table-column prop="unit" label="单位" min-width="60" align="center" />
+          <el-table-column prop="capacity" label="正常产能(8小时工作制)" min-width="150" />
+          <el-table-column prop="speed" label="产线生产速度" min-width="110" />
+          <el-table-column label="成本决策" min-width="80" align="center">
+            <template #default>
+              <el-button type="primary" link @click="costModalVisible = true"><el-icon><View /></el-icon> 查看</el-button>
+            </template>
+          </el-table-column>
+          <el-table-column label="物流发运" min-width="80" align="center">
+            <template #default>
+              <el-button type="primary" link @click="logisticsModalVisible = true"><el-icon><View /></el-icon> 查看</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div class="pagination-info">共 {{ currentDemandData.length }} 条记录</div>
       </div>
     </el-card>
 
     <!-- BOM结构表弹窗 -->
-    <el-dialog
-      v-model="bomModalVisible"
-      :title="`产品BOM结构表 - ${currentProduct?.name || ''} (${currentProduct?.code || ''})`"
-      width="900px"
-    >
+    <el-dialog v-model="bomModalVisible" :title="`产品BOM结构表 - ${currentProduct?.name || ''} (${currentProduct?.code || ''})`" width="900px">
       <el-table :data="currentBOMData" stripe border>
         <el-table-column prop="no" label="序号" width="60" align="center" />
         <el-table-column prop="name" label="物料名称" min-width="150" />
@@ -164,11 +272,7 @@
     </el-dialog>
 
     <!-- 库存与物流参数弹窗 -->
-    <el-dialog
-      v-model="inventoryModalVisible"
-      :title="`库存与物流参数表 - ${currentProduct?.name || ''} (${currentProduct?.code || ''})`"
-      width="950px"
-    >
+    <el-dialog v-model="inventoryModalVisible" :title="`库存与物流参数表 - ${currentProduct?.name || ''} (${currentProduct?.code || ''})`" width="950px">
       <el-table :data="currentInventoryData" stripe border>
         <el-table-column prop="no" label="序号" width="60" align="center" />
         <el-table-column prop="name" label="物料名称" min-width="150" />
@@ -178,20 +282,107 @@
         <el-table-column prop="leadTime" label="采购/生产提前期" min-width="130" />
       </el-table>
     </el-dialog>
+
+    <!-- 成本决策参数弹窗 -->
+    <el-dialog v-model="costModalVisible" title="成本决策参数表" width="700px">
+      <el-table :data="costDecisionData" stripe border>
+        <el-table-column prop="option" label="方案选项" min-width="120" />
+        <el-table-column prop="standard" label="成本计算标准" min-width="100" align="center" />
+        <el-table-column prop="note" label="备注" min-width="200" />
+      </el-table>
+    </el-dialog>
+
+    <!-- 物流发运参数弹窗 -->
+    <el-dialog v-model="logisticsModalVisible" title="物流发运参数表" width="700px">
+      <el-table :data="logisticsShippingData" stripe border>
+        <el-table-column prop="type" label="客户类型" min-width="120" />
+        <el-table-column prop="quantity" label="订单量" min-width="100" align="center" />
+        <el-table-column prop="requirement" label="运输要求" min-width="250" />
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, computed } from 'vue'
-import { Search, RefreshLeft, View } from '@element-plus/icons-vue'
+import { Search, RefreshLeft, View, Plus, Delete } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
 
-// 当前Tab
+const systemStore = useSystemStore()
+
+// 默认日期（动态年份）
+const defaultDate = computed(() => systemStore.systemDate)
+
+// 生产计划表单
+const planForm = ref({
+  name: '',
+  startDate: null,
+  endDate: null,
+  tag: '',
+  manager: ''
+})
+
+// 自动生成的编号（使用动态年份）
+const generatedPlanNo = computed(() => {
+  const year = systemStore.systemYear
+  const month = String(systemStore.FIXED_MONTH).padStart(2, '0')
+  const day = String(systemStore.FIXED_DAY).padStart(2, '0')
+  return `PC${year}${month}${day}0001`
+})
+
+const generatedProductNo = computed(() => {
+  const year = systemStore.systemYear
+  const month = String(systemStore.FIXED_MONTH).padStart(2, '0')
+  const day = String(systemStore.FIXED_DAY).padStart(2, '0')
+  return `FG${year}${month}${day}0001`
+})
+
+// 产品选项（10种产品）
+const productOptions = [
+  { code: 'Ct95221', name: '漳州风味·农家优选礼盒', attr: '礼盒装', spec: '标准装', unit: '盒' },
+  { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', attr: '分享装', spec: '2kg/件', unit: '件' },
+  { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', attr: '进口', spec: 'JJ级/2斤', unit: '箱' },
+  { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', attr: '组合装', spec: '标准套装', unit: '套' },
+  { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', attr: '礼盒装', spec: '大礼包', unit: '盒' },
+  { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', attr: '有机', spec: '8种蔬菜', unit: '套' },
+  { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', attr: '礼盒装', spec: '4个/盒', unit: '盒' },
+  { code: 'Ct95228', name: '半成品净菜组合', attr: '净菜', spec: '组合装', unit: '箱' },
+  { code: 'Ct95229', name: '农家粗粮杂粮大礼包', attr: '礼盒装', spec: '大礼包', unit: '套' },
+  { code: 'Ct95230', name: '野生干货菌菇礼包', attr: '干货', spec: '礼盒装', unit: '盒' }
+]
+
+// 生产计划明细
+const planDetails = ref([
+  { productId: '', name: '-', code: '-', attr: '-', spec: '-', quantity: 0, unit: '-', source: '自制' }
+])
+
+const addProductRow = () => {
+  planDetails.value.push({ productId: '', name: '-', code: '-', attr: '-', spec: '-', quantity: 0, unit: '-', source: '自制' })
+}
+
+const removeProductRow = (index) => {
+  if (planDetails.value.length > 1) {
+    planDetails.value.splice(index, 1)
+  }
+}
+
+const handleProductSelect = (row) => {
+  const product = productOptions.find(p => p.code === row.productId)
+  if (product) {
+    row.name = product.name
+    row.code = product.code
+    row.attr = product.attr
+    row.spec = product.spec
+    row.unit = product.unit
+  }
+}
+
+// Tab切换
 const activeTab = ref('forecast')
 
 // ==================== 年货节市场预测表 ====================
 const forecastSearch = ref({ code: '', name: '' })
 
-// 预测数据（固定数据）
 const forecastData = [
   { code: 'Ct95221', name: '漳州风味·农家优选礼盒', unit: '盒', t1: 1850, t2: 2135, t3: 2500, t4: 2625, t5: 1888 },
   { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', unit: '件', t1: 1256, t2: 1525, t3: 1875, t4: 2353, t5: 1920 },
@@ -213,19 +404,13 @@ const filteredForecastData = computed(() => {
   })
 })
 
-const searchForecast = () => {
-  // 触发computed重新计算
-}
-
-const resetForecastSearch = () => {
-  forecastSearch.value = { code: '', name: '' }
-}
+const searchForecast = () => {}
+const resetForecastSearch = () => { forecastSearch.value = { code: '', name: '' } }
 
 // ==================== 区域市场分布与运力表 ====================
 const distributionSearch = ref({ code: '', destination: '', coldChain: '' })
 const distributionPage = ref(1)
 
-// 区域分布数据（固定数据）
 const distributionData = [
   { code: 'Ct95221', name: '漳州风味·农家优选礼盒', destination: '福州中心仓', weight: '50%', stock: '200 盒', time: '0.5 天', cold: '否' },
   { code: 'Ct95221', name: '漳州风味·农家优选礼盒', destination: '厦门分仓', weight: '30%', stock: '100 盒', time: '1.0 天', cold: '否' },
@@ -278,25 +463,76 @@ const paginatedDistributionData = computed(() => {
   return filteredDistributionData.value.slice(start, start + 10)
 })
 
-const searchDistribution = () => {
-  distributionPage.value = 1
-}
-
+const searchDistribution = () => { distributionPage.value = 1 }
 const resetDistributionSearch = () => {
   distributionSearch.value = { code: '', destination: '', coldChain: '' }
   distributionPage.value = 1
 }
 
-const handleDistributionPageChange = (page) => {
-  distributionPage.value = page
+// ==================== 需求与产能参数表 ====================
+const selectedTime = ref('T7')
+
+const demandDataByTime = {
+  'T1': [
+    { code: 'Ct95221', name: '漳州风味·农家优选礼盒', demand: 1850, unit: '盒', capacity: '2000套/天', speed: '250套/小时' },
+    { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', demand: 1256, unit: '件', capacity: '3000件/天', speed: '375件/小时' },
+    { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', demand: 510, unit: '箱', capacity: '1600箱/天', speed: '200箱/小时' },
+    { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', demand: 1920, unit: '套', capacity: '3640套/天', speed: '455套/小时' },
+    { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', demand: 2125, unit: '盒', capacity: '3504盒/天', speed: '438盒/小时' },
+    { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', demand: 705, unit: '套', capacity: '1600套/天', speed: '200套/小时' },
+    { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', demand: 850, unit: '盒', capacity: '960盒/天', speed: '120盒/小时' },
+    { code: 'Ct95228', name: '半成品净菜组合', demand: 3262, unit: '箱', capacity: '2400箱/天', speed: '300箱/小时' },
+    { code: 'Ct95229', name: '农家粗粮杂粮大礼包', demand: 1288, unit: '套', capacity: '1200套/天', speed: '150套/小时' },
+    { code: 'Ct95230', name: '野生干货菌菇礼包', demand: 82, unit: '盒', capacity: '800盒/天', speed: '100盒/小时' }
+  ],
+  'T7': [
+    { code: 'Ct95221', name: '漳州风味·农家优选礼盒', demand: 2500, unit: '盒', capacity: '2000套/天', speed: '250套/小时' },
+    { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', demand: 1875, unit: '件', capacity: '3000件/天', speed: '375件/小时' },
+    { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', demand: 912, unit: '箱', capacity: '1600箱/天', speed: '200箱/小时' },
+    { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', demand: 1672, unit: '套', capacity: '3640套/天', speed: '455套/小时' },
+    { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', demand: 2155, unit: '盒', capacity: '3504盒/天', speed: '438盒/小时' },
+    { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', demand: 952, unit: '套', capacity: '1600套/天', speed: '200套/小时' },
+    { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', demand: 1210, unit: '盒', capacity: '960盒/天', speed: '120盒/小时' },
+    { code: 'Ct95228', name: '半成品净菜组合', demand: 2922, unit: '箱', capacity: '2400箱/天', speed: '300箱/小时' },
+    { code: 'Ct95229', name: '农家粗粮杂粮大礼包', demand: 1524, unit: '套', capacity: '1200套/天', speed: '150套/小时' },
+    { code: 'Ct95230', name: '野生干货菌菇礼包', demand: 200, unit: '盒', capacity: '800盒/天', speed: '100盒/小时' }
+  ]
 }
 
-// ==================== BOM结构表弹窗 ====================
+// Seeded PRNG (mulberry32) - 确保相同种子产生相同随机序列
+function mulberry32(seed) {
+  let t = seed >>> 0
+  return () => {
+    t += 0x6D2B79F5
+    let r = Math.imul(t ^ (t >>> 15), 1 | t)
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r)
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+// 为其他时间段生成确定性模拟数据（种子绑定年份+时段）
+for (let i = 2; i <= 15; i++) {
+  if (!demandDataByTime[`T${i}`]) {
+    const seed = systemStore.systemYear * 100 + i
+    const rnd = mulberry32(seed)
+    demandDataByTime[`T${i}`] = demandDataByTime['T1'].map(item => ({
+      ...item,
+      demand: Math.round(item.demand * (0.8 + rnd() * 0.4))
+    }))
+  }
+}
+
+const currentDemandData = ref([...demandDataByTime['T7']])
+
+const updateDemandData = () => {
+  currentDemandData.value = demandDataByTime[selectedTime.value] || demandDataByTime['T1']
+}
+
+// ==================== BOM弹窗 ====================
 const bomModalVisible = ref(false)
 const currentProduct = ref(null)
 const currentBOMData = ref([])
 
-// BOM数据（固定数据）
 const bomDataMap = {
   'Ct95221': [
     { no: 1, name: '定制礼盒(包材)', spec: '1个', usage: '1个', price: '2元/个', capacity: '2200个' },
@@ -373,11 +609,10 @@ const showBOMModal = (product) => {
   bomModalVisible.value = true
 }
 
-// ==================== 库存与物流参数弹窗 ====================
+// ==================== 库存弹窗 ====================
 const inventoryModalVisible = ref(false)
 const currentInventoryData = ref([])
 
-// 库存数据（固定数据）
 const inventoryDataMap = {
   'Ct95221': [
     { no: 1, name: '定制礼盒', current: '300个', inTransit: '200个', safety: '100个', leadTime: '3天' },
@@ -463,10 +698,25 @@ const showInventoryModal = (product) => {
   currentInventoryData.value = inventoryDataMap[product.code] || []
   inventoryModalVisible.value = true
 }
+
+// ==================== 成本决策弹窗 ====================
+const costModalVisible = ref(false)
+const costDecisionData = [
+  { option: '自制标准成本', standard: '1元/套', note: '正常工作时间的单位人工成本' },
+  { option: '加班成本', standard: '2元/套', note: '仅计算加班费（计件制）' },
+  { option: '外包生产', standard: '5元/套', note: '含加工费及往返运费' }
+]
+
+// ==================== 物流发运弹窗 ====================
+const logisticsModalVisible = ref(false)
+const logisticsShippingData = [
+  { type: '连锁超市(B端)', quantity: '1500套', requirement: '需使用4.2米冷链专车，批量发货' },
+  { type: '电商散单(C端)', quantity: '1000套', requirement: '需对接快递公司，小件发货' }
+]
 </script>
 
 <style scoped>
-.plan-management {
+.plan-requirement {
   padding: 20px;
 }
 
@@ -487,24 +737,39 @@ const showInventoryModal = (product) => {
   margin: 0;
 }
 
+.form-card {
+  margin-bottom: 20px;
+}
+
+.card-title-bar {
+  font-size: 16px;
+  font-weight: 500;
+  color: #303133;
+  padding-left: 10px;
+  border-left: 3px solid #1890ff;
+}
+
+.card-header-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 .tab-buttons {
   margin-bottom: 16px;
   display: flex;
   gap: 12px;
 }
 
-.table-card {
-  margin-bottom: 20px;
+.table-section {
+  margin-top: 16px;
 }
 
-.card-title {
-  margin-bottom: 12px;
-}
-
-.title-bar {
-  font-size: 16px;
+.section-title {
+  font-size: 15px;
   font-weight: 500;
   color: #303133;
+  margin-bottom: 12px;
   padding-left: 10px;
   border-left: 3px solid #1890ff;
 }
@@ -516,7 +781,6 @@ const showInventoryModal = (product) => {
 .search-section :deep(.el-form-item) {
   margin-bottom: 0;
 }
-
 
 .pagination-section {
   display: flex;
@@ -530,5 +794,6 @@ const showInventoryModal = (product) => {
 .pagination-info {
   font-size: 13px;
   color: #909399;
+  margin-top: 12px;
 }
 </style>

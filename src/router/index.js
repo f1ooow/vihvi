@@ -39,10 +39,13 @@ import SupplierPerformance from '../views/Supplier/SupplierPerformance.vue'
 import SupplierQuota from '../views/Supplier/SupplierQuota.vue'
 import SupplierLiability from '../views/Supplier/SupplierLiability.vue'
 import SupplierClaim from '../views/Supplier/SupplierClaim.vue'
-import PlanManagement from '../views/Production/PlanManagement.vue'
-import PlanEvaluation from '../views/Production/PlanEvaluation.vue'
-import PlanMonitoring from '../views/Production/PlanMonitoring.vue'
-import PlanWarning from '../views/Production/PlanWarning.vue'
+
+// 生产计划模块 - 路由懒加载
+const PlanRequirement = () => import('../views/Production/PlanRequirement.vue')
+const PlanFormulation = () => import('../views/Production/PlanFormulation.vue')
+const WorkOrder = () => import('../views/Production/WorkOrder.vue')
+const PlanDashboard = () => import('../views/Production/PlanDashboard.vue')
+
 import WarehouseLayout from '../views/Warehouse/WarehouseLayout.vue'
 import WarehouseEquipment from '../views/Warehouse/WarehouseEquipment.vue'
 import WarehouseInbound from '../views/Warehouse/WarehouseInbound.vue'
@@ -203,28 +206,28 @@ const routes = [
 
   // 生产计划
   {
-    path: '/production/planning',
-    name: 'ProductionPlanning',
-    component: PlanManagement,
-    meta: { title: '生产计划管理' }
+    path: '/production/requirement',
+    name: 'ProductionRequirement',
+    component: PlanRequirement,
+    meta: { title: '生产计划需求' }
   },
   {
-    path: '/production/evaluation',
-    name: 'ProductionEvaluation',
-    component: PlanEvaluation,
-    meta: { title: '生产计划评估' }
+    path: '/production/formulation',
+    name: 'ProductionFormulation',
+    component: PlanFormulation,
+    meta: { title: '生产计划制定' }
   },
   {
-    path: '/production/monitoring',
-    name: 'ProductionMonitoring',
-    component: PlanMonitoring,
-    meta: { title: '生产计划监控' }
+    path: '/production/work-order',
+    name: 'ProductionWorkOrder',
+    component: WorkOrder,
+    meta: { title: '填写生产工单' }
   },
   {
-    path: '/production/warning',
-    name: 'ProductionWarning',
-    component: PlanWarning,
-    meta: { title: '生产计划预警' }
+    path: '/production/dashboard',
+    name: 'ProductionDashboard',
+    component: PlanDashboard,
+    meta: { title: '生产计划看板' }
   },
 
   // 仓储管理

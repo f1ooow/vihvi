@@ -1770,18 +1770,37 @@ function getKpiReport(startMonth, endMonth) {
     }
   }
 
-  // 为每个月份计算KPI
+  // KPI中文名称到英文字段的映射
+  const kpiKeyMap = {
+    '订单履约率': 'order_fulfillment_rate',
+    '来料合格率': 'incoming_quality_rate',
+    '订单交付周期': 'order_delivery_cycle',
+    '物流费用率': 'logistics_cost_rate',
+    '库存损耗率': 'inventory_loss_rate',
+    '库存周转率': 'inventory_turnover'
+  }
+
+  // 为每个月份计算KPI并展开到前端期望结构
   const reportData = months.map(month => {
     const dashboard = getKpiDashboard(month)
+    // 从 kpi_details 中提取各 KPI 的 actual 值
+    const metrics = {}
+    dashboard.kpi_details?.forEach(kpi => {
+      const key = kpiKeyMap[kpi.name]
+      if (key) {
+        metrics[key] = Number(kpi.actual) || 0
+      }
+    })
     return {
       month,
+      order_fulfillment_rate: metrics.order_fulfillment_rate ?? 0,
+      incoming_quality_rate: metrics.incoming_quality_rate ?? 0,
+      order_delivery_cycle: metrics.order_delivery_cycle ?? 0,
+      logistics_cost_rate: metrics.logistics_cost_rate ?? 0,
+      inventory_loss_rate: metrics.inventory_loss_rate ?? 0,
+      inventory_turnover: metrics.inventory_turnover ?? 0,
       total_score: dashboard.total_score,
-      level: dashboard.level,
-      可靠性: dashboard.dimension_summary['可靠性']?.score || 0,
-      响应性: dashboard.dimension_summary['响应性']?.score || 0,
-      成本: dashboard.dimension_summary['成本']?.score || 0,
-      资产管理: dashboard.dimension_summary['资产管理']?.score || 0,
-      details: dashboard.kpi_details
+      level: dashboard.level
     }
   })
 

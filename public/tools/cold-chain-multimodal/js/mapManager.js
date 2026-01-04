@@ -18,8 +18,8 @@ class MapManager {
     }
 
     initMap() {
-        // 初始化地图，中心点设在漳州
-        this.map = L.map('map').setView([24.5, 117.6], 6);
+        // 初始化地图，中心点设在湖南（避免显示台湾）
+        this.map = L.map('map').setView([27, 112], 7);
 
         // 使用本地离线瓦片
         // 获取当前页面的基础路径（兼容有无 index.html 的情况）

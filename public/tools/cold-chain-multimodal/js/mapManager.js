@@ -19,19 +19,34 @@ class MapManager {
 
     initMap() {
         // 初始化地图，中心点设在漳州
-        this.map = L.map('map').setView([24.5, 117.6], 8);
+        this.map = L.map('map').setView([24.5, 117.6], 6);
 
-        // 添加 OpenStreetMap 图层
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors',
-            maxZoom: 18
+        // 使用本地离线瓦片
+        // 获取当前页面的基础路径（兼容有无 index.html 的情况）
+        let basePath = window.location.pathname;
+        if (basePath.endsWith('.html')) {
+            basePath = basePath.replace(/\/[^/]*$/, '');
+        } else if (basePath.endsWith('/')) {
+            basePath = basePath.slice(0, -1);
+        }
+        const tilesPath = basePath + '/tiles/{z}/{x}/{y}.png';
+
+        L.tileLayer(tilesPath, {
+            attribution: '© OpenStreetMap contributors (离线)',
+            maxZoom: 8,
+            minZoom: 3
         }).addTo(this.map);
 
-        console.log('地图初始化完成');
+        console.log('地图初始化完成（离线模式）');
     }
 
     // 离线地址解析（优先使用）
     offlineGeocode(address) {
+        // 参数校验：确保 address 是有效字符串
+        if (!address || typeof address !== 'string') {
+            return null;
+        }
+
         // 尝试精确匹配
         if (AppData.OFFLINE_GEOCODING[address]) {
             return {
@@ -57,49 +72,23 @@ class MapManager {
         return null;
     }
 
-    // 使用 Nominatim API 进行地址解析
+    // 纯离线地址解析
     async geocodeAddress(address) {
-        // 首先尝试离线数据库
+        // 参数校验：确保 address 是有效字符串
+        if (!address || typeof address !== 'string') {
+            throw new Error('地址不能为空，请输入有效的地址或使用手动输入坐标功能。');
+        }
+
+        // 使用离线数据库解析
         const offlineResult = this.offlineGeocode(address);
         if (offlineResult) {
-            console.log('使用离线数据库解析地址:', address);
+            console.log('离线解析成功:', address);
             return offlineResult;
         }
 
-        // 如果离线数据库没有，尝试在线API
-        try {
-            console.log('使用在线API解析地址:', address);
-            await new Promise(resolve => setTimeout(resolve, 1000));
-
-            const response = await fetch(
-                `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&countrycodes=cn&limit=1`,
-                {
-                    headers: {
-                        'User-Agent': 'ColdChainLogisticsSimulator/1.0'
-                    }
-                }
-            );
-
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
-
-            const data = await response.json();
-
-            if (data && data.length > 0) {
-                return {
-                    lat: parseFloat(data[0].lat),
-                    lon: parseFloat(data[0].lon),
-                    displayName: data[0].display_name,
-                    source: 'online'
-                };
-            } else {
-                throw new Error('未找到该地址');
-            }
-        } catch (error) {
-            console.error('在线地址解析失败:', error);
-            throw new Error('地址解析失败，请使用手动输入坐标功能或检查地址是否正确');
-        }
+        // 离线模式下找不到地址，提示用户
+        console.warn('离线数据库中未找到地址:', address);
+        throw new Error(`未找到地址"${address}"，请使用手动输入坐标功能，或检查地址名称是否正确。\n\n提示：支持的地址包括省会城市、主要机场、高铁站等，详见坐标参考文档。`);
     }
 
     // 添加节点到地图

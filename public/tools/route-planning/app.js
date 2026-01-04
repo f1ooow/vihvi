@@ -5,14 +5,20 @@ class LogisticsSimulation {
         // Leaflet地图相关
         this.mapContainer = document.getElementById('mapContainer');
 
-        // 初始化Leaflet地图，中心点设在漳州，缩放级别调整为显示整个区域
+        // 初始化Leaflet地图，中心点设在漳州
         this.map = L.map('mapContainer').setView([24.51, 117.65], 12);
 
-        // 加载OpenStreetMap底图
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors',
-            maxZoom: 19,
-            minZoom: 10
+        // 使用本地离线瓦片
+        // 获取当前页面的基础路径（兼容有无 index.html 的情况）
+        let basePath = window.location.pathname;
+        if (basePath.endsWith('.html')) {
+            basePath = basePath.replace(/\/[^/]*$/, '');
+        } else if (basePath.endsWith('/')) {
+            basePath = basePath.slice(0, -1);
+        }
+        L.tileLayer(basePath + '/tiles/{z}/{x}/{y}.png', {
+            maxZoom: 15,
+            minZoom: 3
         }).addTo(this.map);
 
         // 创建自定义图层面板，控制z-index层级

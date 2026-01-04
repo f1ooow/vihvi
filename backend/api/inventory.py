@@ -115,13 +115,14 @@ async def get_inventory_list(
 @router.get("/summary")
 async def get_inventory_summary():
     """获取库存汇总统计"""
-    # 总体统计
+    # 总体统计（使用与列表一致的单价计算逻辑）
     stats = execute_query("""
         SELECT
             COUNT(*) as product_count,
-            SUM(closing_stock) as total_stock,
-            SUM(closing_stock * COALESCE(unit_price, 0)) as total_value
-        FROM inventory
+            SUM(i.closing_stock) as total_stock,
+            SUM(i.closing_stock * COALESCE(i.unit_price, p.cost, p.price * 0.7)) as total_value
+        FROM inventory i
+        JOIN products p ON i.product_id = p.id
     """, fetch_one=True)
 
     # 预警商品数
@@ -181,8 +182,9 @@ async def get_inventory_by_warehouse():
             COALESCE(w.name, '默认仓库') as warehouse_name,
             COUNT(*) as product_count,
             SUM(i.closing_stock) as total_stock,
-            SUM(i.closing_stock * COALESCE(i.unit_price, 0)) as total_value
+            SUM(i.closing_stock * COALESCE(i.unit_price, p.cost, p.price * 0.7)) as total_value
         FROM inventory i
+        JOIN products p ON i.product_id = p.id
         LEFT JOIN warehouses w ON i.warehouse_id = w.id
         GROUP BY i.warehouse_id
         ORDER BY total_value DESC

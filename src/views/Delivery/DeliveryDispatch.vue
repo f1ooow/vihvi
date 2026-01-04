@@ -382,13 +382,25 @@ import {
   ArrowLeft, ArrowRight, Plus, Warning, Van, Location, Edit,
   Check, CircleCheckFilled
 } from '@element-plus/icons-vue'
+import { useSystemStore } from '@/stores/system'
 
-// 订单数据
-const orders = ref([
-  { id: 'ORD-552109', cargo: '蜜柚干 20箱', customer: '百乐超市', address: '漳州市龙文区步文路2号', time: '当日达', status: '待处理', anomalyReason: '' },
-  { id: 'ORD-552110', cargo: '有机芥蓝 15箱', customer: '永辉超市', address: '漳州市芗城区南昌路88号', time: '次日达', status: '待处理', anomalyReason: '' },
-  { id: 'ORD-552111', cargo: '东山海产 30箱', customer: '海鲜坊', address: '漳州市芗城区胜利西路56号', time: '当日达', status: '待处理', anomalyReason: '' }
+const systemStore = useSystemStore()
+
+// 格式化订单ID（使用系统年份后两位）
+const formatOrderId = (suffix) => `ORD-${String(systemStore.systemYear).slice(-2)}${suffix}`
+
+// 订单数据（使用 computed 实现动态年份响应）
+const initialOrders = computed(() => [
+  { id: formatOrderId('52109'), cargo: '蜜柚干 20箱', customer: '百乐超市', address: '漳州市龙文区步文路2号', time: '当日达', status: '待处理', anomalyReason: '' },
+  { id: formatOrderId('52110'), cargo: '有机芥蓝 15箱', customer: '永辉超市', address: '漳州市芗城区南昌路88号', time: '次日达', status: '待处理', anomalyReason: '' },
+  { id: formatOrderId('52111'), cargo: '东山海产 30箱', customer: '海鲜坊', address: '漳州市芗城区胜利西路56号', time: '当日达', status: '待处理', anomalyReason: '' }
 ])
+
+// 用户新增的订单
+const userAddedOrders = ref([])
+
+// 合并显示
+const orders = computed(() => [...userAddedOrders.value, ...initialOrders.value])
 
 // 当前选中订单
 const currentOrder = ref(null)
@@ -562,7 +574,7 @@ const submitImport = () => {
   }
 
   const newOrder = {
-    id: 'ORD-' + Math.floor(Math.random() * 900000 + 100000),
+    id: formatOrderId(String(Math.floor(Math.random() * 90000 + 10000))),
     cargo: `${importForm.value.cargo} ${importForm.value.quantity}`,
     customer: importForm.value.customer,
     address: importForm.value.address,
@@ -571,7 +583,7 @@ const submitImport = () => {
     anomalyReason: ''
   }
 
-  orders.value.unshift(newOrder)
+  userAddedOrders.value.unshift(newOrder)
   importDialogVisible.value = false
   ElMessage.success('订单已录入')
 }

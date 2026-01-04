@@ -1,478 +1,584 @@
 <template>
   <div class="warehouse-inbound">
-    <!-- 页面标题 -->
-    <div class="page-header">
-      <h2>入库管理</h2>
-      <p class="subtitle">货物入库验收与入库单管理</p>
-    </div>
-
-    <!-- 统计卡片 -->
-    <div class="stat-cards">
-      <div class="stat-card pending">
-        <div class="stat-icon">
-          <el-icon :size="28"><Clock /></el-icon>
+    <!-- 列表视图 -->
+    <template v-if="!showInboundForm">
+      <!-- 页面标题 -->
+      <div class="page-header">
+        <div>
+          <h2>入库管理</h2>
+          <p class="subtitle">入库单创建、产品明细、验收确认</p>
         </div>
-        <div class="stat-info">
-          <div class="stat-value">{{ pendingCount }}</div>
-          <div class="stat-label">待处理订单</div>
-        </div>
-      </div>
-      <div class="stat-card today">
-        <div class="stat-icon">
-          <el-icon :size="28"><Document /></el-icon>
-        </div>
-        <div class="stat-info">
-          <div class="stat-value">{{ todayInboundCount }}</div>
-          <div class="stat-label">今日入库单</div>
-        </div>
-      </div>
-      <div class="stat-card completed">
-        <div class="stat-icon">
-          <el-icon :size="28"><CircleCheck /></el-icon>
-        </div>
-        <div class="stat-info">
-          <div class="stat-value">{{ completedCount }}</div>
-          <div class="stat-label">已完成</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 订单列表 -->
-    <el-card class="order-card">
-      <template #header>
-        <div class="card-header">
-          <span class="title">
-            <el-icon><List /></el-icon> 入库订单列表
-          </span>
-          <el-radio-group v-model="orderFilter" size="small">
-            <el-radio-button value="all">全部</el-radio-button>
-            <el-radio-button value="pending">待处理</el-radio-button>
-            <el-radio-button value="completed">已入库</el-radio-button>
-          </el-radio-group>
-        </div>
-      </template>
-
-      <el-table :data="filteredOrders" stripe border>
-        <el-table-column prop="orderId" label="订单编号" min-width="140">
-          <template #default="{ row }">
-            <span class="order-id">{{ row.orderId }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="supplier" label="供应商" min-width="140" />
-        <el-table-column prop="product" label="产品名称" min-width="100" />
-        <el-table-column prop="quantity" label="订单数量" min-width="90" align="center">
-          <template #default="{ row }">
-            {{ row.quantity }} 箱
-          </template>
-        </el-table-column>
-        <el-table-column prop="expectedDate" label="预计到货" min-width="110" />
-        <el-table-column prop="status" label="状态" min-width="100" align="center">
-          <template #default="{ row }">
-            <el-tag
-              :type="row.status === '已入库' ? 'success' : (row.status === '待验收' ? 'warning' : 'info')"
-              size="small"
-            >
-              {{ row.status }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" min-width="160" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              v-if="row.status === '待验收'"
-              type="primary"
-              size="small"
-              @click="openInboundForm(row)"
-            >
-              创建入库单
-            </el-button>
-            <el-button
-              v-if="row.status === '已入库'"
-              type="info"
-              size="small"
-              plain
-              @click="viewInboundRecord(row)"
-            >
-              查看入库单
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
-
-    <!-- 创建入库单弹窗 -->
-    <el-dialog
-      v-model="showInboundForm"
-      title="创建入库单"
-      width="650px"
-      :close-on-click-modal="false"
-    >
-      <el-form :model="inboundForm" label-width="100px" class="inbound-form">
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="供应商">
-              <el-input v-model="inboundForm.supplier" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="关联订单">
-              <el-input v-model="inboundForm.orderId" disabled />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="产品名称">
-              <el-input v-model="inboundForm.product" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="包装形式">
-              <el-input v-model="inboundForm.packageType" disabled />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="单件重量">
-              <el-input v-model="inboundForm.weight" disabled>
-                <template #suffix>kg</template>
-              </el-input>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="包装尺寸">
-              <el-input v-model="inboundForm.size" disabled>
-                <template #suffix>cm</template>
-              </el-input>
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-divider content-position="left">验收信息</el-divider>
-
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="订单数量">
-              <el-input :model-value="inboundForm.orderQuantity + ' 箱'" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="验收数量" required>
-              <el-input-number
-                v-model="inboundForm.acceptQuantity"
-                :min="0"
-                :max="inboundForm.orderQuantity"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="生产批次号" required>
-              <el-input v-model="inboundForm.batchNo" :placeholder="`如：${systemStore.systemYear}0115A`" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="生产日期" required>
-              <el-date-picker
-                v-model="inboundForm.productionDate"
-                type="date"
-                placeholder="选择生产日期"
-                style="width: 100%"
-                value-format="YYYY-MM-DD"
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="保质期至" required>
-              <el-date-picker
-                v-model="inboundForm.expiryDate"
-                type="date"
-                placeholder="选择保质期截止"
-                style="width: 100%"
-                value-format="YYYY-MM-DD"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="存放货位">
-              <el-select v-model="inboundForm.location" style="width: 100%">
-                <el-option value="A-01-01" label="A-01-01 (存储区)" />
-                <el-option value="A-01-02" label="A-01-02 (存储区)" />
-                <el-option value="A-02-01" label="A-02-01 (存储区)" />
-                <el-option value="B-01-01" label="B-01-01 (拣选区)" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-form-item label="验收备注">
-          <el-input
-            v-model="inboundForm.remark"
-            type="textarea"
-            :rows="2"
-            placeholder="可选填验收备注信息"
-          />
-        </el-form-item>
-      </el-form>
-
-      <template #footer>
-        <el-button @click="showInboundForm = false">取消</el-button>
-        <el-button type="primary" @click="submitInbound">
-          <el-icon><CircleCheck /></el-icon> 创建入库单
+        <el-button type="primary" @click="showInboundForm = true">
+          <el-icon><Plus /></el-icon> 新建入库单
         </el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 查看入库单详情弹窗 -->
-    <el-dialog
-      v-model="showInboundDetail"
-      title="入库单详情"
-      width="600px"
-    >
-      <div class="inbound-detail" v-if="currentInbound">
-        <div class="detail-header">
-          <div class="inbound-no">
-            <span class="label">入库单号</span>
-            <span class="value">{{ currentInbound.inboundNo }}</span>
-          </div>
-          <el-tag type="success" size="large">已入库</el-tag>
-        </div>
-
-        <el-descriptions :column="2" border class="detail-desc">
-          <el-descriptions-item label="供应商">{{ currentInbound.supplier }}</el-descriptions-item>
-          <el-descriptions-item label="关联订单">{{ currentInbound.orderId }}</el-descriptions-item>
-          <el-descriptions-item label="产品名称">{{ currentInbound.product }}</el-descriptions-item>
-          <el-descriptions-item label="包装形式">{{ currentInbound.packageType }}</el-descriptions-item>
-          <el-descriptions-item label="单件重量">{{ currentInbound.weight }} kg</el-descriptions-item>
-          <el-descriptions-item label="包装尺寸">{{ currentInbound.size }} cm</el-descriptions-item>
-          <el-descriptions-item label="验收数量">
-            <span class="highlight">{{ currentInbound.acceptQuantity }} 箱</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="存放货位">{{ currentInbound.location }}</el-descriptions-item>
-          <el-descriptions-item label="生产批次号">{{ currentInbound.batchNo }}</el-descriptions-item>
-          <el-descriptions-item label="生产日期">{{ currentInbound.productionDate }}</el-descriptions-item>
-          <el-descriptions-item label="保质期至">{{ currentInbound.expiryDate }}</el-descriptions-item>
-          <el-descriptions-item label="入库时间">{{ currentInbound.inboundTime }}</el-descriptions-item>
-          <el-descriptions-item label="操作人员" :span="2">{{ currentInbound.operator }}</el-descriptions-item>
-          <el-descriptions-item label="验收备注" :span="2">{{ currentInbound.remark || '无' }}</el-descriptions-item>
-        </el-descriptions>
       </div>
 
+      <!-- 统计卡片 -->
+      <div class="stat-cards">
+        <div class="stat-card pending">
+          <div class="stat-icon">
+            <el-icon :size="28"><Clock /></el-icon>
+          </div>
+          <div class="stat-info">
+            <div class="stat-value">{{ pendingCount }}</div>
+            <div class="stat-label">待验收</div>
+          </div>
+        </div>
+        <div class="stat-card completed">
+          <div class="stat-icon">
+            <el-icon :size="28"><CircleCheck /></el-icon>
+          </div>
+          <div class="stat-info">
+            <div class="stat-value">{{ completedCount }}</div>
+            <div class="stat-label">已入库</div>
+          </div>
+        </div>
+        <div class="stat-card total">
+          <div class="stat-icon">
+            <el-icon :size="28"><Box /></el-icon>
+          </div>
+          <div class="stat-info">
+            <div class="stat-value">{{ totalInboundQty }}</div>
+            <div class="stat-label">入库总量</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 入库单列表 -->
+      <el-card>
+        <template #header>
+          <div class="card-header">
+            <span class="title">
+              <el-icon><List /></el-icon> 入库单据列表
+            </span>
+          </div>
+        </template>
+
+        <el-table :data="inboundOrders" stripe border row-key="id">
+          <el-table-column prop="id" label="入库单号" min-width="180">
+            <template #default="{ row }">
+              <span class="order-id">{{ row.id }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="warehouse" label="仓库" min-width="140" />
+          <el-table-column prop="type" label="入库类型" min-width="110" />
+          <el-table-column prop="totalQty" label="入库总数" min-width="90" align="center">
+            <template #default="{ row }">
+              <span class="qty-num">{{ row.totalQty }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" min-width="90" align="center">
+            <template #default="{ row }">
+              <el-tag :type="row.status === '已入库' ? 'success' : 'warning'" size="small">
+                {{ row.status }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" min-width="180" align="center" fixed="right">
+            <template #default="{ row }">
+              <el-button size="small" @click="viewDetail(row)">
+                <el-icon><View /></el-icon> 查看入库单
+              </el-button>
+              <el-button
+                v-if="row.status === '待验收'"
+                size="small"
+                type="primary"
+                @click="confirmInbound(row)"
+              >
+                验收确认
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-empty v-if="inboundOrders.length === 0" description="暂无入库单据" />
+      </el-card>
+    </template>
+
+    <!-- 新建入库单表单 -->
+    <template v-else>
+      <el-card>
+        <template #header>
+          <div class="form-header">
+            <el-button :icon="ArrowLeft" link @click="showInboundForm = false">返回</el-button>
+            <span class="title">新建入库单</span>
+          </div>
+        </template>
+
+        <el-form :model="form" label-width="100px" class="inbound-form">
+          <el-divider content-position="left">基本信息</el-divider>
+          <el-row :gutter="16">
+            <el-col :span="6">
+              <el-form-item label="入库单编号">
+                <el-input v-model="form.orderId" disabled />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="采购订单编号">
+                <el-input v-model="form.purchaseOrderId" placeholder="请输入采购单号" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="供应商名称">
+                <el-input v-model="form.supplierName" placeholder="请输入供应商名称" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="入库仓库" required>
+                <el-select v-model="form.warehouse" placeholder="请选择仓库" style="width: 100%">
+                  <el-option v-for="w in WAREHOUSES" :key="w" :label="w" :value="w" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="16">
+            <el-col :span="6">
+              <el-form-item label="入库类型" required>
+                <el-select v-model="form.type" placeholder="请选择类型" style="width: 100%">
+                  <el-option v-for="t in INBOUND_TYPES" :key="t" :label="t" :value="t" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-divider content-position="left">入库产品明细</el-divider>
+          <el-table :data="items" border size="small" row-key="key">
+            <el-table-column label="选择产品" min-width="180">
+              <template #default="{ row, $index }">
+                <el-select
+                  v-model="row.name"
+                  placeholder="请选择产品"
+                  filterable
+                  style="width: 100%"
+                  @change="(v) => onProductSelect(v, $index)"
+                >
+                  <el-option
+                    v-for="p in PRODUCT_CATALOG"
+                    :key="p.id"
+                    :label="p.name"
+                    :value="p.name"
+                  />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="产品名称" min-width="120">
+              <template #default="{ row }">
+                <el-input :model-value="row.name" disabled class="readonly-input" />
+              </template>
+            </el-table-column>
+            <el-table-column label="产品编码" min-width="120">
+              <template #default="{ row }">
+                <el-input :model-value="row.code" disabled class="readonly-input" />
+              </template>
+            </el-table-column>
+            <el-table-column label="品牌" min-width="100">
+              <template #default="{ row }">
+                <el-input v-model="row.brand" placeholder="待填写" />
+              </template>
+            </el-table-column>
+            <el-table-column label="规格型号" min-width="140">
+              <template #default="{ row }">
+                <el-input v-model="row.model" placeholder="待填写" />
+              </template>
+            </el-table-column>
+            <el-table-column label="单位" min-width="80">
+              <template #default="{ row }">
+                <el-input v-model="row.unit" placeholder="待填写" />
+              </template>
+            </el-table-column>
+            <el-table-column label="批次号" min-width="120">
+              <template #default="{ row }">
+                <el-input v-model="row.batch" placeholder="产品批次" />
+              </template>
+            </el-table-column>
+            <el-table-column label="当前可用库存" min-width="100" align="center">
+              <template #default="{ row }">
+                {{ row.available ?? '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column label="本次入库数量" min-width="120">
+              <template #default="{ row }">
+                <el-input-number v-model="row.qty" :min="1" style="width: 100%" />
+              </template>
+            </el-table-column>
+            <el-table-column label="入库仓位" min-width="100">
+              <template #default="{ row }">
+                <el-input v-model="row.pos" placeholder="如:A-01" />
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="60" align="center" fixed="right">
+              <template #default="{ $index }">
+                <el-button type="danger" link @click="removeItem($index)">
+                  <el-icon><Delete /></el-icon>
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <div class="table-footer">
+            <el-button type="primary" link @click="addItem">
+              <el-icon><Plus /></el-icon> 添加产品明细行
+            </el-button>
+            <div class="total-qty">
+              入库产品总数：<span class="num">{{ totalQty }}</span>
+            </div>
+          </div>
+
+          <el-divider content-position="left">入库确认</el-divider>
+          <el-row :gutter="16">
+            <el-col :span="8">
+              <el-form-item label="附件/照片上传">
+                <el-upload
+                  v-model:file-list="fileList"
+                  action="#"
+                  :auto-upload="false"
+                  list-type="picture"
+                  accept="image/*"
+                >
+                  <el-button>
+                    <el-icon><Camera /></el-icon> 拍摄/上传凭证
+                  </el-button>
+                </el-upload>
+              </el-form-item>
+            </el-col>
+            <el-col :span="16">
+              <el-row :gutter="16">
+                <el-col :span="8">
+                  <el-form-item label="入库时间" required>
+                    <el-date-picker
+                      v-model="form.inboundDate"
+                      type="datetime"
+                      placeholder="选择时间"
+                      style="width: 100%"
+                      value-format="YYYY-MM-DD HH:mm"
+                    />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="8">
+                  <el-form-item label="入库员" required>
+                    <el-input v-model="form.op" placeholder="填写操作成员" />
+                  </el-form-item>
+                </el-col>
+                <el-col :span="8">
+                  <el-form-item label="库管归属部门">
+                    <el-select v-model="form.dept" placeholder="请选择部门" style="width: 100%">
+                      <el-option v-for="d in DEPARTMENTS" :key="d" :label="d" :value="d" />
+                    </el-select>
+                  </el-form-item>
+                </el-col>
+                <el-col :span="24">
+                  <el-form-item>
+                    <el-checkbox v-model="form.confirm">
+                      确认货物已清点入库，信息真实准确
+                    </el-checkbox>
+                  </el-form-item>
+                </el-col>
+              </el-row>
+            </el-col>
+          </el-row>
+
+          <el-button type="primary" size="large" style="width: 100%" @click="submitInbound">
+            提交入库申请
+          </el-button>
+        </el-form>
+      </el-card>
+    </template>
+
+    <!-- 入库单详情弹窗 -->
+    <el-dialog v-model="showDetail" title="入库单详情" width="900px">
+      <template v-if="currentDetail">
+        <el-descriptions :column="3" border>
+          <el-descriptions-item label="单据编号">{{ currentDetail.id }}</el-descriptions-item>
+          <el-descriptions-item label="日期" :span="2">{{ currentDetail.time }}</el-descriptions-item>
+          <el-descriptions-item label="入库类型">{{ currentDetail.type }}</el-descriptions-item>
+          <el-descriptions-item label="供应商">{{ currentDetail.supplierName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="入库仓库">{{ currentDetail.warehouse }}</el-descriptions-item>
+          <el-descriptions-item label="采购单号">{{ currentDetail.purchaseOrderId || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="入库员">{{ currentDetail.op }}</el-descriptions-item>
+          <el-descriptions-item label="归属部门">{{ currentDetail.dept || '-' }}</el-descriptions-item>
+        </el-descriptions>
+
+        <el-divider content-position="left">明细清单 (合计总数: {{ currentDetail.totalQty }})</el-divider>
+        <el-table :data="currentDetail.items" border size="small">
+          <el-table-column prop="name" label="产品名称" min-width="120" />
+          <el-table-column prop="code" label="编码" min-width="100" />
+          <el-table-column label="品牌/规格" min-width="140">
+            <template #default="{ row }">
+              {{ row.brand || '-' }}/{{ row.model || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="batch" label="批次" min-width="100" />
+          <el-table-column prop="pos" label="仓位" min-width="80" />
+          <el-table-column prop="qty" label="数量" min-width="80" align="center">
+            <template #default="{ row }">
+              <span class="qty-highlight">{{ row.qty }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="unit" label="单位" min-width="60" />
+        </el-table>
+      </template>
       <template #footer>
-        <el-button type="primary" @click="showInboundDetail = false">关闭预览</el-button>
+        <el-button @click="showDetail = false">关闭</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Clock, Document, CircleCheck, List } from '@element-plus/icons-vue'
+import {
+  Plus, Clock, CircleCheck, Box, List, View, Delete, Camera, ArrowLeft
+} from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
 
 const systemStore = useSystemStore()
 
-// 订单筛选
-const orderFilter = ref('all')
+// 格式化单号（使用系统年份）
+const formatDocId = (prefix, num) => `${prefix}${systemStore.systemYear}${String(num).padStart(4, '0')}`
 
-// 订单数据 - 使用 computed 实现年份动态化
-const orders = computed(() => {
-  const year = systemStore.systemYear
-  const nextYear = year + 1
-  return [
-    {
-      orderId: `PO-${year}-0115-001`,
-      supplier: '漳州绿源农业合作社',
-      product: '蜜柚干',
-      quantity: 500,
-      expectedDate: `${year}-01-20`,
-      status: '待验收',
-      packageType: '箱装',
-      weight: 2.5,
-      size: '35×25×18'
-    },
-    {
-      orderId: `PO-${year}-0115-002`,
-      supplier: '平和县蜜柚加工厂',
-      product: '蜜柚干',
-      quantity: 300,
-      expectedDate: `${year}-01-21`,
-      status: '待验收',
-      packageType: '箱装',
-      weight: 2.5,
-      size: '35×25×18'
-    },
-    {
-      orderId: `PO-${year}-0112-001`,
-      supplier: '漳州绿源农业合作社',
-      product: '蜜柚干',
-      quantity: 450,
-      expectedDate: `${year}-01-18`,
-      status: '已入库',
-      packageType: '箱装',
-      weight: 2.5,
-      size: '35×25×18',
-      inboundRecord: {
-        inboundNo: `IN-${year}-0118-001`,
-        acceptQuantity: 450,
-        batchNo: `${year}0115A`,
-        productionDate: `${year}-01-15`,
-        expiryDate: `${nextYear}-01-15`,
-        location: 'A-01-01',
-        inboundTime: `${year}-01-18 14:30`,
-        operator: '张明',
-        remark: '验收合格，无破损'
-      }
-    },
-    {
-      orderId: `PO-${year}-0110-001`,
-      supplier: '南靖土楼食品有限公司',
-      product: '蜜柚干',
-      quantity: 600,
-      expectedDate: `${year}-01-16`,
-      status: '已入库',
-      packageType: '箱装',
-      weight: 2.5,
-      size: '35×25×18',
-      inboundRecord: {
-        inboundNo: `IN-${year}-0116-001`,
-        acceptQuantity: 598,
-        batchNo: `${year}0112B`,
-        productionDate: `${year}-01-12`,
-        expiryDate: `${nextYear}-01-12`,
-        location: 'A-01-02',
-        inboundTime: `${year}-01-16 09:45`,
-        operator: '张明',
-        remark: '2箱外包装破损，退回'
-      }
-    }
-  ]
+// ========== 常量数据 ==========
+const PRODUCT_CATALOG = [
+  { id: 'P1', name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱' },
+  { id: 'P2', name: '有机芥蓝', code: 'YJJL-02', brand: '漳州有机园', model: '1kg/捆', unit: '捆' },
+  { id: 'P3', name: '东山海产干货', code: 'DSHC-03', brand: '东山海品', model: '礼盒装', unit: '盒' },
+  { id: 'P4', name: '云霄枇杷膏', code: 'YXPP-04', brand: '云霄古方', model: '250ml/瓶', unit: '瓶' },
+  { id: 'P5', name: '漳州水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐' }
+]
+
+const WAREHOUSES = ['漳州龙文分拨仓', '漳州台商中心仓', '集美集散中心', '思明前置仓']
+const DEPARTMENTS = ['物流部', '仓储部', '采购部', '销售部', '运营部', '质检部']
+const INBOUND_TYPES = ['采购入库', '销售退货入库', '销售换货入库', '报溢入库', '借入入库', '期初入库', '盘盈入库', '调拨入库', '其他']
+
+// ========== 共享库存数据（用于跨模块同步） ==========
+const stockData = reactive({
+  '漳州龙文分拨仓': { 'MYG-01': 8, 'YJJL-02': 500, 'DSHC-03': 85, 'YXPP-04': 400, 'ZZSXC-05': 300 },
+  '漳州台商中心仓': { 'MYG-01': 200, 'YJJL-02': 300, 'DSHC-03': 60, 'YXPP-04': 150, 'ZZSXC-05': 550 }
 })
 
-// 统计数据
-const pendingCount = computed(() => orders.value.filter(o => o.status === '待验收').length)
-const completedCount = computed(() => orders.value.filter(o => o.status === '已入库').length)
-const todayInboundCount = computed(() => {
-  return orders.value.filter(o => o.inboundRecord?.inboundTime?.startsWith(systemStore.systemDateISO)).length
-})
+const getStockCount = (wh, code) => stockData[wh]?.[code] || 0
 
-// 筛选后的订单
-const filteredOrders = computed(() => {
-  if (orderFilter.value === 'all') return orders.value
-  if (orderFilter.value === 'pending') return orders.value.filter(o => o.status === '待验收')
-  return orders.value.filter(o => o.status === '已入库')
-})
+const updatePhysicalStock = (wh, code, qty, op = 'add') => {
+  if (!stockData[wh]) stockData[wh] = {}
+  const current = stockData[wh][code] || 0
+  stockData[wh][code] = op === 'add' ? current + qty : Math.max(0, current - qty)
+}
 
-// 入库表单
+// ========== 入库单数据 ==========
+// 初始假数据（使用 computed 实现动态年份）
+const initialInboundOrders = computed(() => [
+  {
+    id: formatDocId('RK', 1),
+    purchaseOrderId: formatDocId('CG', 101),
+    supplierName: '平和农产合作社',
+    warehouse: '漳州龙文分拨仓',
+    type: '采购入库',
+    items: [
+      { name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱', batch: `BT${systemStore.systemYear}0115`, qty: 200, pos: 'A-01-02' }
+    ],
+    totalQty: 200,
+    status: '已入库',
+    time: systemStore.offsetDate('2024-01-15') + ' 09:30',
+    op: '张三',
+    dept: '仓储部'
+  },
+  {
+    id: formatDocId('RK', 2),
+    purchaseOrderId: formatDocId('CG', 102),
+    supplierName: '漳州有机园',
+    warehouse: '漳州龙文分拨仓',
+    type: '采购入库',
+    items: [
+      { name: '有机芥蓝', code: 'YJJL-02', brand: '漳州有机园', model: '1kg/捆', unit: '捆', batch: `BT${systemStore.systemYear}0118`, qty: 500, pos: 'B-02-01' }
+    ],
+    totalQty: 500,
+    status: '已入库',
+    time: systemStore.offsetDate('2024-01-18') + ' 14:20',
+    op: '李四',
+    dept: '仓储部'
+  },
+  {
+    id: formatDocId('RK', 3),
+    purchaseOrderId: formatDocId('CG', 103),
+    supplierName: '东山海品公司',
+    warehouse: '漳州台商中心仓',
+    type: '采购入库',
+    items: [
+      { name: '东山海产干货', code: 'DSHC-03', brand: '东山海品', model: '礼盒装', unit: '盒', batch: `BT${systemStore.systemYear}0120`, qty: 80, pos: 'C-01-03' }
+    ],
+    totalQty: 80,
+    status: '待验收',
+    time: systemStore.offsetDate('2024-01-20') + ' 10:15',
+    op: '王五',
+    dept: '采购部'
+  },
+  {
+    id: formatDocId('RK', 4),
+    purchaseOrderId: '',
+    supplierName: '云霄古方药业',
+    warehouse: '漳州龙文分拨仓',
+    type: '销售退货入库',
+    items: [
+      { name: '云霄枇杷膏', code: 'YXPP-04', brand: '云霄古方', model: '250ml/瓶', unit: '瓶', batch: `BT${systemStore.systemYear}0108`, qty: 50, pos: 'D-01-02' }
+    ],
+    totalQty: 50,
+    status: '待验收',
+    time: systemStore.offsetDate('2024-01-22') + ' 16:45',
+    op: '赵六',
+    dept: '销售部'
+  }
+])
+
+// 用户新增的订单
+const userAddedOrders = ref([])
+
+// 合并显示：初始数据 + 用户新增
+const inboundOrders = computed(() => [...userAddedOrders.value, ...initialInboundOrders.value])
 const showInboundForm = ref(false)
-const inboundForm = reactive({
+const showDetail = ref(false)
+const currentDetail = ref(null)
+
+// 统计
+const pendingCount = computed(() => inboundOrders.value.filter(o => o.status === '待验收').length)
+const completedCount = computed(() => inboundOrders.value.filter(o => o.status === '已入库').length)
+const totalInboundQty = computed(() =>
+  inboundOrders.value.reduce((sum, o) => sum + (o.totalQty || 0), 0)
+)
+
+// ========== 表单数据 ==========
+const form = reactive({
   orderId: '',
-  supplier: '',
-  product: '',
-  packageType: '',
-  weight: '',
-  size: '',
-  orderQuantity: 0,
-  acceptQuantity: 0,
-  batchNo: '',
-  productionDate: '',
-  expiryDate: '',
-  location: 'A-01-01',
-  remark: ''
+  purchaseOrderId: '',
+  supplierName: '',
+  warehouse: '',
+  type: '',
+  inboundDate: '',
+  op: '',
+  dept: '',
+  confirm: false
 })
 
-// 入库单详情
-const showInboundDetail = ref(false)
-const currentInbound = ref(null)
+const items = ref([{ key: Date.now(), name: '', code: '', brand: '', model: '', unit: '', batch: '', available: null, qty: 1, pos: '' }])
+const fileList = ref([])
 
-// 打开入库表单
-const openInboundForm = (order) => {
-  inboundForm.orderId = order.orderId
-  inboundForm.supplier = order.supplier
-  inboundForm.product = order.product
-  inboundForm.packageType = order.packageType
-  inboundForm.weight = order.weight
-  inboundForm.size = order.size
-  inboundForm.orderQuantity = order.quantity
-  inboundForm.acceptQuantity = order.quantity
-  inboundForm.batchNo = ''
-  inboundForm.productionDate = ''
-  inboundForm.expiryDate = ''
-  inboundForm.location = 'A-01-01'
-  inboundForm.remark = ''
-  showInboundForm.value = true
+// 生成单号
+const createOrderNumber = (prefix) => {
+  const now = new Date()
+  const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`
+  return `${prefix}${dateStr}${Math.floor(Math.random() * 100)}`
+}
+
+// 监听表单打开，初始化单号和日期
+watch(showInboundForm, (val) => {
+  if (val) {
+    form.orderId = createOrderNumber('RK')
+    form.inboundDate = new Date().toISOString().slice(0, 16).replace('T', ' ')
+    form.purchaseOrderId = ''
+    form.supplierName = ''
+    form.warehouse = ''
+    form.type = ''
+    form.op = ''
+    form.dept = ''
+    form.confirm = false
+    items.value = [{ key: Date.now(), name: '', code: '', brand: '', model: '', unit: '', batch: '', available: null, qty: 1, pos: '' }]
+    fileList.value = []
+  }
+})
+
+// 产品明细总数
+const totalQty = computed(() => items.value.reduce((sum, item) => sum + (item.qty || 0), 0))
+
+// 选择产品时自动填充
+const onProductSelect = (productName, index) => {
+  const p = PRODUCT_CATALOG.find(x => x.name === productName)
+  if (p) {
+    items.value[index] = {
+      ...items.value[index],
+      name: p.name,
+      code: p.code,
+      brand: '',
+      model: '',
+      unit: '',
+      available: getStockCount(form.warehouse, p.code)
+    }
+  }
+}
+
+// 监听仓库变化，更新可用库存
+watch(() => form.warehouse, (newWh) => {
+  if (newWh) {
+    items.value.forEach(item => {
+      if (item.code) {
+        item.available = getStockCount(newWh, item.code)
+      }
+    })
+  }
+})
+
+// 添加/删除明细行
+const addItem = () => {
+  items.value.push({ key: Date.now(), name: '', code: '', brand: '', model: '', unit: '', batch: '', available: null, qty: 1, pos: '' })
+}
+
+const removeItem = (index) => {
+  items.value.splice(index, 1)
 }
 
 // 提交入库单
 const submitInbound = () => {
-  if (!inboundForm.batchNo) {
-    ElMessage.warning('请填写生产批次号')
+  if (!form.warehouse) {
+    ElMessage.warning('请选择入库仓库')
     return
   }
-  if (!inboundForm.productionDate) {
-    ElMessage.warning('请选择生产日期')
+  if (!form.type) {
+    ElMessage.warning('请选择入库类型')
     return
   }
-  if (!inboundForm.expiryDate) {
-    ElMessage.warning('请选择保质期截止日期')
+  if (!form.inboundDate) {
+    ElMessage.warning('请选择入库时间')
+    return
+  }
+  if (!form.op) {
+    ElMessage.warning('请填写入库员')
+    return
+  }
+  if (!form.confirm) {
+    ElMessage.warning('请确认货物已清点入库')
+    return
+  }
+  if (items.value.every(i => !i.name)) {
+    ElMessage.warning('请至少添加一个产品明细')
     return
   }
 
-  // 生成入库单号
-  const dateStr = systemStore.systemDateISO.replace(/-/g, '').slice(4) // MMDD
-  const inboundNo = `IN-${systemStore.systemYear}-${dateStr}-${String(Math.floor(Math.random() * 900) + 100).padStart(3, '0')}`
-
-  // 更新订单状态
-  const order = orders.value.find(o => o.orderId === inboundForm.orderId)
-  if (order) {
-    order.status = '已入库'
-    order.inboundRecord = {
-      inboundNo,
-      supplier: inboundForm.supplier,
-      orderId: inboundForm.orderId,
-      product: inboundForm.product,
-      packageType: inboundForm.packageType,
-      weight: inboundForm.weight,
-      size: inboundForm.size,
-      acceptQuantity: inboundForm.acceptQuantity,
-      batchNo: inboundForm.batchNo,
-      productionDate: inboundForm.productionDate,
-      expiryDate: inboundForm.expiryDate,
-      location: inboundForm.location,
-      inboundTime: systemStore.systemDateISO + ' ' + new Date().toTimeString().slice(0, 5),
-      operator: '张明',
-      remark: inboundForm.remark
-    }
+  const order = {
+    ...form,
+    id: form.orderId,
+    items: items.value.filter(i => i.name),
+    totalQty: totalQty.value,
+    status: '待验收',
+    time: form.inboundDate,
+    attachments: fileList.value
   }
 
+  userAddedOrders.value.unshift(order)
   showInboundForm.value = false
-  ElMessage.success(`入库单 ${inboundNo} 创建成功`)
+  ElMessage.success('入库单已生成')
 }
 
-// 查看入库记录
-const viewInboundRecord = (order) => {
-  if (order.inboundRecord) {
-    currentInbound.value = {
-      ...order.inboundRecord,
-      supplier: order.supplier,
-      orderId: order.orderId,
-      product: order.product,
-      packageType: order.packageType,
-      weight: order.weight,
-      size: order.size
-    }
-    showInboundDetail.value = true
-  }
+// 验收确认
+const confirmInbound = (order) => {
+  order.items.forEach(item => {
+    updatePhysicalStock(order.warehouse, item.code, item.qty, 'add')
+  })
+  order.status = '已入库'
+  ElMessage.success('单据已验收，库存已更新')
+}
+
+// 查看详情
+const viewDetail = (order) => {
+  currentDetail.value = order
+  showDetail.value = true
 }
 </script>
 
@@ -482,6 +588,9 @@ const viewInboundRecord = (order) => {
 }
 
 .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
   margin-bottom: 20px;
 }
 
@@ -527,8 +636,8 @@ const viewInboundRecord = (order) => {
 }
 
 .stat-card.pending .stat-icon { background: linear-gradient(135deg, #f59e0b, #d97706); }
-.stat-card.today .stat-icon { background: linear-gradient(135deg, #3b82f6, #2563eb); }
 .stat-card.completed .stat-icon { background: linear-gradient(135deg, #10b981, #059669); }
+.stat-card.total .stat-icon { background: linear-gradient(135deg, #3b82f6, #2563eb); }
 
 .stat-value {
   font-size: 28px;
@@ -543,14 +652,9 @@ const viewInboundRecord = (order) => {
   margin-top: 2px;
 }
 
-/* 订单卡片 */
-.order-card {
-  margin-bottom: 20px;
-}
-
+/* 卡片头部 */
 .card-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
 }
 
@@ -562,49 +666,61 @@ const viewInboundRecord = (order) => {
   font-size: 15px;
 }
 
+.form-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.form-header .title {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+/* 订单号 */
 .order-id {
   font-family: monospace;
   font-size: 13px;
   color: #4f46e5;
 }
 
-/* 入库表单 */
+.qty-num {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.qty-highlight {
+  font-weight: 700;
+  color: #ef4444;
+}
+
+/* 表单 */
 .inbound-form :deep(.el-divider__text) {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: #6b7280;
 }
 
-/* 入库单详情 */
-.inbound-detail {
-  padding: 8px 0;
+.readonly-input :deep(.el-input__inner) {
+  background: #f5f5f5;
 }
 
-.detail-header {
+.table-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 16px 0;
 }
 
-.inbound-no .label {
-  font-size: 12px;
-  color: #9ca3af;
-  display: block;
+.total-qty {
+  font-weight: 600;
+  color: #374151;
 }
 
-.inbound-no .value {
-  font-size: 18px;
-  font-weight: 700;
-  font-family: monospace;
-  color: #1e40af;
-}
-
-.detail-desc .highlight {
-  font-weight: 700;
-  color: #059669;
+.total-qty .num {
+  font-size: 20px;
+  color: #ef4444;
+  margin-left: 8px;
 }
 
 @media (max-width: 768px) {

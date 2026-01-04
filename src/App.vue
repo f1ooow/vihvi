@@ -69,7 +69,7 @@
               <el-menu-item index="/data-center/inventory">库存台账</el-menu-item>
               <el-menu-item index="/data-center/logistics">物流配送</el-menu-item>
               <el-menu-item index="/data-center/expenses">费用明细</el-menu-item>
-              <el-menu-item index="/data-center/sandbox">需求波动决策沙盘</el-menu-item>
+              <el-menu-item index="/data-center/sandbox">需求波动决策</el-menu-item>
             </el-sub-menu>
 
             <!-- 生产计划 -->
@@ -477,7 +477,7 @@ const goHome = () => {
   flex: 1;
   overflow-y: auto;
   padding: 24px;
-  background: #f0f2f5;
+  background: white;
   display: flex;
   flex-direction: column;
 }

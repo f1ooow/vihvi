@@ -1,253 +1,291 @@
 <template>
-  <div class="sandbox-page">
-    <!-- 预测录入 -->
-    <el-card v-if="!started" class="box-card">
-      <template #header>
-        <div class="card-header">
-          <span>预测备货量录入</span>
-          <span class="formula">公式：预测值 = 第8周×0.6 + 第7周×0.4，备货量 = 预测值 × 安全系数</span>
-        </div>
-      </template>
-      <el-table :data="productData" stripe border>
-        <el-table-column prop="category" label="品类" min-width="120" />
-        <el-table-column prop="week7" label="第7周销量" min-width="100" align="center" />
-        <el-table-column prop="week8" label="第8周销量" min-width="100" align="center" />
-        <el-table-column prop="safetyFactor" label="安全系数" min-width="80" align="center" />
-        <el-table-column label="建议备货量" min-width="160" align="center">
-          <template #default="{ row }">
-            <el-input-number v-model="row.forecast" :min="0" :max="2000" />
-          </template>
-        </el-table-column>
-      </el-table>
-      <div class="table-footer">
-        <div class="footer-info">
-          <span>合计备货：<strong>{{ totalForecast }}</strong> 件</span>
-          <span class="cost-info">
-            采购成本：<strong :class="{ 'over-budget': !canAffordInitial }">¥{{ initialCost.toLocaleString() }}</strong>
-            <span class="budget-hint">（初始资金 ¥{{ INITIAL_FUNDS.toLocaleString() }}）</span>
-          </span>
-        </div>
-        <el-button type="primary" :disabled="!isInputValid || !canAffordInitial" @click="startSimulation">
-          开始模拟
-        </el-button>
-      </div>
-    </el-card>
+  <div class="sandbox-container">
+    <!-- 开始界面 -->
+    <div v-if="!gameStarted" class="start-screen">
+      <div class="start-card">
+        <h1>需求波动决策沙盘</h1>
+        <p class="subtitle">12周经营挑战</p>
 
-    <!-- 沙盘主界面 -->
-    <template v-else>
-      <div class="sandbox-layout">
-        <!-- 左侧：图表区 -->
-        <div class="chart-area">
-          <el-card class="chart-card main-chart">
-            <template #header>库存与需求趋势</template>
-            <div ref="mainChartRef" class="chart-container"></div>
-          </el-card>
-          <!-- 经营概况和经营日志并列 -->
-          <div class="bottom-row">
-            <el-card class="summary-card">
-              <template #header>本季度经营概况</template>
-              <div class="summary-content">
-                <div class="summary-grid">
-                  <div class="summary-item">
-                    <div class="summary-label">累计销量</div>
-                    <div class="summary-value">{{ totalSales.toLocaleString() }} 件</div>
-                  </div>
-                  <div class="summary-item">
-                    <div class="summary-label">累计利润</div>
-                    <div class="summary-value" :class="totalProfit >= 0 ? 'profit-positive' : 'profit-negative'">
-                      ¥{{ totalProfit.toLocaleString() }}
-                    </div>
-                  </div>
-                  <div class="summary-item">
-                    <div class="summary-label">当前库存</div>
-                    <div class="summary-value" :class="currentStock > 0 ? 'highlight-blue' : 'highlight-red'">
-                      {{ currentStock.toLocaleString() }} 件
-                    </div>
-                  </div>
-                  <div class="summary-item">
-                    <div class="summary-label">本周仓储费</div>
-                    <div class="summary-value cost">¥{{ (currentStock * HOLDING_COST).toLocaleString() }}</div>
-                  </div>
-                </div>
-                <div class="summary-grid" style="margin-top: 12px;">
-                  <div class="summary-item">
-                    <div class="summary-label">累计仓储</div>
-                    <div class="summary-value cost">¥{{ totalHoldingCost.toLocaleString() }}</div>
-                  </div>
-                  <div class="summary-item">
-                    <div class="summary-label">累计过期</div>
-                    <div class="summary-value cost">¥{{ totalSpoilageLoss.toLocaleString() }}</div>
-                  </div>
-                  <div class="summary-item">
-                    <div class="summary-label">累计缺货</div>
-                    <div class="summary-value cost">¥{{ totalStockoutLoss.toLocaleString() }}</div>
-                  </div>
-                  <div class="summary-item">
-                    <div class="summary-label">库存健康度</div>
-                    <div class="summary-value" :style="{ color: stockHealthColor }">{{ stockHealthPercent }}%</div>
-                  </div>
-                </div>
-              </div>
-            </el-card>
-            <el-card class="history-card">
-              <template #header>经营日志</template>
-              <div class="history-list">
-                <div v-for="h in history" :key="h.week" class="history-item">
-                  <span class="h-day">第{{ h.week }}周</span>
-                  <span class="h-event">{{ h.event }}</span>
-                  <span class="h-data">需{{ h.demand }}/售{{ h.sales }}/存{{ h.endStock }}</span>
-                  <span class="h-profit" :class="{ negative: h.profit < 0 }">{{ h.profit >= 0 ? '+' : '' }}{{ h.profit.toLocaleString() }}</span>
-                  <el-tag :type="h.statusType" size="small">{{ h.status }}</el-tag>
-                </div>
-                <div v-if="!history.length" class="history-empty">暂无经营记录</div>
-              </div>
-            </el-card>
+        <!-- 历史趋势图 -->
+        <div class="chart-section">
+          <div class="section-title">历史销量数据</div>
+          <div ref="startChartRef" class="start-chart"></div>
+        </div>
+
+        <!-- 三栏信息 -->
+        <div class="info-cards">
+          <div class="info-card">
+            <div class="info-title">你的角色</div>
+            <p>「绿鲜源」供应链专员</p>
+            <p>负责礼盒产品备货决策</p>
+          </div>
+          <div class="info-card">
+            <div class="info-title">预测公式</div>
+            <p><code>上周×0.6 + 上上周×0.4</code></p>
+            <p>安全系数 1.05~1.15</p>
+          </div>
+          <div class="info-card">
+            <div class="info-title">胜负规则</div>
+            <p>备多积压亏损，备少缺货扣分</p>
+            <p>声誉≤40 游戏结束</p>
           </div>
         </div>
 
-        <!-- 右侧：操作区 -->
-        <div class="control-area">
-          <!-- 本周状态卡片 -->
-          <el-card class="control-card">
-            <template #header>
-              <div class="card-header">
-                <span>第 {{ currentWeek }} / {{ TOTAL_WEEKS }} 周</span>
-                <el-tag v-if="currentWeek <= TOTAL_WEEKS" type="primary">进行中</el-tag>
-                <el-tag v-else type="success">已完成</el-tag>
-              </div>
-            </template>
+        <el-button type="primary" size="large" @click="startGame">
+          开始挑战
+        </el-button>
+      </div>
+    </div>
 
-            <div v-if="currentWeek <= TOTAL_WEEKS" class="day-panel">
-              <!-- 新闻广播（移到卡片内部，避免布局跳动） -->
-              <div class="news-broadcast" :class="{ 'no-event': !todayEvent }">
-                <template v-if="todayEvent">
-                  <div class="broadcast-icon">{{ todayEvent.icon }}</div>
-                  <div class="broadcast-content">
-                    <div class="broadcast-label">市场快讯</div>
-                    <div class="broadcast-text">{{ todayEvent.text }}</div>
-                  </div>
-                </template>
-                <template v-else>
-                  <div class="broadcast-icon">📊</div>
-                  <div class="broadcast-content">
-                    <div class="broadcast-label">市场快讯</div>
-                    <div class="broadcast-text">本周市场平稳，无重大事件</div>
-                  </div>
-                </template>
-              </div>
-
-              <!-- 本周经营状况 -->
-              <div class="section-title">本周经营状况</div>
-              <div class="status-grid">
-                <div class="status-item">
-                  <div class="status-label">期初库存</div>
-                  <div class="status-value">{{ currentStock }} 件</div>
-                </div>
-                <div class="status-item">
-                  <div class="status-label">本周到货</div>
-                  <div class="status-value" :class="pendingReplenish > 0 ? 'highlight-green' : ''">
-                    {{ pendingReplenish > 0 ? '+' : '' }}{{ pendingReplenish }} 件
-                  </div>
-                </div>
-                <div class="status-item">
-                  <div class="status-label">可用库存</div>
-                  <div class="status-value highlight-blue">{{ currentStock + pendingReplenish }} 件</div>
-                </div>
-                <div class="status-item">
-                  <div class="status-label">预计需求</div>
-                  <div class="status-value highlight-orange">{{ expectedDemand }} 件</div>
-                </div>
-                <div class="status-item">
-                  <div class="status-label">当前售价</div>
-                  <div class="status-value">¥{{ currentPriceVal }}</div>
-                </div>
-                <div class="status-item">
-                  <div class="status-label">可用资金</div>
-                  <div class="status-value" :class="funds >= 0 ? 'highlight-blue' : 'highlight-red'">
-                    ¥{{ funds.toLocaleString() }}
-                  </div>
-                </div>
-              </div>
-
-              <!-- 需求预测参考 -->
-              <div class="forecast-hint">
-                <div class="hint-title">需求预测参考（加权移动平均）</div>
-                <div class="hint-row">
-                  <span>{{ prevWeekLabel1 }}需求：{{ prevDemand1 }}</span>
-                  <span>{{ prevWeekLabel2 }}需求：{{ prevDemand2 }}</span>
-                  <span class="hint-result">预测 = {{ prevDemand2 }}×0.6 + {{ prevDemand1 }}×0.4 = <strong>{{ suggestedForecast }}</strong></span>
-                </div>
-              </div>
-
-              <el-divider>下周决策</el-divider>
-
-              <!-- 定价决策 -->
-              <div class="decision-box">
-                <div class="decision-header">
-                  <span class="decision-title">定价调整</span>
-                  <span class="current-price">当前 ¥{{ currentPriceVal }}</span>
-                  <span class="price-effect" :class="priceEffectClass">{{ priceEffectText }}</span>
-                </div>
-                <div class="decision-controls">
-                  <el-button size="small" :disabled="currentPriceVal <= 60" @click="adjustPrice(-10)">
-                    降价 -¥10
-                  </el-button>
-                  <el-button size="small" type="info" plain @click="adjustPrice(0)">维持</el-button>
-                  <el-button size="small" :disabled="currentPriceVal >= 150" @click="adjustPrice(10)">
-                    涨价 +¥10
-                  </el-button>
-                </div>
-              </div>
-
-              <!-- 订货决策 -->
-              <div class="decision-box">
-                <div class="decision-header">
-                  <span class="decision-title">订货量（下周到货）</span>
-                  <el-checkbox v-model="useEmergencySupply" :disabled="!canUseEmergency" size="small">
-                    紧急调货+400件（+¥30/件）
-                  </el-checkbox>
-                </div>
-                <div class="supply-info">
-                  供应上限：{{ maxReplenish }} 件
-                  <span v-if="todayEvent?.effect === 'supply'" class="supply-warning">（供应受限）</span>
-                  <span v-if="funds < 0" class="supply-warning">（资金不足！）</span>
-                </div>
-                <el-slider
-                  v-model="replenishAmount"
-                  :min="0"
-                  :max="Math.max(100, maxReplenish)"
-                  :step="100"
-                  show-input
-                  :disabled="maxReplenish === 0"
-                />
-                <div class="order-cost">订货成本：¥{{ orderCost.toLocaleString() }}</div>
-              </div>
-
-              <el-button type="primary" size="large" class="confirm-btn" @click="confirmWeek">
-                确认决策，结算本周
-              </el-button>
-            </div>
-
-            <div v-else class="result-panel">
-              <div class="result-grade" :class="gradeClass">{{ grade }}</div>
-              <div class="result-profit">
-                累计利润：<strong :class="{ negative: totalProfit < 0 }">¥{{ totalProfit.toLocaleString() }}</strong>
-              </div>
-              <div class="result-stats">
-                <div>总销量：{{ totalSales }} 件</div>
-                <div>仓储成本：¥{{ totalHoldingCost.toLocaleString() }}</div>
-                <div>过期损失：¥{{ totalSpoilageLoss.toLocaleString() }}</div>
-                <div>缺货损失：¥{{ totalStockoutLoss.toLocaleString() }}</div>
-              </div>
-              <div class="grade-hint">
-                A级：利润≥8万 | B级：利润≥5万 | C级：利润≥2万 | D级：利润&lt;2万
-              </div>
-              <el-button type="primary" @click="resetAll">重新开始</el-button>
-            </div>
-          </el-card>
+    <!-- 游戏主界面 -->
+    <div v-else class="game-screen">
+      <!-- 顶部状态 -->
+      <div class="top-bar">
+        <div class="week-info">
+          <span class="week-label">第 {{ currentWeek }} 周</span>
+          <span class="week-progress">/ 12</span>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">库存</span>
+            <span class="stat-value">{{ currentStock }}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">资金</span>
+            <span class="stat-value">¥{{ funds.toLocaleString() }}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">声誉</span>
+            <span class="stat-value" :class="reputationColor">{{ reputation }}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">累计利润</span>
+            <span class="stat-value" :class="totalProfit >= 0 ? 'positive' : 'negative'">
+              ¥{{ totalProfit.toLocaleString() }}
+            </span>
+          </div>
         </div>
       </div>
-    </template>
+
+      <!-- Game Over (声誉过低) -->
+      <div v-if="isGameOver" class="end-screen">
+        <div class="end-card game-over">
+          <div class="grade grade-d">GAME OVER</div>
+          <div class="end-title">{{ gameOverReason }}</div>
+          <div class="end-profit">
+            累计利润：<strong>¥{{ totalProfit.toLocaleString() }}</strong>
+          </div>
+          <div class="end-stats">
+            <div class="end-stat">
+              <span class="label">坚持周数</span>
+              <span class="value">{{ currentWeek }} 周</span>
+            </div>
+            <div class="end-stat">
+              <span class="label">最终声誉</span>
+              <span class="value">{{ reputation }} 分</span>
+            </div>
+          </div>
+          <el-button type="primary" @click="resetGame">重新开始</el-button>
+        </div>
+      </div>
+
+      <!-- 正常游戏结束 -->
+      <div v-else-if="gameEnded" class="end-screen">
+        <div class="end-card">
+          <div class="grade" :class="'grade-' + finalGrade.toLowerCase()">{{ finalGrade }}</div>
+          <div class="end-title">挑战完成</div>
+          <div class="end-profit">
+            累计利润：<strong>¥{{ totalProfit.toLocaleString() }}</strong>
+          </div>
+          <div class="end-stats">
+            <div class="end-stat">
+              <span class="label">总销量</span>
+              <span class="value">{{ totalSales }} 件</span>
+            </div>
+            <div class="end-stat">
+              <span class="label">缺货次数</span>
+              <span class="value">{{ stockoutCount }} 次</span>
+            </div>
+            <div class="end-stat">
+              <span class="label">积压次数</span>
+              <span class="value">{{ excessCount }} 次</span>
+            </div>
+          </div>
+          <div class="grade-hint">
+            A: 利润≥6万 | B: ≥4万 | C: ≥2万 | D: &lt;2万
+          </div>
+          <el-button type="primary" @click="resetGame">再来一次</el-button>
+        </div>
+      </div>
+
+      <!-- 主游戏区域 -->
+      <div v-else class="main-area">
+        <!-- 左侧：市场信息 -->
+        <div class="market-panel">
+          <div class="panel-header">历史销量趋势</div>
+
+          <!-- 销量图表 -->
+          <div class="chart-container">
+            <div ref="chartRef" class="sales-chart"></div>
+          </div>
+
+          <!-- 市场事件 -->
+          <div class="panel-header" style="margin-top: 16px;">本周市场情报</div>
+          <div class="event-box" :class="currentEvent ? 'has-event' : ''">
+            <div v-if="currentEvent" class="event-content">
+              <span class="event-icon">{{ currentEvent.icon }}</span>
+              <div class="event-info">
+                <span class="event-text">{{ currentEvent.text }}</span>
+                <span class="event-hint">{{ currentEvent.hint }}</span>
+              </div>
+            </div>
+            <div v-else class="event-content no-event">
+              <span class="event-icon">-</span>
+              <span class="event-text">本周市场平稳，无特殊情况</span>
+            </div>
+          </div>
+
+          <!-- 经营记录 -->
+          <div class="history-box" v-if="history.length">
+            <div class="panel-header">经营记录</div>
+            <div class="history-list">
+              <div v-for="h in history" :key="h.week" class="history-item">
+                <span class="h-week">W{{ h.week + 7 }}</span>
+                <span class="h-demand">需{{ h.demand }}</span>
+                <span class="h-stock">备{{ h.prepared }}</span>
+                <span class="h-result" :class="h.status">{{ h.statusText }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：决策区 -->
+        <div class="decision-panel">
+          <!-- 策略卡选择 -->
+          <div class="strategy-section">
+            <div class="panel-header">策略卡（每周限用1张）</div>
+            <div class="card-list">
+              <div
+                v-for="card in strategyCards"
+                :key="card.id"
+                class="strategy-card"
+                :class="{ selected: selectedCard?.id === card.id, disabled: card.uses <= 0 }"
+                @click="selectCard(card)"
+              >
+                <div class="card-name">{{ card.name }}</div>
+                <div class="card-desc">{{ card.desc }}</div>
+                <div class="card-footer">
+                  <span class="card-uses">{{ card.uses }}/{{ card.maxUses }}</span>
+                  <span class="card-rep" :class="card.rep >= 0 ? 'positive' : 'negative'">
+                    声誉{{ card.rep >= 0 ? '+' : '' }}{{ card.rep }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-header">备货决策</div>
+
+          <div class="current-status">
+            <div class="status-row">
+              <span>当前库存</span>
+              <strong>{{ currentStock }} 件</strong>
+            </div>
+          </div>
+
+          <div class="order-section">
+            <div class="order-label">本周采购量</div>
+            <div class="order-input">
+              <el-input-number
+                v-model="orderAmount"
+                :min="0"
+                :max="maxOrder"
+                :step="100"
+                size="large"
+              />
+              <span class="order-hint">
+                上限 {{ maxOrder }} 件（{{ orderLimit.reason }}）
+                <template v-if="selectedCard?.id === 'restock'">
+                  · 已启用紧急调货
+                </template>
+              </span>
+            </div>
+            <div class="order-cost" :class="{ markup: selectedCard?.id === 'restock' && orderAmount > SUPPLY_LIMIT }">
+              采购成本：¥{{ calculateOrderCost(orderAmount).toLocaleString() }}
+              <span v-if="selectedCard?.id === 'restock' && orderAmount > SUPPLY_LIMIT" class="cost-hint">
+                （超额{{ orderAmount - SUPPLY_LIMIT }}件+50%）
+              </span>
+            </div>
+          </div>
+
+          <el-button
+            type="primary"
+            size="large"
+            class="confirm-btn"
+            @click="confirmWeek"
+          >
+            确认，进入下周
+          </el-button>
+        </div>
+      </div>
+
+      <!-- 周结算弹窗 -->
+      <el-dialog v-model="showResult" title="本周结算" width="400" :close-on-click-modal="false">
+        <div class="result-content">
+          <div class="result-row">
+            <span>实际需求</span>
+            <strong>{{ weekResult.demand }} 件</strong>
+          </div>
+          <div class="result-row">
+            <span>可售库存</span>
+            <strong>{{ weekResult.available }} 件</strong>
+          </div>
+          <div class="result-row">
+            <span>实际销售</span>
+            <strong>{{ weekResult.sales }} 件</strong>
+          </div>
+          <div class="result-row" v-if="weekResult.stockout > 0">
+            <span>缺货数量</span>
+            <strong class="negative">{{ weekResult.stockout }} 件</strong>
+          </div>
+          <div class="result-row" v-if="weekResult.excess > 0">
+            <span>库存积压</span>
+            <strong class="warning">{{ weekResult.excess }} 件</strong>
+          </div>
+          <div class="result-row" v-if="weekResult.spoilage > 0">
+            <span>库存腐损</span>
+            <strong class="warning">-{{ weekResult.spoilage }} 件</strong>
+          </div>
+          <div class="result-divider"></div>
+          <div class="result-row">
+            <span>销售收入</span>
+            <strong>¥{{ weekResult.revenue?.toLocaleString() }}</strong>
+          </div>
+          <div class="result-row">
+            <span>采购成本</span>
+            <strong>-¥{{ weekResult.cost?.toLocaleString() }}</strong>
+          </div>
+          <div class="result-row">
+            <span>声誉变化</span>
+            <strong :class="weekResult.reputationChange >= 0 ? 'positive' : 'negative'">
+              {{ weekResult.reputationChange >= 0 ? '+' : '' }}{{ weekResult.reputationChange }}
+            </strong>
+          </div>
+          <div class="result-divider"></div>
+          <div class="result-row profit">
+            <span>本周利润</span>
+            <strong :class="weekResult.profit >= 0 ? 'positive' : 'negative'">
+              {{ weekResult.profit >= 0 ? '+' : '' }}¥{{ weekResult.profit?.toLocaleString() }}
+            </strong>
+          </div>
+        </div>
+        <template #footer>
+          <el-button type="primary" @click="nextWeek">
+            {{ currentWeek < 12 ? '继续' : '查看结果' }}
+          </el-button>
+        </template>
+      </el-dialog>
+    </div>
   </div>
 </template>
 
@@ -255,762 +293,1267 @@
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import * as echarts from 'echarts'
 
-const productData = ref([
-  { category: '海产干货礼盒', week7: 530, week8: 555, safetyFactor: 1.05, forecast: null },
-  { category: '禽蛋制品礼盒', week7: 560, week8: 590, safetyFactor: 1.10, forecast: null },
-  { category: '粮油调味礼盒', week7: 415, week8: 430, safetyFactor: 1.05, forecast: null },
-  { category: '综合组合礼盒', week7: 660, week8: 700, safetyFactor: 1.08, forecast: null }
-])
+// 常量
+const UNIT_COST = 60
+const BASE_SELL_PRICE = 100
+const SPOILAGE_RATE = 0.08 // 8%腐损率
+const INITIAL_FUNDS = 100000 // 初始现金（不含库存）
+const INITIAL_STOCK = 2400   // 初始库存（视为已有资产）
+const SUPPLY_LIMIT = 2000
 
-// 突发事件库（随机触发，效果更强）
-const eventPool = [
-  { text: '【爆款】某顶流博主带货推荐，订单瞬间涌入！', effect: 'demand', multiplier: 2.5, icon: '🔥' },
-  { text: '【热搜】本地特产登上热搜榜，搜索量暴涨', effect: 'demand', multiplier: 1.8, icon: '📈' },
-  { text: '【旺季】春节前两周，礼盒需求进入高峰', effect: 'demand', multiplier: 2.0, icon: '🎁' },
-  { text: '【萧条】双十一刚结束，消费者购买意愿大幅下降', effect: 'demand', multiplier: 0.4, icon: '📉' },
-  { text: '【低迷】经济下行，客户纷纷削减采购预算', effect: 'demand', multiplier: 0.5, icon: '💸' },
-  { text: '【舆情】网传产品质量问题（虽已辟谣），销量骤降', effect: 'demand', multiplier: 0.35, icon: '⚠️' },
-  { text: '【台风】台风登陆，物流全线瘫痪，本周供应严重受限', effect: 'supply', supplyLimit: 0.3, icon: '🌀' },
-  { text: '【限供】主要供应商产能告急，本周供货量减半', effect: 'supply', supplyLimit: 0.5, icon: '🏭' },
+// 事件库 - 分为需求侧和供给侧
+const demandEvents = [
+  { text: '春节临近，礼盒需求上涨', icon: '🎁', hint: '需求预计上涨', multiplier: 1.6 },
+  { text: '网红推荐，订单暴增', icon: '🔥', hint: '需求大幅上涨', multiplier: 1.8 },
+  { text: '竞品促销，客户流失', icon: '📉', hint: '需求可能下降', multiplier: 0.75 },
+  { text: '节后淡季，购买意愿低', icon: '😴', hint: '需求明显下降', multiplier: 0.6 },
+  { text: '周末效应，销量上升', icon: '📈', hint: '需求小幅上涨', multiplier: 1.3 },
+  { text: '电商大促，流量激增', icon: '🛒', hint: '需求大幅上涨', multiplier: 1.7 },
+  { text: '负面舆情，销量受挫', icon: '⚠️', hint: '需求可能下降', multiplier: 0.7 },
 ]
 
-// 经济参数
-const TOTAL_WEEKS = 12         // 模拟12周（一个季度）
-const BASE_PRICE = 100
-const UNIT_COST = 60
-const HOLDING_COST = 15        // 每周每件仓储费15元
-const STOCKOUT_PENALTY = 40    // 缺货损失40元/件
-const SPOILAGE_RATE = 0.15     // 超额库存每周损耗15%
-const INITIAL_FUNDS = 150000   // 初始资金15万
-const BASE_SUPPLY = 2000       // 每周基础供应能力
-const EMERGENCY_FEE = 30       // 紧急调货额外费用/件
+const supplyEvents = [
+  { text: '天气恶劣，物流受阻', icon: '🌧️', hint: '产能受限', supplyMultiplier: 0.5 },
+  { text: '原料紧张，供应商涨价', icon: '💰', hint: '采购成本上涨', costMultiplier: 1.3 },
+]
 
-const started = ref(false)
+const allEvents = [...demandEvents, ...supplyEvents]
+
+// 策略卡定义
+const STRATEGY_CARDS = [
+  { id: 'restock', name: '紧急调货', desc: '产能翻倍，超额部分+50%', rep: -5, maxUses: 2 },
+  { id: 'price_up', name: '提价抑流', desc: '售价+20%', rep: -8, maxUses: 2 },
+  { id: 'promo', name: '降价促销', desc: '售价-15%, 销量+20%', rep: 3, maxUses: 3 },
+]
+
+// 游戏状态
+const gameStarted = ref(false)
+const gameEnded = ref(false)
+const isGameOver = ref(false)
+const gameOverReason = ref('')
 const currentWeek = ref(1)
 const currentStock = ref(0)
-const replenishAmount = ref(0)
-const pendingReplenish = ref(0)  // 上周下单、本周到货的数量
-const history = ref([])
 const funds = ref(INITIAL_FUNDS)
+const reputation = ref(100)
+const history = ref([])
+const orderAmount = ref(0)
+const showResult = ref(false)
+const weekResult = ref({})
+const currentEvent = ref(null)
 
-// 当日事件（可能为null）
-const todayEvent = ref(null)
-// 当前售价（可动态调整）
-const currentPriceVal = ref(BASE_PRICE)
-// 是否启用紧急调货
-const useEmergencySupply = ref(false)
+// 策略卡状态
+const strategyCards = ref([])
+const selectedCard = ref(null)
 
-const mainChartRef = ref(null)
-let mainChart = null
+// 图表相关
+const chartRef = ref(null)
+const startChartRef = ref(null)
+let chartInstance = null
+let startChartInstance = null
 
-// 历史销量数据（第7、8周，用于预测参考）
-const historyWeeks = [
-  { week: 7, demand: 2165 },  // 530+560+415+660 = 2165
-  { week: 8, demand: 2275 }   // 555+590+430+700 = 2275
-]
+// 历史数据（销量、库存、现金）- 虚拟历史经营数据
+// week: 负数表示历史周，0表示游戏开始前，正数表示游戏周
+const historicalData = ref([
+  { week: -6, demand: 1850, stock: 2800, funds: 85000 },
+  { week: -5, demand: 2100, stock: 2600, funds: 88000 },
+  { week: -4, demand: 1920, stock: 2900, funds: 92000 },
+  { week: -3, demand: 2350, stock: 2500, funds: 89000 },
+  { week: -2, demand: 2080, stock: 2700, funds: 95000 },
+  { week: -1, demand: 2165, stock: 2550, funds: 97000 },
+  { week: 0, demand: 2275, stock: INITIAL_STOCK, funds: INITIAL_FUNDS },  // 游戏开始前
+])
 
-// 基准周需求（约等于预测值总和）
-const baseDemand = 2400
-const totalForecast = computed(() => productData.value.reduce((s, i) => s + (i.forecast || 0), 0))
-const isInputValid = computed(() => productData.value.every(i => i.forecast > 0))
-const initialCost = computed(() => totalForecast.value * UNIT_COST)
-const canAffordInitial = computed(() => initialCost.value <= INITIAL_FUNDS)
+// 历史需求数据
+const demandHistory = ref([2165, 2275]) // 第7、8周
 
-// 预测参考数据（用于显示上两周需求）
-const prevWeekLabel1 = computed(() => {
-  // 倒数第二周
-  if (history.value.length >= 2) return `第${history.value[history.value.length - 2].week}周`
-  if (history.value.length === 1) return '历史W7'
-  return '历史W7'
-})
-const prevWeekLabel2 = computed(() => {
-  // 最近一周
-  if (history.value.length >= 1) return `第${history.value[history.value.length - 1].week}周`
-  return '历史W8'
-})
-const prevDemand1 = computed(() => {
-  if (history.value.length >= 2) return history.value[history.value.length - 2].demand
-  if (history.value.length === 1) return historyWeeks[0].demand
-  return historyWeeks[0].demand
-})
-const prevDemand2 = computed(() => {
-  if (history.value.length >= 1) return history.value[history.value.length - 1].demand
-  return historyWeeks[1].demand
-})
-const suggestedForecast = computed(() => {
-  return Math.round(prevDemand2.value * 0.6 + prevDemand1.value * 0.4)
-})
+// 计算属性
+const prevDemand1 = computed(() => demandHistory.value[demandHistory.value.length - 1])
+const prevDemand2 = computed(() => demandHistory.value[demandHistory.value.length - 2])
+const forecastDemand = computed(() => Math.round(prevDemand1.value * 0.6 + prevDemand2.value * 0.4))
 
-// 价格对需求的影响（每涨10元需求-10%，每降10元需求+15%）
-const priceMultiplier = computed(() => {
-  const priceDiff = currentPriceVal.value - BASE_PRICE
-  if (priceDiff > 0) {
-    // 涨价：每10元需求-10%
-    return Math.max(0.5, 1 - (priceDiff / 10) * 0.1)
-  } else if (priceDiff < 0) {
-    // 降价：每10元需求+15%
-    return Math.min(1.5, 1 + (-priceDiff / 10) * 0.15)
+// 当前产能上限（考虑紧急调货和供给侧事件）
+const currentSupplyLimit = computed(() => {
+  let limit = SUPPLY_LIMIT
+  // 紧急调货可突破
+  if (selectedCard.value?.id === 'restock') {
+    limit *= 2
   }
-  return 1.0
+  // 供给侧事件影响产能
+  if (currentEvent.value?.supplyMultiplier) {
+    limit = Math.round(limit * currentEvent.value.supplyMultiplier)
+  }
+  return limit
 })
 
-// 调整价格
-function adjustPrice(delta) {
-  const newPrice = currentPriceVal.value + delta
-  // 限制价格范围：60-150（不能低于成本，不能太高）
-  currentPriceVal.value = Math.max(UNIT_COST, Math.min(150, newPrice))
+// 基础采购单价（只考虑供给侧事件）
+const baseUnitCost = computed(() => {
+  let cost = UNIT_COST
+  // 供给侧事件影响成本
+  if (currentEvent.value?.costMultiplier) {
+    cost = Math.round(cost * currentEvent.value.costMultiplier)
+  }
+  return cost
+})
+
+// 紧急调货加价率（超出常规产能部分的加价）
+const EMERGENCY_MARKUP = 1.5
+
+// 计算采购总成本（紧急调货时分段计价）
+function calculateOrderCost(amount) {
+  const base = baseUnitCost.value
+  if (selectedCard.value?.id === 'restock' && amount > SUPPLY_LIMIT) {
+    // 常规产能内原价，超出部分加价50%
+    const normalPart = SUPPLY_LIMIT * base
+    const emergencyPart = (amount - SUPPLY_LIMIT) * Math.round(base * EMERGENCY_MARKUP)
+    return normalPart + emergencyPart
+  }
+  return amount * base
 }
 
-// 价格效果显示
-const priceEffectClass = computed(() => {
-  const diff = currentPriceVal.value - BASE_PRICE
-  if (diff > 0) return 'effect-up'
-  if (diff < 0) return 'effect-down'
-  return 'effect-normal'
-})
-const priceEffectText = computed(() => {
-  const diff = currentPriceVal.value - BASE_PRICE
-  const multiplier = priceMultiplier.value
-  if (diff > 0) return `需求${Math.round((1 - multiplier) * 100)}%↓`
-  if (diff < 0) return `需求${Math.round((multiplier - 1) * 100)}%↑`
-  return '需求正常'
+// 当前采购单价（用于显示，紧急调货时显示混合价格）
+const currentUnitCost = computed(() => {
+  return baseUnitCost.value
 })
 
-// 库存缺口
-const stockGap = computed(() => {
-  const available = currentStock.value + pendingReplenish.value
-  return available - expectedDemand.value
-})
-const stockGapClass = computed(() => {
-  if (stockGap.value < 0) return 'highlight-red'
-  if (stockGap.value < 500) return 'highlight-orange'
-  return 'highlight-green'
-})
-const stockGapText = computed(() => {
-  if (stockGap.value >= 0) return `+${stockGap.value} 件`
-  return `${stockGap.value} 件`
+// 采购上限及限制原因
+const orderLimit = computed(() => {
+  const byFunds = Math.floor(funds.value / currentUnitCost.value)
+  const byCapacity = currentSupplyLimit.value
+
+  if (byFunds <= byCapacity) {
+    return { max: byFunds, reason: '资金限制' }
+  } else {
+    return { max: byCapacity, reason: '产能限制' }
+  }
 })
 
-// 库存健康度（用进度条代替仪表盘）
-const stockHealthPercent = computed(() => {
-  const available = currentStock.value + pendingReplenish.value
-  // 健康标准：库存为预计需求的80%-150%
-  const ratio = available / Math.max(1, expectedDemand.value)
-  if (ratio < 0.5) return Math.round(ratio * 50)  // 0-25%
-  if (ratio < 0.8) return Math.round(25 + (ratio - 0.5) * 83)  // 25-50%
-  if (ratio <= 1.5) return Math.round(50 + (ratio - 0.8) * 71)  // 50-100%
-  return 100
-})
-const stockHealthColor = computed(() => {
-  if (stockHealthPercent.value < 30) return '#f56c6c'
-  if (stockHealthPercent.value < 60) return '#e6a23c'
-  return '#67c23a'
-})
-const stockHealthHint = computed(() => {
-  const available = currentStock.value + pendingReplenish.value
-  const ratio = available / Math.max(1, expectedDemand.value)
-  if (ratio < 0.5) return '库存严重不足，可能大量缺货'
-  if (ratio < 0.8) return '库存偏低，建议补货'
-  if (ratio <= 1.2) return '库存健康，供需平衡'
-  if (ratio <= 1.5) return '库存充足，注意控制'
-  return '库存过剩，有积压风险'
-})
-
-// 是否可以使用紧急调货
-const canUseEmergency = computed(() => todayEvent.value?.effect === 'supply')
-
-// 订货成本
-const orderCost = computed(() => {
-  const unitCost = UNIT_COST + (useEmergencySupply.value ? EMERGENCY_FEE : 0)
-  return replenishAmount.value * unitCost
-})
-
-// 事件对需求的影响
-const eventDemandMultiplier = computed(() => {
-  if (todayEvent.value?.effect === 'demand') return todayEvent.value.multiplier
-  return 1.0
-})
-
-// 预估需求（考虑价格和事件）
+const maxOrder = computed(() => orderLimit.value.max)
 const expectedDemand = computed(() => {
-  return Math.round(baseDemand * priceMultiplier.value * eventDemandMultiplier.value)
+  let base = forecastDemand.value
+  if (currentEvent.value) {
+    base = Math.round(base * currentEvent.value.multiplier)
+  }
+  // 促销卡增加20%需求
+  if (selectedCard.value?.id === 'promo') {
+    base = Math.round(base * 1.2)
+  }
+  return base
 })
 
-// 供应能力（考虑事件和紧急调货）
-const baseSupplyToday = computed(() => {
-  if (todayEvent.value?.effect === 'supply') return Math.round(BASE_SUPPLY * todayEvent.value.supplyLimit)
-  return BASE_SUPPLY
+const stockGap = computed(() => currentStock.value - expectedDemand.value)
+
+// 声誉颜色
+const reputationColor = computed(() => {
+  if (reputation.value > 60) return 'positive'
+  if (reputation.value > 40) return 'warning'
+  return 'negative'
 })
-const actualSupplyLimit = computed(() => {
-  return useEmergencySupply.value ? baseSupplyToday.value + 400 : baseSupplyToday.value
-})
 
-// 补货上限（必须>=0）
-const maxByFunds = computed(() => {
-  const unitCost = UNIT_COST + (useEmergencySupply.value ? EMERGENCY_FEE : 0)
-  return Math.max(0, Math.floor(funds.value / unitCost))
-})
-const maxReplenish = computed(() => Math.max(0, Math.min(actualSupplyLimit.value, maxByFunds.value)))
+const totalProfit = computed(() => history.value.reduce((sum, h) => sum + h.profit, 0))
+const totalSales = computed(() => history.value.reduce((sum, h) => sum + h.sales, 0))
+const stockoutCount = computed(() => history.value.filter(h => h.stockout > 0).length)
+const excessCount = computed(() => history.value.filter(h => h.excess > 50).length)
 
-const sliderMarks = computed(() => ({
-  0: '0',
-  [maxReplenish.value]: `${maxReplenish.value}`
-}))
-
-const totalProfit = computed(() => history.value.reduce((s, h) => s + h.profit, 0))
-const totalSales = computed(() => history.value.reduce((s, h) => s + h.sales, 0))
-const totalHoldingCost = computed(() => history.value.reduce((s, h) => s + h.holdingCost, 0))
-const totalStockoutLoss = computed(() => history.value.reduce((s, h) => s + h.stockoutLoss, 0))
-const totalSpoilageLoss = computed(() => history.value.reduce((s, h) => s + (h.spoilageLoss || 0), 0))
-
-const grade = computed(() => {
+const finalGrade = computed(() => {
   const profit = totalProfit.value
-  if (profit >= 80000) return 'A'
-  if (profit >= 50000) return 'B'
+  if (profit >= 60000) return 'A'
+  if (profit >= 40000) return 'B'
   if (profit >= 20000) return 'C'
   return 'D'
 })
-const gradeClass = computed(() => `grade-${grade.value.toLowerCase()}`)
 
-// 随机决定今天是否有事件（约40%概率）
-function rollEvent() {
-  if (Math.random() < 0.4) {
-    const idx = Math.floor(Math.random() * eventPool.length)
-    todayEvent.value = eventPool[idx]
-  } else {
-    todayEvent.value = null
-  }
-}
-
-function startSimulation() {
-  started.value = true
-  funds.value = INITIAL_FUNDS - totalForecast.value * UNIT_COST
-  currentStock.value = totalForecast.value
+// 方法
+function startGame() {
+  gameStarted.value = true
+  gameEnded.value = false
+  isGameOver.value = false
+  gameOverReason.value = ''
   currentWeek.value = 1
+  currentStock.value = INITIAL_STOCK
+  funds.value = INITIAL_FUNDS
+  reputation.value = 100
   history.value = []
-  replenishAmount.value = 0
-  currentPriceVal.value = BASE_PRICE
-  useEmergencySupply.value = false
-  pendingReplenish.value = 0
+  demandHistory.value = [2165, 2275]
+  orderAmount.value = 0
+
+  // 重置历史数据
+  historicalData.value = [
+    { week: -6, demand: 1850, stock: 2800, funds: 85000 },
+    { week: -5, demand: 2100, stock: 2600, funds: 88000 },
+    { week: -4, demand: 1920, stock: 2900, funds: 92000 },
+    { week: -3, demand: 2350, stock: 2500, funds: 89000 },
+    { week: -2, demand: 2080, stock: 2700, funds: 95000 },
+    { week: -1, demand: 2165, stock: 2550, funds: 97000 },
+    { week: 0, demand: 2275, stock: INITIAL_STOCK, funds: INITIAL_FUNDS },
+  ]
+
+  // 重置策略卡
+  strategyCards.value = STRATEGY_CARDS.map(c => ({ ...c, uses: c.maxUses }))
+  selectedCard.value = null
   rollEvent()
 
+  // 初始化图表
   nextTick(() => {
-    // 给 DOM 更多时间渲染
-    setTimeout(() => {
-      initCharts()
-      updateCharts()
-    }, 100)
+    initChart()
   })
 }
 
-function initCharts() {
-  // 确保先销毁旧实例
-  if (mainChart) {
-    mainChart.dispose()
-    mainChart = null
-  }
-
-  // 重新初始化
-  if (mainChartRef.value) {
-    mainChart = echarts.init(mainChartRef.value)
+function rollEvent() {
+  // 60%概率有事件
+  if (Math.random() < 0.6) {
+    currentEvent.value = allEvents[Math.floor(Math.random() * allEvents.length)]
+  } else {
+    currentEvent.value = null
   }
 }
 
-function updateCharts() {
-  if (!mainChart) return
-
-  // 构建完整的周数据：历史参考 + 模拟周
-  const weeks = [
-    '历史W7', '历史W8',  // 历史参考数据
-    '初始',
-    ...history.value.map(h => `第${h.week}周`)
-  ]
-  const stockData = [
-    null, null,  // 历史周没有库存数据
-    totalForecast.value,
-    ...history.value.map(h => h.endStock)
-  ]
-  const demandData = [
-    ...historyWeeks.map(h => h.demand),
-    null,  // 初始时刻没有需求
-    ...history.value.map(h => h.demand)
-  ]
-  const salesData = [
-    ...historyWeeks.map(h => h.demand),  // 历史周假设销量=需求
-    null,
-    ...history.value.map(h => h.sales)
-  ]
-  const priceData = [
-    100, 100,  // 历史周价格
-    100,  // 初始价格
-    ...history.value.map(h => h.price)
-  ]
-
-  mainChart.setOption({
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['库存', '需求', '销量', '价格'], bottom: 0 },
-    grid: { left: 60, right: 60, top: 30, bottom: 50, containLabel: true },
-    xAxis: { type: 'category', data: weeks },
-    yAxis: [
-      { type: 'value', name: '数量', position: 'left', min: 0, max: 5000, interval: 1000 },
-      { type: 'value', name: '价格', position: 'right', min: 50, max: 150, interval: 20 }
-    ],
-    series: [
-      { name: '库存', type: 'line', data: stockData, smooth: true, lineStyle: { width: 3 }, itemStyle: { color: '#409eff' }, areaStyle: { color: 'rgba(64,158,255,0.1)' } },
-      { name: '需求', type: 'bar', data: demandData, itemStyle: { color: '#e6a23c' } },
-      { name: '销量', type: 'bar', data: salesData, itemStyle: { color: '#67c23a' } },
-      { name: '价格', type: 'line', yAxisIndex: 1, data: priceData, smooth: true, lineStyle: { width: 2, type: 'dashed' }, itemStyle: { color: '#f56c6c' }, symbol: 'diamond', symbolSize: 8 }
-    ]
-  })
+// 选择/取消策略卡
+function selectCard(card) {
+  if (card.uses <= 0) return
+  if (selectedCard.value?.id === card.id) {
+    selectedCard.value = null
+  } else {
+    selectedCard.value = card
+  }
 }
 
 function confirmWeek() {
-  // 1. 上周订单到货（本周期初入库）
-  const arrivedStock = pendingReplenish.value
-  currentStock.value += arrivedStock
+  // 应用策略卡效果
+  let sellPrice = BASE_SELL_PRICE
+  let demandBonus = 1.0
+  let reputationChange = 0
 
-  // 2. 下单本周订单（下周到货），扣除成本
-  const unitCostThisWeek = UNIT_COST + (useEmergencySupply.value ? EMERGENCY_FEE : 0)
-  const replenishCost = replenishAmount.value * unitCostThisWeek
-  funds.value -= replenishCost
+  if (selectedCard.value) {
+    const card = selectedCard.value
+    reputationChange += card.rep
 
-  // 3. 随机生成实际需求（预估±15%）
-  const actualDemand = Math.round(expectedDemand.value * (0.85 + Math.random() * 0.3))
+    switch (card.id) {
+      case 'restock':
+        // 紧急调货：成本翻倍（已在 currentUnitCost 中处理）
+        break
+      case 'price_up':
+        // 提价抑流：售价+20%
+        sellPrice = Math.round(BASE_SELL_PRICE * 1.2)
+        break
+      case 'promo':
+        // 降价促销：售价-15%，需求+20%
+        sellPrice = Math.round(BASE_SELL_PRICE * 0.85)
+        demandBonus = 1.2
+        break
+    }
 
-  // 销售（使用当前定价）
-  const sales = Math.min(currentStock.value, actualDemand)
-  const revenue = sales * currentPriceVal.value
+    // 扣减策略卡使用次数
+    const usedCard = strategyCards.value.find(c => c.id === card.id)
+    if (usedCard) usedCard.uses--
+  }
+
+  // 采购（使用分段计价）
+  const orderCost = calculateOrderCost(orderAmount.value)
+  funds.value -= orderCost
+  const available = currentStock.value + orderAmount.value
+
+  // 生成实际需求（随机因子收窄为0.9~1.15）
+  const baseMultiplier = currentEvent.value?.multiplier || 1.0
+  const randomFactor = 0.9 + Math.random() * 0.25
+  const actualDemand = Math.round(forecastDemand.value * baseMultiplier * demandBonus * randomFactor)
+
+  // 计算销售
+  const sales = Math.min(available, actualDemand)
+  const revenue = sales * sellPrice
   funds.value += revenue
-  currentStock.value -= sales
 
-  // 缺货数量（用于评分，不影响资金）
-  const stockout = Math.max(0, actualDemand - sales)
-  // 缺货损失 = 机会成本（本来能赚的利润没赚到），仅用于评分统计
-  const stockoutLoss = stockout * (currentPriceVal.value - UNIT_COST)
+  // 缺货和积压
+  const stockout = Math.max(0, actualDemand - available)
+  const excess = Math.max(0, available - actualDemand)
 
-  // 库存损耗（超过基准需求的部分会过期）
-  const excessStock = Math.max(0, currentStock.value - baseDemand)
-  const spoilage = Math.round(excessStock * SPOILAGE_RATE)
-  const spoilageLoss = spoilage * UNIT_COST  // 过期商品按成本价计算损失（真实损失）
-  currentStock.value -= spoilage
-
-  // 仓储成本（期末库存 × 每件仓储费）
-  const holdingCost = currentStock.value * HOLDING_COST
-
-  // 本周利润 = 销售收入 - 采购成本 - 仓储成本 - 过期损失
-  // 注：缺货损失是机会成本，不影响实际利润，但会影响评分
-  const weekProfit = revenue - replenishCost - holdingCost - spoilageLoss
-  // 资金变动：只扣真实支出（仓储成本 + 过期损失），缺货不扣钱
-  funds.value -= holdingCost + spoilageLoss
-
-  // 状态
-  let status = '正常'
-  let statusType = 'success'
+  // 声誉系统
   if (stockout > 0) {
-    status = '缺货'
-    statusType = 'danger'
-  } else if (spoilage > 0) {
-    status = `过期${spoilage}件`
-    statusType = 'warning'
+    // 缺货扣分：min(10, 2 + 缺货量×0.002)
+    const penalty = Math.min(10, 2 + stockout * 0.002)
+    reputationChange -= penalty
+  } else if (actualDemand > 0) {
+    // 服务率>=95%且有需求时恢复2分
+    const serviceRate = sales / actualDemand
+    if (serviceRate >= 0.95) {
+      reputationChange += 2
+    }
+  }
+  reputation.value = Math.max(0, Math.min(100, Math.round(reputation.value + reputationChange)))
+
+  // 腐损系统（替代仓储费）
+  const remainingStock = available - sales
+  const spoilage = Math.round(remainingStock * SPOILAGE_RATE)
+
+  // 更新库存（扣除腐损）
+  currentStock.value = remainingStock - spoilage
+
+  // 计算利润（无仓储费）
+  const profit = revenue - orderCost
+
+  // 记录结果
+  weekResult.value = {
+    demand: actualDemand,
+    available,
+    sales,
+    stockout,
+    excess,
+    revenue,
+    cost: orderCost,
+    spoilage,
+    reputationChange: Math.round(reputationChange * 10) / 10,
+    profit
+  }
+
+  // 记录历史
+  let status = 'normal'
+  let statusText = '正常'
+  if (stockout > 0) {
+    status = 'stockout'
+    statusText = `缺${stockout}`
+  } else if (excess > 50) {
+    status = 'excess'
+    statusText = `压${excess}`
   }
 
   history.value.push({
     week: currentWeek.value,
-    event: todayEvent.value ? todayEvent.value.text : '市场平稳',
     demand: actualDemand,
-    arrived: arrivedStock,      // 本周到货（上周订单）
-    ordered: replenishAmount.value,  // 本周下单（下周到货）
+    prepared: available,
     sales,
-    spoilage,
-    price: currentPriceVal.value,
-    endStock: currentStock.value,
-    profit: weekProfit,
-    holdingCost,
-    stockoutLoss,
-    spoilageLoss,
+    stockout,
+    excess,
+    spoilage, // 记录腐损
+    profit,
     status,
-    statusType
+    statusText
   })
 
-  // 保存本周订单，下周到货
-  pendingReplenish.value = replenishAmount.value
+  // 更新需求历史
+  demandHistory.value.push(actualDemand)
 
-  if (currentWeek.value < TOTAL_WEEKS) {
-    currentWeek.value++
-    replenishAmount.value = 0
-    // 价格策略保持不变，由学生主动调整
-    useEmergencySupply.value = false
-    rollEvent()  // 下一周重新抽事件
-  } else {
-    currentWeek.value = TOTAL_WEEKS + 1  // 结束
+  // 更新图表数据（直接使用游戏周次）
+  historicalData.value.push({
+    week: currentWeek.value,
+    demand: actualDemand,
+    stock: currentStock.value,  // 周末库存
+    funds: funds.value          // 周末资金
+  })
+
+  // 强制更新图表
+  nextTick(() => {
+    updateChart()
+  })
+
+  // 重置策略卡选择
+  selectedCard.value = null
+
+  showResult.value = true
+}
+
+function nextWeek() {
+  showResult.value = false
+
+  // 检查声誉是否过低
+  if (reputation.value <= 40) {
+    gameOver('声誉过低，挑战失败！')
+    return
   }
 
-  updateCharts()
+  if (currentWeek.value >= 12) {
+    gameEnded.value = true
+    return
+  }
+
+  currentWeek.value++
+  orderAmount.value = 0
+  rollEvent()
+
+  // 刷新图表
+  nextTick(() => {
+    updateChart()
+  })
 }
 
-function resetAll() {
-  started.value = false
-  productData.value.forEach(p => { p.forecast = null })
-  currentStock.value = 0
-  currentWeek.value = 1
-  history.value = []
-  replenishAmount.value = 0
-  pendingReplenish.value = 0
-  funds.value = INITIAL_FUNDS
-  todayEvent.value = null
-  currentPriceVal.value = BASE_PRICE
-  useEmergencySupply.value = false
-  if (mainChart) mainChart.dispose()
-  mainChart = null
+function gameOver(reason) {
+  isGameOver.value = true
+  gameEnded.value = true
+  gameOverReason.value = reason
 }
+
+function resetGame() {
+  gameStarted.value = false
+  gameEnded.value = false
+  isGameOver.value = false
+}
+
+// 初始化开始界面图表
+function initStartChart() {
+  if (!startChartRef.value) return
+
+  if (startChartInstance) {
+    startChartInstance.dispose()
+  }
+
+  startChartInstance = echarts.init(startChartRef.value)
+
+  const initData = [
+    { week: -6, demand: 1850 },
+    { week: -5, demand: 2100 },
+    { week: -4, demand: 1920 },
+    { week: -3, demand: 2350 },
+    { week: -2, demand: 2080 },
+    { week: -1, demand: 2165 },
+    { week: 0, demand: 2275 },
+  ]
+
+  const option = {
+    grid: { top: 20, right: 20, bottom: 30, left: 45 },
+    xAxis: {
+      type: 'category',
+      data: initData.map(d => `历史${d.week + 7}`),
+      axisLine: { lineStyle: { color: '#ddd' } },
+      axisLabel: { color: '#666', fontSize: 11 }
+    },
+    yAxis: {
+      type: 'value',
+      min: 1500,
+      axisLine: { show: false },
+      splitLine: { lineStyle: { color: '#f0f0f0' } },
+      axisLabel: { color: '#666', fontSize: 11 }
+    },
+    series: [{
+      type: 'line',
+      data: initData.map(d => d.demand),
+      smooth: true,
+      symbol: 'circle',
+      symbolSize: 8,
+      lineStyle: { color: '#1890ff', width: 2 },
+      itemStyle: { color: '#1890ff' },
+      areaStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: 'rgba(24, 144, 255, 0.3)' },
+          { offset: 1, color: 'rgba(24, 144, 255, 0.05)' }
+        ])
+      },
+      label: { show: true, position: 'top', color: '#1890ff', fontSize: 11 }
+    }],
+    tooltip: { trigger: 'axis', formatter: '{b}<br/>销量: {c} 件' }
+  }
+
+  startChartInstance.setOption(option)
+}
+
+// 初始化游戏图表
+function initChart() {
+  if (!chartRef.value) return
+
+  if (chartInstance) {
+    chartInstance.dispose()
+  }
+
+  chartInstance = echarts.init(chartRef.value)
+  updateChart()
+}
+
+// 更新图表（三轴：销量、库存、现金）
+function updateChart() {
+  if (!chartInstance) return
+
+  const data = historicalData.value
+  // 周次标签：负数/0显示"历史"，正数显示"第X周"
+  const weeks = data.map(d => d.week <= 0 ? `历史${d.week + 7}` : `第${d.week}周`)
+  const demands = data.map(d => d.demand)
+  const stocks = data.map(d => d.stock)
+  const fundsList = data.map(d => d.funds)
+
+  const option = {
+    grid: {
+      top: 40,
+      right: 60,
+      bottom: 30,
+      left: 50
+    },
+    legend: {
+      data: ['销量', '库存', '现金'],
+      top: 5,
+      textStyle: { fontSize: 11 }
+    },
+    xAxis: {
+      type: 'category',
+      data: weeks,
+      axisLine: { lineStyle: { color: '#ddd' } },
+      axisLabel: { color: '#666', fontSize: 10 }
+    },
+    yAxis: [
+      {
+        type: 'value',
+        name: '件',
+        position: 'left',
+        min: (value) => Math.floor(value.min * 0.8 / 100) * 100,
+        axisLine: { show: false },
+        splitLine: { lineStyle: { color: '#f0f0f0' } },
+        axisLabel: { color: '#666', fontSize: 10 }
+      },
+      {
+        type: 'value',
+        name: '元',
+        position: 'right',
+        min: 0,
+        axisLine: { show: false },
+        splitLine: { show: false },
+        axisLabel: {
+          color: '#52c41a',
+          fontSize: 10,
+          formatter: (v) => v >= 10000 ? (v/10000) + 'w' : v
+        }
+      }
+    ],
+    series: [
+      {
+        name: '销量',
+        type: 'line',
+        data: demands,
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: 6,
+        lineStyle: { color: '#1890ff', width: 2 },
+        itemStyle: { color: '#1890ff' },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: 'rgba(24, 144, 255, 0.2)' },
+            { offset: 1, color: 'rgba(24, 144, 255, 0.02)' }
+          ])
+        }
+      },
+      {
+        name: '库存',
+        type: 'line',
+        data: stocks,
+        smooth: true,
+        symbol: 'diamond',
+        symbolSize: 6,
+        lineStyle: { color: '#faad14', width: 2 },
+        itemStyle: { color: '#faad14' },
+        connectNulls: true
+      },
+      {
+        name: '现金',
+        type: 'line',
+        yAxisIndex: 1,
+        data: fundsList,
+        smooth: true,
+        symbol: 'rect',
+        symbolSize: 5,
+        lineStyle: { color: '#52c41a', width: 2, type: 'dashed' },
+        itemStyle: { color: '#52c41a' },
+        connectNulls: true
+      }
+    ],
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params) => {
+        let tip = params[0].axisValue + '<br/>'
+        params.forEach(p => {
+          if (p.value !== null) {
+            const unit = p.seriesName === '现金' ? '元' : '件'
+            const val = p.seriesName === '现金' ? '¥' + p.value.toLocaleString() : p.value
+            tip += `${p.marker}${p.seriesName}: ${val}${p.seriesName !== '现金' ? unit : ''}<br/>`
+          }
+        })
+        return tip
+      }
+    }
+  }
+
+  chartInstance.setOption(option)
+}
+
+// 页面加载时初始化开始界面图表
+onMounted(() => {
+  nextTick(() => {
+    initStartChart()
+  })
+})
+
+// 监听历史数据变化更新图表
+watch(historicalData, () => {
+  updateChart()
+}, { deep: true })
 </script>
 
 <style scoped>
-.sandbox-page { padding: 16px; }
+.sandbox-container {
+  min-height: calc(100vh - 120px);
+  background: #f0f2f5;
+}
 
-.card-header {
+/* 开始界面 */
+.start-screen {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
-}
-.card-header .formula {
-  font-size: 12px;
-  color: #909399;
+  min-height: calc(100vh - 120px);
+  padding: 20px;
 }
 
-.table-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #ebeef5;
-}
-.footer-info { display: flex; flex-direction: column; gap: 4px; }
-.table-footer strong { color: #409eff; font-size: 18px; }
-.cost-info { font-size: 13px; color: #606266; }
-.cost-info strong { font-size: 14px; }
-.over-budget { color: #f56c6c !important; }
-.budget-hint { color: #909399; font-size: 12px; }
-
-.sandbox-layout {
-  display: flex;
-  gap: 16px;
-  height: calc(100vh - 100px);
-  align-items: stretch;
-}
-
-.chart-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.chart-card { flex: 0 0 auto; }
-.main-chart { flex: 1; min-height: 300px; }
-.chart-container { width: 100%; height: 100%; min-height: 280px; }
-
-/* 经营概况和经营日志并列 - 固定高度 */
-.bottom-row {
-  display: flex;
-  gap: 16px;
-  height: 220px;  /* 固定高度 */
-}
-.bottom-row .summary-card,
-.bottom-row .history-card {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.bottom-row :deep(.el-card__body) {
-  flex: 1;
-  padding: 12px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.history-list {
-  flex: 1;
-  overflow-y: auto;
-}
-.summary-content { padding: 8px 0; }
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-.summary-item {
+.start-card {
+  background: white;
+  border-radius: 12px;
+  padding: 40px;
+  max-width: 720px;
+  width: 100%;
   text-align: center;
-  padding: 8px 4px;
-  background: #f5f7fa;
-  border-radius: 6px;
-}
-.summary-label {
-  font-size: 11px;
-  color: #909399;
-  margin-bottom: 4px;
-}
-.summary-value {
-  font-size: 14px;
-  font-weight: 600;
-  color: #303133;
-}
-.summary-value.profit-positive { color: #67c23a; }
-.summary-value.profit-negative { color: #f56c6c; }
-.summary-value.cost { color: #e6a23c; }
-
-.control-area {
-  width: 400px;
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
 }
 
-.control-card {
-  flex: 1;
-  overflow-y: auto;
-}
-
-/* 左侧经营日志样式 */
-.bottom-row .history-card :deep(.el-card__body) {
-  padding: 12px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-/* 新闻广播样式 */
-.news-broadcast {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 16px;
-  background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
-  border: 1px solid #ffb74d;
+.chart-section {
+  background: #fafafa;
   border-radius: 8px;
-  margin-bottom: 16px;
-  animation: pulse 2s infinite;
+  padding: 16px 20px;
+  margin-bottom: 20px;
 }
-.news-broadcast.no-event {
-  background: linear-gradient(135deg, #f5f7fa 0%, #e8eaed 100%);
-  border-color: #dcdfe6;
-  animation: none;
-}
-.news-broadcast.no-event .broadcast-label { color: #909399; }
-.news-broadcast.no-event .broadcast-text { color: #606266; }
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 152, 0, 0.4); }
-  50% { box-shadow: 0 0 0 8px rgba(255, 152, 0, 0); }
-}
-.broadcast-icon { font-size: 24px; }
-.broadcast-content { flex: 1; }
-.broadcast-label { font-size: 12px; color: #e65100; font-weight: 600; margin-bottom: 4px; }
-.broadcast-text { font-size: 13px; color: #bf360c; line-height: 1.4; }
 
-.control-card { flex-shrink: 0; }
-
-.day-panel { padding: 8px 0; }
-
-/* 章节标题 */
 .section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #303133;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid #409eff;
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
+  margin-bottom: 8px;
+  text-align: left;
 }
 
-/* 本周状态网格 */
-.status-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-bottom: 16px;
+.start-chart {
+  width: 100%;
+  height: 160px;
 }
-.status-item {
-  background: #f5f7fa;
+
+.info-cards {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.info-card {
+  flex: 1;
+  background: #f8f9fa;
   border-radius: 8px;
-  padding: 12px;
-  text-align: center;
+  padding: 16px;
+  text-align: left;
 }
-.status-label {
-  font-size: 12px;
-  color: #909399;
-  margin-bottom: 4px;
-}
-.status-value {
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
-}
-.highlight-green { color: #67c23a; }
-.highlight-orange { color: #e6a23c; }
-.highlight-blue { color: #409eff; }
-.highlight-red { color: #f56c6c; }
 
-/* 预测参考区域 */
-.forecast-hint {
+.info-card .info-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1890ff;
+  margin-bottom: 8px;
+}
+
+.info-card p {
+  margin: 0 0 4px 0;
+  font-size: 13px;
+  color: #444;
+  line-height: 1.5;
+}
+
+.info-card p:last-child {
+  margin-bottom: 0;
+}
+
+.info-card code {
+  background: #e6f7ff;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #1890ff;
+}
+
+.start-card h1 {
+  margin: 0 0 8px 0;
+  font-size: 28px;
+  color: #1a1a2e;
+}
+
+.subtitle {
+  color: #666;
+  margin-bottom: 24px;
+}
+
+.intro-text {
+  text-align: left;
+  background: #f8f9fa;
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  line-height: 1.8;
+  color: #444;
+}
+
+.intro-text p {
+  margin: 0 0 8px 0;
+}
+
+.intro-text p:last-child {
+  margin-bottom: 0;
+}
+
+.tip-box {
+  text-align: left;
+  background: #e8f4fd;
+  border: 1px solid #b3d7f5;
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.tip-title {
+  font-weight: 600;
+  color: #1976d2;
+  margin-bottom: 8px;
+}
+
+.tip-box p {
+  margin: 4px 0;
+  color: #444;
+  font-size: 14px;
+}
+
+.tip-box code {
+  background: #fff;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+.initial-data {
   background: #f0f9eb;
   border: 1px solid #c2e7b0;
-  border-radius: 6px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
-  font-size: 13px;
-}
-.hint-title { font-weight: 600; color: #67c23a; margin-bottom: 6px; }
-.hint-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  color: #606266;
-  font-size: 12px;
-}
-.hint-result { color: #409eff; font-weight: 500; }
-.hint-data { display: flex; gap: 16px; color: #606266; margin-bottom: 4px; }
-.hint-formula { color: #409eff; font-weight: 500; }
-
-/* 决策区块 */
-.decision-box {
-  background: #fafafa;
-  border: 1px solid #e4e7ed;
+  padding: 16px;
   border-radius: 8px;
-  padding: 14px;
-  margin-bottom: 14px;
+  margin-bottom: 24px;
 }
-.decision-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
-  flex-wrap: wrap;
-}
-.decision-title {
-  font-size: 13px;
+
+.data-title {
   font-weight: 600;
-  color: #303133;
-}
-.current-price {
-  font-size: 16px;
-  font-weight: 700;
-  color: #f56c6c;
-}
-.price-effect {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 10px;
-}
-.decision-controls {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.supply-info {
-  font-size: 12px;
-  color: #909399;
-  margin-bottom: 10px;
-}
-.supply-warning {
-  color: #f56c6c;
-  font-weight: 500;
-}
-.order-cost {
-  font-size: 13px;
-  color: #606266;
-  margin-top: 8px;
-  text-align: right;
+  color: #67c23a;
+  margin-bottom: 8px;
 }
 
-/* 定价调整 */
-.pricing-box {
-  background: #fef0f0;
-  border: 1px solid #fde2e2;
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 12px;
-}
-.pricing-header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.pricing-title { font-size: 13px; color: #606266; }
-.pricing-value { font-size: 20px; font-weight: 700; color: #f56c6c; }
-.pricing-effect { font-size: 12px; padding: 2px 8px; border-radius: 10px; }
-.effect-up { background: #fef0f0; color: #f56c6c; }
-.effect-down { background: #f0f9eb; color: #67c23a; }
-.effect-normal { background: #f4f4f5; color: #909399; }
-.pricing-controls { display: flex; gap: 8px; margin-bottom: 8px; }
-.pricing-hint { font-size: 11px; color: #909399; }
-
-.stats-row {
+.data-row {
   display: flex;
-  gap: 12px;
-  margin-bottom: 16px;
+  justify-content: space-around;
+  color: #444;
 }
-.stat-item {
-  flex: 1;
-  background: #f5f7fa;
+
+.data-row strong {
+  color: #1a1a2e;
+}
+
+/* 游戏界面 */
+.game-screen {
+  padding: 20px;
+}
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: white;
+  padding: 16px 24px;
   border-radius: 8px;
-  padding: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.week-info {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.week-label {
+  color: #1a1a2e;
+}
+
+.week-progress {
+  color: #999;
+}
+
+.stats {
+  display: flex;
+  gap: 32px;
+}
+
+.stat {
   text-align: center;
 }
-.stat-label { font-size: 12px; color: #909399; margin-bottom: 4px; }
-.stat-value { font-size: 18px; font-weight: 600; color: #303133; }
-.stat-value.limited { color: #f56c6c; }
-.stat-value.funds { color: #67c23a; font-size: 14px; }
 
-.action-box {
-  background: #ecf5ff;
+.stat-label {
+  display: block;
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 4px;
+}
+
+.stat-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1a1a2e;
+}
+
+.stat-value.positive { color: #52c41a; }
+.stat-value.negative { color: #f5222d; }
+.stat-value.warning { color: #faad14; }
+
+/* 主区域 */
+.main-area {
+  display: flex;
+  gap: 20px;
+  height: calc(100vh - 200px);  /* 固定高度 */
+}
+
+.market-panel, .decision-panel {
+  background: white;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.market-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;  /* 重要：允许 flex 子项收缩 */
+}
+
+.chart-container {
+  background: #fafafa;
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
 }
-.action-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
+
+.sales-chart {
+  width: 100%;
+  height: 220px;
 }
-.action-title { font-size: 14px; font-weight: 500; }
-.supply-hint { font-size: 12px; color: #909399; margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-.pending-hint { color: #67c23a; font-weight: 500; }
 
-.confirm-btn { width: 100%; }
+.decision-panel {
+  width: 420px;
+}
 
-.result-panel { text-align: center; padding: 20px 0; }
-.result-grade {
-  font-size: 48px;
-  font-weight: 700;
+.panel-header {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a1a2e;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+/* 事件 */
+.event-box {
+  background: #f5f5f5;
+  border-radius: 8px;
+  padding: 16px;
   margin-bottom: 16px;
 }
-.result-profit { font-size: 18px; margin-bottom: 12px; }
-.result-profit strong { font-size: 24px; color: #67c23a; }
-.result-profit .negative { color: #f56c6c; }
-.grade-a { color: #67c23a; }
-.grade-b { color: #409eff; }
-.grade-c { color: #e6a23c; }
-.grade-d { color: #f56c6c; }
 
-.result-stats {
-  display: flex;
-  justify-content: center;
-  gap: 24px;
-  margin-bottom: 12px;
-  color: #606266;
+.event-box.has-event {
+  background: #fff7e6;
+  border: 1px solid #ffd591;
 }
-.grade-hint { font-size: 12px; color: #909399; margin-bottom: 16px; }
+
+.event-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.event-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-icon {
+  font-size: 24px;
+}
+
+.event-text {
+  font-size: 15px;
+  color: #1a1a2e;
+}
+
+.event-hint {
+  font-size: 13px;
+  color: #f5222d;
+  font-weight: 500;
+}
+
+.no-event .event-text {
+  color: #999;
+}
+
+/* 预测 */
+.forecast-box {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.forecast-title {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 12px;
+}
+
+.forecast-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 14px;
+  color: #666;
+}
+
+.forecast-row strong {
+  color: #1a1a2e;
+}
+
+.forecast-row.highlight {
+  background: #e6f7ff;
+  margin: 8px -12px -4px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: #1890ff;
+}
+
+.forecast-row.highlight strong {
+  color: #1890ff;
+  font-size: 16px;
+}
+
+.forecast-tip {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #fffbe6;
+  border: 1px solid #ffe58f;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #ad6800;
+}
+
+/* 历史 */
+.history-box {
+  margin-top: 16px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.history-title {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  overflow-y: auto;
+}
 
 .history-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 0;
-  border-bottom: 1px solid #ebeef5;
-  font-size: 12px;
+  gap: 12px;
+  font-size: 13px;
+  padding: 8px 12px;
+  background: #fafafa;
+  border-radius: 6px;
 }
-.h-day { font-weight: 600; color: #409eff; width: 48px; flex-shrink: 0; }
-.h-event { flex: 1; color: #606266; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.h-data { color: #909399; font-size: 11px; flex-shrink: 0; }
-.h-profit { font-size: 12px; font-weight: 500; color: #67c23a; min-width: 60px; text-align: right; flex-shrink: 0; }
-.h-profit.negative { color: #f56c6c; }
+
+.h-week {
+  font-weight: 600;
+  color: #1890ff;
+  width: 36px;
+}
+
+.h-demand, .h-stock {
+  color: #666;
+}
+
+.h-result {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+.h-result.normal { color: #52c41a; }
+.h-result.stockout { color: #f5222d; }
+.h-result.excess { color: #faad14; }
+
+/* 策略卡 */
+.strategy-section {
+  margin-bottom: 20px;
+}
+
+.card-list {
+  display: flex;
+  gap: 8px;
+}
+
+.strategy-card {
+  flex: 1;
+  border: 1px solid #dcdfe6;
+  border-radius: 8px;
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  text-align: center;
+  background: white;
+}
+
+.strategy-card:hover {
+  border-color: #409eff;
+  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1);
+}
+
+.strategy-card.selected {
+  border-color: #409eff;
+  background: #ecf5ff;
+}
+
+.strategy-card.disabled {
+  cursor: not-allowed;
+  background: #f5f7fa;
+  opacity: 0.5;
+}
+
+.card-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: #1a1a2e;
+  margin-bottom: 4px;
+}
+
+.card-desc {
+  font-size: 11px;
+  color: #909399;
+  margin-bottom: 8px;
+}
+
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+}
+
+.card-uses {
+  color: #666;
+}
+
+.card-rep.positive { color: #52c41a; }
+.card-rep.negative { color: #f5222d; }
+
+/* 采购成本高亮 */
+.order-cost.markup {
+  color: #faad14;
+  font-weight: 500;
+}
+
+.cost-hint {
+  font-size: 12px;
+  color: #faad14;
+}
+
+/* 决策区 */
+.current-status {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 14px;
+  color: #666;
+}
+
+.status-row strong {
+  color: #1a1a2e;
+}
+
+.status-row strong.highlight {
+  color: #1890ff;
+}
+
+.status-row strong.positive {
+  color: #52c41a;
+}
+
+.status-row strong.negative {
+  color: #f5222d;
+}
+
+.status-row.hint {
+  font-size: 12px;
+  color: #999;
+  border-top: 1px dashed #e0e0e0;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.status-row.hint span {
+  color: #999;
+}
+
+.order-section {
+  margin-bottom: 20px;
+}
+
+.order-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #1a1a2e;
+  margin-bottom: 12px;
+}
+
+.order-input {
+  margin-bottom: 8px;
+}
+
+.order-input :deep(.el-input-number) {
+  width: 100%;
+}
+
+.order-hint {
+  display: block;
+  font-size: 12px;
+  color: #999;
+  margin-top: 6px;
+}
+
+.order-cost {
+  font-size: 14px;
+  color: #666;
+  text-align: right;
+}
+
+.confirm-btn {
+  width: 100%;
+}
+
+/* 结算弹窗 */
+.result-content {
+  padding: 10px 0;
+}
+
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  font-size: 14px;
+  color: #666;
+}
+
+.result-row strong {
+  color: #1a1a2e;
+}
+
+.result-row strong.positive { color: #52c41a; }
+.result-row strong.negative { color: #f5222d; }
+.result-row strong.warning { color: #faad14; }
+
+.result-row.profit {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.result-divider {
+  height: 1px;
+  background: #f0f0f0;
+  margin: 12px 0;
+}
+
+/* 结束界面 */
+.end-screen {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+}
+
+.end-card {
+  background: white;
+  border-radius: 12px;
+  padding: 40px;
+  text-align: center;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+  min-width: 360px;
+}
+
+.grade {
+  font-size: 64px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.grade-a { color: #52c41a; }
+.grade-b { color: #1890ff; }
+.grade-c { color: #faad14; }
+.grade-d { color: #f5222d; }
+
+.end-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1a1a2e;
+  margin-bottom: 8px;
+}
+
+.end-profit {
+  font-size: 16px;
+  color: #666;
+  margin-bottom: 24px;
+}
+
+.end-profit strong {
+  font-size: 24px;
+  color: #1890ff;
+}
+
+.end-stats {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin-bottom: 20px;
+}
+
+.end-stat {
+  text-align: center;
+}
+
+.end-stat .label {
+  display: block;
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 4px;
+}
+
+.end-stat .value {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a1a2e;
+}
+
+.grade-hint {
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 20px;
+}
 </style>

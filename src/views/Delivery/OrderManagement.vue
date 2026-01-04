@@ -544,7 +544,7 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive } from 'vue'
+import { ref, computed, reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useSystemStore } from '@/stores/system'
 import {
@@ -555,17 +555,37 @@ import {
 // 系统状态
 const systemStore = useSystemStore()
 
-// 订单数据
-const orders = ref([
-  { id: 'ORD25001', name: '张大龙', phone: '13800001234', addr: '福建省厦门市思明区软件园二期', channel: 'APP', status: '待处理' },
-  { id: 'ORD25002', name: '张大龙', phone: '13800001234', addr: '福建省厦门市思明区软件园二期', channel: '小程序', status: '待处理' },
-  { id: 'ORD25003', name: '李美玲', phone: '13911223344', addr: '福建省漳州市龙文区步文镇', channel: '网页', status: '待处理' },
-  { id: 'ORD25004', name: '王志伟', phone: '13766778899', addr: '福建省泉州市丰泽区浦西万达', channel: 'APP', status: '待处理' },
-  { id: 'ORD25005', name: '赵敏', phone: '15044556677', addr: '福建省福州市鼓楼区五一广场', channel: '小程序', status: '待处理' },
-  { id: 'ORD25006', name: '孙悟空', phone: '18899887766', addr: '福建省莆田市涵江区高新区', channel: '网页', status: '待处理' },
-  { id: 'ORD25007', name: '陈平安', phone: '13344556677', addr: '福建省宁德市蕉城区万达广场', channel: 'APP', status: '待处理' },
-  { id: 'ORD25008', name: '周芷若', phone: '13111222333', addr: '福建省南平市延平区商业街', channel: '小程序', status: '待处理' }
-])
+// 格式化订单ID（使用系统年份后两位）
+const formatOrderId = (num) => `ORD${String(systemStore.systemYear).slice(-2)}${String(num).padStart(3, '0')}`
+
+// 订单原始数据
+const ordersRaw = [
+  { num: 1, name: '张大龙', phone: '13800001234', addr: '福建省厦门市思明区软件园二期', channel: 'APP' },
+  { num: 2, name: '张大龙', phone: '13800001234', addr: '福建省厦门市思明区软件园二期', channel: '小程序' },
+  { num: 3, name: '李美玲', phone: '13911223344', addr: '福建省漳州市龙文区步文镇', channel: '网页' },
+  { num: 4, name: '王志伟', phone: '13766778899', addr: '福建省泉州市丰泽区浦西万达', channel: 'APP' },
+  { num: 5, name: '赵敏', phone: '15044556677', addr: '福建省福州市鼓楼区五一广场', channel: '小程序' },
+  { num: 6, name: '孙悟空', phone: '18899887766', addr: '福建省莆田市涵江区高新区', channel: '网页' },
+  { num: 7, name: '陈平安', phone: '13344556677', addr: '福建省宁德市蕉城区万达广场', channel: 'APP' },
+  { num: 8, name: '周芷若', phone: '13111222333', addr: '福建省南平市延平区商业街', channel: '小程序' }
+]
+
+// 订单数据（使用 ref 存储可变状态，支持状态修改）
+const orders = ref(ordersRaw.map(o => ({
+  id: formatOrderId(o.num),
+  name: o.name,
+  phone: o.phone,
+  addr: o.addr,
+  channel: o.channel,
+  status: '待处理'
+})))
+
+// 监听年份变化，更新订单ID
+watch(() => systemStore.systemYear, () => {
+  orders.value.forEach((order, index) => {
+    order.id = formatOrderId(index + 1)
+  })
+})
 
 // 仓库数据
 const warehouses = ref([

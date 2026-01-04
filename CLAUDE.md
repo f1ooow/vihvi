@@ -309,3 +309,62 @@ npm run build
 # Electron打包
 npm run electron:build
 ```
+
+---
+
+## [待处理] 项目4-任务2: 入库/在库/出库管理 (React → Vue 转换)
+
+**状态**: 待开发
+
+### 源文件
+- 路径: `/Users/zhuyu/Project/漳州智慧物流/仿真平台/优化1.4/3.项目4-任务2（入库、在库、出库代码）.txt`
+- 说明文档: `/Users/zhuyu/Project/漳州智慧物流/仿真平台/优化1.4/3.项目4-任务2-入库、在库和出库管理说明文档.docx`
+- 技术栈: **React + Antd** (670行)
+
+### 目标文件
+| 模块 | Vue组件 | 功能 |
+|------|---------|------|
+| 入库管理 | `src/views/Warehouse/WarehouseInbound.vue` | 入库单创建、产品明细、验收确认 |
+| 在库管理 | `src/views/Warehouse/WarehouseStock.vue` | 调拨单、库存预警调拨、满仓调离 |
+| 出库管理 | `src/views/Warehouse/WarehouseOutbound.vue` | 出库单、级联地址选择、拣货发货 |
+
+### 转换要点 (已由 Codex 分析)
+
+**React → Vue 核心映射**:
+- `useState` → `ref` / `reactive`
+- `useEffect([])` → `onMounted`
+- `Form.useWatch` → `watch(() => form.field, cb)`
+- `useMemo` → `computed`
+- Antd Table → el-table
+- Antd Form.Item → el-form-item
+- Antd Upload → el-upload
+- Antd Modal → el-dialog
+- `message` → `ElMessage`
+
+**建议 Pinia Store 结构** (`src/stores/warehouse.js`):
+```javascript
+// state
+productCatalog, warehouses, departments, regionData, stocks, inbounds, transfers, outbounds
+
+// actions
+addInbound(payload)      // 入库并更新库存
+addTransfer(payload)     // 调拨（扣减来源、增加目标）
+addOutbound(payload)     // 出库并扣减库存
+updatePhysicalStock({warehouseId, productId, batch, delta})
+```
+
+**关键常量** (需从 React 代码提取):
+- `PRODUCT_CATALOG` - 5个产品
+- `WAREHOUSES` - 4个仓库
+- `DEPARTMENTS` - 6个部门
+- `INBOUND_TYPES` - 9种入库类型
+- `OUTBOUND_TYPES` - 9种出库类型
+- `REGION_DATA` - 全国省市区级联数据
+
+### 已完成的模块替换 (2026-01-04)
+
+| 模块 | 状态 | 说明 |
+|------|------|------|
+| WarehouseLayout.vue | 已完成 | 用 `优化1.4/1.仓储布局规划（项目4-任务1）.html` 完全重写 |
+| WarehouseEquipment.vue | 已完成 | 用 `优化1.4/2.设备配置（项目4-任务1）.html` 增量更新 |
+| PickingManagement.vue | 已完成 | 用 `优化1.4/4.拣货管理（项目6）.html` 完全重写，布局5:7，含凭证上传 |

@@ -8,7 +8,7 @@
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-  background: #f0f2f5;
+  background: #ffffff;
   color: #333;
   -webkit-font-smoothing: antialiased;
 }
@@ -23,7 +23,7 @@ body {
   --header-bg-end: #2a5298;
   --sidebar-bg: #001529;
   --card-bg: #ffffff;
-  --body-bg: #f0f2f5;
+  --body-bg: #ffffff;
   --border: #f0f0f0;
   --text-primary: #333333;
   --text-secondary: #666666;
@@ -190,7 +190,7 @@ body {
 /* 页面容器通用样式 */
 .page-container {
   padding: 24px;
-  background-color: #f0f2f5;
+  background-color: #ffffff;
   min-height: 100%;
 }
 

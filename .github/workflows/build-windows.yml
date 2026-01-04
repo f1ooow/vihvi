@@ -43,6 +43,8 @@ jobs:
           ls -la database/
           echo "=== dist folder (frontend) ==="
           ls -la dist/
+          echo "=== Offline map tiles ==="
+          du -sh public/tools/*/tiles/ public/tools/*/lib/ 2>/dev/null || echo "Warning: offline maps not found"
         shell: bash
 
       - name: Build Electron app

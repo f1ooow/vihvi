@@ -48,6 +48,7 @@ app.whenReady().then(async () => {
     console.log('[Main] Database initialized')
   } catch (err) {
     console.error('[Main] Failed to initialize database:', err)
+    dialog.showErrorBox('数据库初始化失败', err.message)
   }
 
   createWindow()

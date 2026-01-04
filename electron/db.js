@@ -10,29 +10,65 @@ const { app } = require('electron')
 let db = null
 
 /**
- * 获取数据库路径
+ * 获取用户数据目录中的数据库路径
+ * 打包后需要将数据库复制到可写目录，因为 resources 目录是只读的
  */
 function getDbPath() {
   if (app.isPackaged) {
-    return path.join(process.resourcesPath, 'database', 'simulation.db')
+    // 打包后：将数据库放在用户数据目录（可写）
+    const userDataPath = app.getPath('userData')
+    return path.join(userDataPath, 'simulation.db')
   } else {
+    // 开发模式：直接使用项目目录
     return path.join(__dirname, '..', 'database', 'simulation.db')
   }
 }
 
 /**
+ * 获取打包资源中的原始数据库路径
+ */
+function getSourceDbPath() {
+  return path.join(process.resourcesPath, 'database', 'simulation.db')
+}
+
+/**
  * 初始化数据库连接
+ * 打包后会自动将数据库从 resources 复制到用户数据目录
  */
 function initDb() {
   const dbPath = getDbPath()
-  console.log('[DB] Database path:', dbPath)
+  console.log('[DB] Target database path:', dbPath)
 
-  if (!fs.existsSync(dbPath)) {
-    console.error('[DB] Database file not found:', dbPath)
-    throw new Error(`Database not found: ${dbPath}`)
+  if (app.isPackaged) {
+    // 打包模式：检查用户数据目录是否有数据库，没有则从 resources 复制
+    if (!fs.existsSync(dbPath)) {
+      const sourceDbPath = getSourceDbPath()
+      console.log('[DB] Source database path:', sourceDbPath)
+
+      if (!fs.existsSync(sourceDbPath)) {
+        throw new Error(`源数据库文件不存在: ${sourceDbPath}`)
+      }
+
+      // 确保目标目录存在
+      const targetDir = path.dirname(dbPath)
+      if (!fs.existsSync(targetDir)) {
+        fs.mkdirSync(targetDir, { recursive: true })
+      }
+
+      // 复制数据库到可写目录
+      console.log('[DB] Copying database to user data directory...')
+      fs.copyFileSync(sourceDbPath, dbPath)
+      console.log('[DB] Database copied successfully')
+    }
+  } else {
+    // 开发模式：直接检查文件是否存在
+    if (!fs.existsSync(dbPath)) {
+      throw new Error(`数据库文件不存在: ${dbPath}`)
+    }
   }
 
   db = new Database(dbPath)
+  // 使用 WAL 模式提高性能（用户数据目录是可写的）
   db.pragma('journal_mode = WAL')
   console.log('[DB] Database connected successfully')
   return db

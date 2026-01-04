@@ -771,7 +771,6 @@ const exportWorkOrders = () => {
 <style scoped>
 .page-container {
   padding: 20px;
-  background-color: #f0f2f5;
 }
 
 .page-header {

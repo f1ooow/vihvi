@@ -40,22 +40,32 @@ function initDb() {
   console.log('[DB] Target database path:', dbPath)
 
   if (app.isPackaged) {
-    // 打包模式：检查用户数据目录是否有数据库，没有则从 resources 复制
-    if (!fs.existsSync(dbPath)) {
-      const sourceDbPath = getSourceDbPath()
-      console.log('[DB] Source database path:', sourceDbPath)
+    const sourceDbPath = getSourceDbPath()
+    console.log('[DB] Source database path:', sourceDbPath)
 
-      if (!fs.existsSync(sourceDbPath)) {
-        throw new Error(`源数据库文件不存在: ${sourceDbPath}`)
+    if (!fs.existsSync(sourceDbPath)) {
+      throw new Error(`源数据库文件不存在: ${sourceDbPath}`)
+    }
+
+    // 确保目标目录存在
+    const targetDir = path.dirname(dbPath)
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true })
+    }
+
+    // 检查是否需要复制（不存在或源文件更新）
+    let needCopy = !fs.existsSync(dbPath)
+    if (!needCopy) {
+      const sourceStats = fs.statSync(sourceDbPath)
+      const targetStats = fs.statSync(dbPath)
+      // 如果源文件更新（安装了新版本），重新复制
+      if (sourceStats.mtime > targetStats.mtime) {
+        console.log('[DB] Source database is newer, will update')
+        needCopy = true
       }
+    }
 
-      // 确保目标目录存在
-      const targetDir = path.dirname(dbPath)
-      if (!fs.existsSync(targetDir)) {
-        fs.mkdirSync(targetDir, { recursive: true })
-      }
-
-      // 复制数据库到可写目录
+    if (needCopy) {
       console.log('[DB] Copying database to user data directory...')
       fs.copyFileSync(sourceDbPath, dbPath)
       console.log('[DB] Database copied successfully')

@@ -1,822 +1,571 @@
-# 智慧物流与供应链仿真平台 - 开发文档
+# 去区域化改动 - 开发文档
 
-> **每次新对话必读此文档**，了解项目当前状态后再开始工作
-
----
-
-## 最近修改记录
-
-| 日期 | 修改内容 | 状态 |
-|------|----------|------|
-| 2026-01-04 | **出库管理省市区数据修复**：将出库管理的REGION_DATA从28个省份扩展到完整的34个省级行政区，每个省下的地级市和区县数据全部补充完整（如福建省从4个城市扩展到9个城市） | 已完成 |
-| 2025-12-29 | **数据中心模块迁移至Electron IPC**：移除Python后端依赖，5个数据中心Vue组件(销售/采购/库存/配送/费用)全部改用Electron IPC + better-sqlite3直接访问数据库，新增CRUD函数到electron/db.js，更新main.js IPC handlers和preload.js API暴露 | 已完成 |
-| 2025-12-28 | **修复配送数据为空问题**：在init_data.py中新增generate_deliveries函数，基于销售订单生成500条配送记录，包含16名司机、3种车辆类型、3个仓库智能分配、Haversine距离计算、90%准时率模拟 | 已完成 |
-| 2025-12-28 | **完成项目1仿真沙盘**：需求波动决策沙盘，5种场景(正常/春节/网红爆单/台风/食品安全)、5个A类产品策略设置、3种补货策略、14天模拟动画、ECharts库存趋势图、实时KPI(服务水平/周转率/缺货/积压)、成本构成、100分评分系统 | 已完成 |
-| 2025-12-28 | **项目5三个页面重构完成**：冷链多式联运、城市配送地图、路线规划三个页面均添加页面顶部标题栏(照搬原项目样式)，全屏显示，侧边栏自动收起+悬浮 | 已完成 |
-| 2025-12-28 | **冷链多式联运页面重构完成**：添加页面顶部标题栏(照搬原项目样式)、引入TASK_INFO任务配置、使用动态maxBreakTime替代硬编码、完善报告生成逻辑、更新方案评估显示 | 已完成 |
-| 2025-12-27 | **项目5重构决策**：冷链多式联运、城市配送地图、路线规划三个页面改为全屏模式，侧边栏自动收起+悬浮显示，直接照搬原项目代码，仅做主题色适配 | 待重构 |
-| 2025-12-27 | 完成项目6配送管理模块：订单列表(3条预设)、3步流程(装车环节/配送环节/签收环节)、SVG路线可视化(网格背景+虚线路径+起终点标记)、装车照片上传、正常签收(送达+截图)、异常签收(外观异议+备注)、手动导入订单弹窗、修改目的地功能、路程/耗时显示 | 已完成 |
-| 2025-12-27 | 完成项目6拣货管理模块：5个预设任务、任务池列表(领取/开始)、拣货执行界面(进度条每6秒+1%/计时器/商品详情)、凭证上传(进度截图+小车照片)、异常上报(4种类型)、WMS系统同步、确认完成弹窗 | 已完成 |
-| 2025-12-27 | 完成项目6订单管理模块：8个预设订单、5步处理流程(订单解析/合规审核/拆分合并/库存分配/拣货同步)、4项合规审核、订单拆分子单、相同地址订单合并、3仓库库存分配、异常处理弹窗(5种异常类型+凭证上传)、拣货单查看(货位信息)、侧边栏新增配送管理菜单 | 已完成 |
-| 2025-12-27 | 完成项目5物流路线规划仿真系统：Canvas画布(多车辆路线可视化)、5辆冷藏车管理(1000kg/辆)、拖拽订单分配、最近邻路线算法、拥堵区速度因子(0.5/0.75)、仿真播放(0.5x-10x)、100分评估(完成率30%+时间窗40%+里程15%+利用率15%)、时间线详情、报告导出 | 已完成 |
-| 2025-12-27 | 完成项目5节约里程法计算工具：4步导航(配送中心/客户管理/节约矩阵/地图展示)、20个预设客户、Haversine距离公式、节约矩阵计算S(i,j)=d(0,i)+d(0,j)-d(i,j)、ECharts热力图、Top20节约值排序、Leaflet地图客户分布、导出Excel | 已完成 |
-| 2025-12-27 | 完成项目5城市配送地图标注系统：Leaflet地图(OSM底图)、动态热力图(时间滑块5:00-20:00)、4个预设禁行区、20个客户点(4区域+4紧急程度)、绘制工具(禁行区多边形+拥堵路段折线)、任务清单、图层控制、标注校验 | 已完成 |
-| 2025-12-27 | 完成项目5冷链多式联运仿真系统：SVG画布(节点拖拽+连线绘制)、3种运输方式(公路/铁路/航空)、3类标签(距离/时间/温度)、节点属性编辑、方案校验、报告生成、流程图导出PNG | 已完成 |
-| 2025-12-27 | 完成项目4仓储管理全部5个模块：布局规划(拖拽调整+利用率计算)、设备配置(3方案匹配+ECharts仿真曲线)、入库管理(订单列表+入库单创建)、在库管理(库存预警+补货单+账实核对)、出库管理(拣选作业+照片上传) | 已完成 |
-| 2025-12-27 | 完善生产计划预警模块：新增库存预警分析(13物料+4项统计)、生产进度调整(10产品偏差+调整建议)、预警报告导出(表单配置+报告预览)共4个子标签页 | 已完成 |
-| 2025-12-27 | 统一项目2页面布局：4个子页面均使用page-header标题、修复卡片标题右对齐问题、合并筛选区为单卡片 | 已完成 |
-| 2025-12-27 | 完成项目2生产计划全部4个模块：生产计划管理(BOM/生产报表)、生产计划评估(排产方案评估)、生产计划监控(T+1~T+10时间轴监控)、生产计划预警(阈值设置/供应链预警) | 已完成 |
-| 2025-12-27 | 完成绩效看板构建模块：设置向导(仅阳光生态农场可选)、数据中心面板(配送/质检/小结)、QCDS评分表单、ECharts可视化(雷达图+折线图)、上帝模式 | 已完成 |
-| 2025-12-27 | 完成供应商配额调整模块：任务列表(3条,1待调整)、供应商画像卡片(A/B/C三级+雷达图)、配额策略表(Q1→Q2)、校验逻辑(A增B稳C减+改进方向)、上帝模式 | 已完成 |
-| 2025-12-27 | 完成履约异常处理模块：监控列表(10订单3异常)、SVG动态地图(4种路径)、物流追踪时间线、定责表单(风险类型+责任归属)、上帝模式 | 已完成 |
-| 2025-12-27 | 完成商业索赔处理模块：订单档案列表(18条5异常)、详情页(合同条款)、索赔函编辑器(条款选择+事实陈述+金额+附件)、校验逻辑(关键词匹配)、上帝模式 | 已完成 |
-| 2025-12-27 | 修正菜单命名：严格按原项目HTML侧边栏命名（详见"模块命名规范"章节） | 已完成 |
-| 2025-12-27 | 系统日期从2026-09-15改为2026-01-22：适配项目三春节采购场景，更新init_data.py、App.vue、DataCenter、Performance、Supplier组件日期 | 已完成 |
-| 2025-12-27 | 完成三单匹配模块：待审核列表(3条预设数据)、三单对比详情页(PO/DN/INV)、风控拦截弹窗、沟通模拟(仓库/供应商)、绩效奖惩、上帝模式 | 已完成 |
-| 2025-12-27 | 完成订单履约跟踪模块：风险预警情景、事件监控流(4条消息)、策略决策(A/B选项+反馈)、邮件编辑器(语义分析)、上帝模式 | 已完成 |
-| 2025-12-27 | 完成电子签约模块：待办/历史合同列表、签署室(合同预览+印章动画)、CA身份验证、4步签署流程、上帝模式 | 已完成 |
-| 2025-12-27 | 完成发布采购需求模块：新建订单(表头+明细+条款)、订单列表(状态筛选)、PO单据预览(印章)、上帝模式 | 已完成 |
-| 2025-12-27 | 完成AVL名录管理模块：列表页(15供应商)、状态变更下拉框、筛选搜索、档案详情弹窗(QCDS绩效条)、上帝模式彩蛋 | 已完成 |
-| 2025-12-27 | 重构供应商管理菜单：按项目三任务结构分为4组（准入管理/采购执行/绩效管理/风险与合规）；采购管理合并到供应商管理 | 已完成 |
-| 2025-12-27 | 供应商打分模块改为前端数据（与准入审核共用10个供应商） | 已完成 |
-| 2025-12-27 | 完成供应商打分与评级模块：QCDS四维评分、单据核对、风控一票否决、上帝模式；扩充数据库供应商至25个 | 已完成 |
-| 2025-12-27 | 完成RFI信息邀请模块：列表页、新建RFI、模板配置、文档预览、上帝模式彩蛋 | 已完成 |
-| 2025-12-27 | 完成供应商准入审核模块：列表页、详情页、资质预览（营业执照+有机证书）、陷阱识别（过期/范围不符） | 已完成 |
-| 2025-12-26 | 修复销售订单详情API错误：p.category改为p.category_l1（sales.py:177） | 已完成 |
-| 2025-12-26 | 项目6需求确认：订单管理(5步流程)、拣货管理(任务池+凭证)、配送管理(3步流程+地图) | 需求已明确 |
-| 2025-12-26 | 完成绩效管理模块：KPI仪表盘(6项SCOR指标、区间评分法)、绩效报表(趋势图表、月度明细) | 已完成 |
-| 2025-12-26 | 修复数据中心表格列宽问题：改用min-width自适应填满表格宽度 | 已完成 |
-| 2025-12-26 | 完成数据中心全部模块：采购数据、库存台账、物流配送、费用明细 | 已完成 |
-| 2025-12-26 | 固定系统日期为2026-09-15，解决软件分发后数据过期问题；移除实时时钟 | 已完成 |
-| 2025-12-26 | 数据库数据日期顺延至2026年（订单日期范围2026-06-17~2026-09-15） | 已完成 |
-| 2025-12-26 | 销售数据优化：简化为二级类目、可折叠字段选择器、修复表格标签样式 | 已完成 |
-| 2025-12-26 | 合并侧边栏菜单：供应商绩效并入供应商管理，索赔函改名为质量索赔处理 | 已完成 |
-| 2025-12-26 | 完成销售数据模块(SalesData.vue)，修复init_data.py订单表结构，修复sales.py API适配主表+明细表 | 已完成 |
-| 2025-12-26 | 完成后端数据库初始化（752产品、500销售订单、300采购订单、1500+订单明细）| 已完成 |
-| 2025-12-26 | 安装前后端依赖，修复Python 3.14兼容性问题 | 已完成 |
-| 2024-12-26 | 创建项目结构、CLAUDE.md、DEVELOPMENT.md | 初始化 |
+> **新对话必读** - 本文档详细说明去区域化改动的所有要求和实施细节
 
 ---
 
-## 模块开发状态
+## 一、任务背景
 
-| 模块 | 状态 | 备注 |
+### 1.1 当前状态
+
+原系统是为"漳州地区"定制的物流仿真平台，存在以下区域性限制：
+- 产品数据仅覆盖漳州11个区县（~600条）
+- 供应商、客户、仓库都是漳州本地
+- 物流地图工具固定在漳州地区
+
+### 1.2 改动目标
+
+| 目标 | 说明 |
+|------|------|
+| **去区域化** | 移除"漳州"硬编码，支持全国范围 |
+| **数据丰富化** | 产品从600条扩展到6000+条，覆盖全国特色农产品 |
+| **地图全国化** | 物流工具支持20个地区选择，每个地区有完整数据包 |
+| **功能保持** | 原有功能、固定数据全部保留不变 |
+
+### 1.3 版本存档
+
+改动前已创建存档：
+```bash
+git tag v1.0-zhangzhou  # 漳州区域版本存档
+git checkout v1.0-zhangzhou  # 如需恢复
+```
+
+---
+
+## 二、固定数据 - 绝对不可修改
+
+以下数据是老师出题依据，**必须原封不动保留**：
+
+| 数据 | 条目数 | 位置 | 说明 |
+|------|--------|------|------|
+| 供应商 | 15 | `backend/init_data.py:SUPPLIERS` | 项目三固定，不删不改不重排 |
+| 客户 | 20 | `backend/init_data.py:CUSTOMERS` | 项目五固定，不删不改不重排 |
+| 禁行区域 | 4 | `public/tools/route-planning/data.js` | 项目五固定 |
+| 拥堵路段 | 10 | `public/tools/route-planning/data.js` | 项目五固定 |
+| 产品预测 | 10 | `backend/init_data.py:PRODUCT_FORECASTS_BASE` | 项目二固定 |
+| 物料BOM | 20 | `backend/init_data.py:MATERIALS` | 项目二固定 |
+
+**扩展原则**：只新增数据，不删除、不修改、不重排现有数据。
+
+---
+
+## 三、产品数据扩充方案
+
+### 3.1 科学分类体系（8大类目）
+
+```python
+CATEGORY_CONFIG = {
+    "水产海鲜": {
+        "target_count": 800,
+        "subcategories": {
+            "海水鱼": ["大黄鱼", "带鱼", "鲳鱼", "石斑鱼", "金枪鱼", "三文鱼", ...],
+            "淡水鱼": ["草鱼", "鲫鱼", "鲈鱼", "鳜鱼", "罗非鱼", ...],
+            "虾蟹类": ["对虾", "基围虾", "龙虾", "梭子蟹", "大闸蟹", ...],
+            "贝类": ["扇贝", "生蚝", "花蛤", "蛏子", "鲍鱼", ...],
+            "海藻类": ["海带", "紫菜", "裙带菜", ...]
+        },
+        "price_range": (20, 500),
+        "storage_temp": "0-4℃",
+        "shelf_life_range": (2, 7),
+        "representative_origins": ["山东威海", "浙江舟山", "广东湛江", "辽宁大连", "福建福州"]
+    },
+
+    "新鲜水果": {
+        "target_count": 1000,
+        "subcategories": {
+            "柑橘类": ["橙子", "柚子", "柠檬", "橘子", "金桔", ...],
+            "热带水果": ["芒果", "榴莲", "火龙果", "椰子", "菠萝蜜", ...],
+            "温带水果": ["苹果", "梨", "桃", "葡萄", "樱桃", ...],
+            "浆果类": ["草莓", "蓝莓", "树莓", "桑葚", ...],
+            "瓜果类": ["西瓜", "哈密瓜", "香瓜", ...]
+        },
+        "price_range": (5, 200),
+        "storage_temp": "8-12℃",
+        "shelf_life_range": (7, 30),
+        "representative_origins": ["广西荔浦", "海南三亚", "新疆吐鲁番", "陕西洛川", "山东烟台"]
+    },
+
+    "新鲜蔬菜": {
+        "target_count": 1200,
+        "subcategories": {
+            "叶菜类": ["白菜", "菠菜", "生菜", "油麦菜", "芹菜", ...],
+            "根茎类": ["萝卜", "胡萝卜", "土豆", "莲藕", "山药", ...],
+            "茄果类": ["番茄", "茄子", "辣椒", "黄瓜", ...],
+            "瓜类": ["冬瓜", "南瓜", "苦瓜", "丝瓜", ...],
+            "豆类": ["毛豆", "豌豆", "四季豆", "扁豆", ...]
+        },
+        "price_range": (3, 50),
+        "storage_temp": "5-10℃",
+        "shelf_life_range": (5, 15),
+        "representative_origins": ["山东寿光", "云南元谋", "甘肃兰州", "河北张家口", "福建漳州"]
+    },
+
+    "茶叶": {
+        "target_count": 600,
+        "subcategories": {
+            "绿茶": ["龙井", "碧螺春", "毛峰", "信阳毛尖", ...],
+            "红茶": ["正山小种", "祁门红茶", "滇红", "金骏眉", ...],
+            "乌龙茶": ["铁观音", "大红袍", "单丛", "冻顶乌龙", ...],
+            "白茶": ["白毫银针", "白牡丹", "寿眉", ...],
+            "黑茶": ["普洱茶", "安化黑茶", "六堡茶", ...],
+            "花茶": ["茉莉花茶", "桂花茶", "玫瑰花茶", ...]
+        },
+        "price_range": (50, 2000),
+        "storage_temp": "常温避光",
+        "shelf_life_range": (180, 730),
+        "representative_origins": ["福建安溪", "浙江杭州", "云南普洱", "安徽黄山", "江苏苏州"]
+    },
+
+    "粮油制品": {
+        "target_count": 800,
+        "subcategories": {
+            "大米": ["东北大米", "泰国香米", "五常大米", "丝苗米", ...],
+            "面粉": ["高筋粉", "中筋粉", "低筋粉", "全麦粉", ...],
+            "杂粮": ["小米", "玉米", "燕麦", "红豆", "绿豆", ...],
+            "食用油": ["花生油", "菜籽油", "橄榄油", "葵花籽油", ...]
+        },
+        "price_range": (10, 200),
+        "storage_temp": "常温干燥",
+        "shelf_life_range": (180, 365),
+        "representative_origins": ["黑龙江五常", "河南郑州", "山东鲁花", "吉林长春", "湖北荆州"]
+    },
+
+    "肉禽蛋奶": {
+        "target_count": 700,
+        "subcategories": {
+            "猪肉": ["五花肉", "排骨", "里脊", "猪蹄", ...],
+            "牛羊肉": ["牛腩", "牛腱", "羊腿", "羊排", ...],
+            "禽肉": ["鸡胸肉", "鸡腿", "鸭肉", "鹅肉", ...],
+            "禽蛋": ["鸡蛋", "鸭蛋", "鹅蛋", "鹌鹑蛋", ...],
+            "乳制品": ["鲜牛奶", "酸奶", "奶酪", ...]
+        },
+        "price_range": (15, 300),
+        "storage_temp": "0-4℃",
+        "shelf_life_range": (3, 30),
+        "representative_origins": ["内蒙古锡林郭勒", "四川成都", "河北承德", "新疆伊犁", "云南大理"]
+    },
+
+    "菌菇干货": {
+        "target_count": 500,
+        "subcategories": {
+            "食用菌": ["香菇", "平菇", "金针菇", "杏鲍菇", "松茸", ...],
+            "干果": ["核桃", "杏仁", "腰果", "开心果", "板栗", ...],
+            "干货": ["木耳", "银耳", "黄花菜", "枸杞", "红枣", ...],
+            "药食同源": ["人参", "枸杞", "当归", "黄芪", ...]
+        },
+        "price_range": (20, 800),
+        "storage_temp": "常温干燥",
+        "shelf_life_range": (180, 365),
+        "representative_origins": ["云南楚雄", "福建古田", "新疆和田", "宁夏中宁", "吉林长白山"]
+    },
+
+    "调味香料": {
+        "target_count": 400,
+        "subcategories": {
+            "酱料": ["酱油", "豆瓣酱", "黄豆酱", "沙茶酱", ...],
+            "醋类": ["陈醋", "米醋", "香醋", "白醋", ...],
+            "香辛料": ["花椒", "八角", "桂皮", "辣椒", "姜", ...],
+            "腌制品": ["榨菜", "酸菜", "泡椒", "腐乳", ...]
+        },
+        "price_range": (5, 100),
+        "storage_temp": "常温避光",
+        "shelf_life_range": (180, 730),
+        "representative_origins": ["山西太原", "四川郫县", "贵州遵义", "广东阳江", "江苏镇江"]
+    }
+}
+```
+
+### 3.2 全国产地列表
+
+```python
+NATIONAL_ORIGINS = {
+    # 华东地区
+    "山东": ["威海市", "青岛市", "烟台市", "寿光市", "潍坊市"],
+    "浙江": ["舟山市", "杭州市", "宁波市", "温州市", "湖州市"],
+    "江苏": ["南通市", "苏州市", "无锡市", "南京市", "连云港市"],
+    "福建": ["福州市", "厦门市", "漳州市", "泉州市", "宁德市"],
+    "安徽": ["黄山市", "合肥市", "六安市", "安庆市"],
+    "上海": ["浦东新区", "崇明区"],
+
+    # 华南地区
+    "广东": ["湛江市", "广州市", "深圳市", "汕头市", "珠海市"],
+    "广西": ["北海市", "南宁市", "桂林市", "柳州市", "钦州市"],
+    "海南": ["海口市", "三亚市", "儋州市", "文昌市"],
+
+    # 华北地区
+    "北京": ["朝阳区", "大兴区", "顺义区"],
+    "天津": ["滨海新区", "武清区"],
+    "河北": ["秦皇岛市", "张家口市", "承德市", "石家庄市"],
+    "山西": ["太原市", "大同市", "运城市"],
+
+    # 东北地区
+    "辽宁": ["大连市", "沈阳市", "营口市", "丹东市"],
+    "吉林": ["长春市", "延边州", "白山市", "吉林市"],
+    "黑龙江": ["哈尔滨市", "五常市", "牡丹江市", "佳木斯市"],
+
+    # 华中地区
+    "湖北": ["武汉市", "宜昌市", "荆州市", "襄阳市"],
+    "湖南": ["长沙市", "岳阳市", "常德市", "株洲市"],
+    "河南": ["郑州市", "洛阳市", "信阳市", "南阳市"],
+    "江西": ["南昌市", "景德镇市", "九江市", "赣州市"],
+
+    # 西南地区
+    "四川": ["成都市", "郫县", "宜宾市", "泸州市", "攀枝花市"],
+    "云南": ["昆明市", "普洱市", "楚雄州", "大理州", "西双版纳"],
+    "贵州": ["贵阳市", "遵义市", "六盘水市"],
+    "重庆": ["渝中区", "江北区", "涪陵区"],
+
+    # 西北地区
+    "陕西": ["西安市", "洛川县", "延安市", "咸阳市"],
+    "甘肃": ["兰州市", "天水市", "酒泉市"],
+    "新疆": ["乌鲁木齐市", "吐鲁番市", "和田地区", "伊犁州"],
+    "宁夏": ["银川市", "中宁县", "固原市"],
+    "青海": ["西宁市", "海东市"],
+
+    # 内蒙古
+    "内蒙古": ["呼和浩特市", "锡林郭勒盟", "呼伦贝尔市", "包头市"]
+}
+```
+
+### 3.3 产品生成逻辑
+
+```python
+def generate_products_national(target_total=6000, seed=42):
+    """生成全国农副产品数据"""
+    random.seed(seed)  # 固定种子，保证可复现
+    products = []
+    code_idx = 1
+
+    for category_l1, config in CATEGORY_CONFIG.items():
+        target = config["target_count"]
+        generated = 0
+
+        for category_l2, items in config["subcategories"].items():
+            for item_name in items:
+                # 每个品种生成多个产地变体
+                for province, cities in NATIONAL_ORIGINS.items():
+                    if generated >= target:
+                        break
+
+                    city = random.choice(cities)
+                    origin = f"{province}{city}"
+
+                    # 价格浮动
+                    price = round(random.uniform(*config["price_range"]), 2)
+                    cost = round(price * random.uniform(0.6, 0.85), 2)
+                    shelf_life = random.randint(*config["shelf_life_range"])
+
+                    # 规格
+                    unit = random.choice(["500g", "1kg", "2kg", "5kg", "袋", "盒", "箱"])
+
+                    products.append((
+                        f"P{code_idx:05d}",           # code
+                        f"{origin}{item_name}",       # name
+                        category_l1,                   # category_l1
+                        category_l2,                   # category_l2
+                        item_name,                     # category_l3
+                        unit,
+                        price,
+                        cost,
+                        shelf_life,
+                        config["storage_temp"],
+                        origin,
+                        f"{origin}特产，品质保证"
+                    ))
+                    code_idx += 1
+                    generated += 1
+
+    return products[:target_total]
+```
+
+---
+
+## 四、20个地区数据包方案
+
+### 4.1 数据包结构
+
+每个地区包含完整的配送仿真数据：
+
+```javascript
+// public/tools/route-planning/regions/index.js
+const REGION_PACKS = {
+    // ========== 原版保留 ==========
+    "fujian_zhangzhou": {
+        id: "fujian_zhangzhou",
+        name: "福建漳州",
+        center: [24.51, 117.65],
+        zoom: 12,
+        depot: {
+            id: "DC",
+            name: "绿鲜源物流中心",
+            location: "龙文区蓝田工业园区",
+            coordinates: { lat: 24.49, lng: 117.71 }
+        },
+        customers: [/* 原版20个客户，保持不变 */],
+        congestionZones: [/* 原版10个拥堵路段，保持不变 */],
+        restrictedZones: [/* 原版4个禁行区域，保持不变 */]
+    },
+
+    // ========== 新增地区 ==========
+    "beijing": {
+        id: "beijing",
+        name: "北京",
+        center: [39.9, 116.4],
+        zoom: 11,
+        depot: {
+            id: "DC",
+            name: "新发地冷链物流中心",
+            location: "丰台区新发地批发市场",
+            coordinates: { lat: 39.8, lng: 116.3 }
+        },
+        customers: [
+            { id: "A01", name: "盒马鲜生(望京店)", type: "商超", region: "朝阳区", lat: 40.00, lng: 116.48, ... },
+            { id: "A02", name: "永辉超市(中关村店)", type: "商超", region: "海淀区", lat: 39.98, lng: 116.31, ... },
+            // ... 共20个客户
+        ],
+        congestionZones: [
+            { id: "CZ01", name: "西二环拥堵区", region: {...}, timeSlots: [...], reason: "主干道高峰" },
+            { id: "CZ02", name: "国贸商圈拥堵区", region: {...}, timeSlots: [...], reason: "商业区" },
+            // ... 共10个拥堵区域
+        ],
+        restrictedZones: [
+            { id: "RZ01", name: "长安街核心区", vehicleType: "2吨以上货车", timeSlots: ["07:00-21:00"] },
+            // ... 共4个禁行区域
+        ]
+    },
+
+    // 上海、广州、深圳、杭州... 共20个地区
+};
+```
+
+### 4.2 20个地区清单
+
+| 编号 | 地区ID | 名称 | 特色产品 | 配送中心 |
+|------|--------|------|----------|----------|
+| 1 | fujian_zhangzhou | 福建漳州 | 水产、蔬菜、水果 | 绿鲜源物流中心（原版） |
+| 2 | beijing | 北京 | 综合农产品 | 新发地冷链中心 |
+| 3 | shanghai | 上海 | 水产、进口水果 | 西郊国际冷链中心 |
+| 4 | guangzhou | 广州 | 热带水果、海鲜 | 江南果蔬批发中心 |
+| 5 | shenzhen | 深圳 | 进口生鲜 | 海吉星物流中心 |
+| 6 | hangzhou | 杭州 | 茶叶、水产 | 勾庄冷链中心 |
+| 7 | nanjing | 南京 | 水产、蔬菜 | 众彩物流中心 |
+| 8 | wuhan | 武汉 | 淡水水产、蔬菜 | 白沙洲冷链中心 |
+| 9 | chengdu | 成都 | 川菜食材、菌菇 | 彭州蔬菜中心 |
+| 10 | chongqing | 重庆 | 火锅食材 | 双福物流中心 |
+| 11 | xian | 西安 | 苹果、牛羊肉 | 欣桥冷链中心 |
+| 12 | shenyang | 沈阳 | 东北大米、水果 | 地利生鲜中心 |
+| 13 | dalian | 大连 | 海鲜 | 大连港冷链中心 |
+| 14 | qingdao | 青岛 | 海鲜 | 城阳冷链中心 |
+| 15 | zhengzhou | 郑州 | 粮油 | 万邦物流中心 |
+| 16 | changsha | 长沙 | 湘菜食材 | 红星冷链中心 |
+| 17 | kunming | 昆明 | 鲜花、菌菇、普洱 | 呈贡物流中心 |
+| 18 | haikou | 海口 | 热带水果、海鲜 | 秀英港冷链中心 |
+| 19 | haerbin | 哈尔滨 | 东北特产 | 哈达冷链中心 |
+| 20 | urumqi | 乌鲁木齐 | 新疆水果、牛羊肉 | 北园春冷链中心 |
+
+### 4.3 地区数据规格
+
+每个地区数据包必须包含：
+
+| 数据项 | 数量 | 说明 |
+|--------|------|------|
+| 配送中心 | 1个 | 含名称、地址、经纬度 |
+| 客户点 | 20个 | 含编号、名称、类型、地址、经纬度、时间窗、需求量 |
+| 拥堵路段 | 10个 | 含名称、区域坐标、时段、拥堵等级、速度因子 |
+| 禁行区域 | 4个 | 含名称、区域坐标、限行时段、限行车型、例外情况 |
+
+---
+
+## 五、地图工具改造方案
+
+### 5.1 路线规划工具 (`public/tools/route-planning/`)
+
+**改动文件清单**：
+
+| 文件 | 改动内容 |
+|------|----------|
+| `index.html` | 添加区域选择下拉框 |
+| `app.js` | 添加区域切换逻辑 |
+| `data.js` | 重构为按区域组织的数据结构 |
+| `regions/*.js` | 新增20个地区数据文件 |
+
+**区域选择器UI**：
+
+```html
+<!-- index.html 顶部工具栏添加 -->
+<div class="region-selector">
+    <label>选择地区：</label>
+    <select id="regionSelect" onchange="switchRegion(this.value)">
+        <option value="fujian_zhangzhou">福建漳州（原版）</option>
+        <option value="beijing">北京</option>
+        <option value="shanghai">上海</option>
+        <!-- ... 其他18个地区 -->
+    </select>
+</div>
+```
+
+**切换逻辑**：
+
+```javascript
+// app.js
+function switchRegion(regionId) {
+    const pack = REGION_PACKS[regionId];
+    if (!pack) return;
+
+    // 1. 切换地图视图
+    map.setView(pack.center, pack.zoom);
+
+    // 2. 加载配送中心
+    depot = pack.depot;
+
+    // 3. 加载客户数据
+    customers = pack.customers;
+
+    // 4. 加载拥堵/禁行数据
+    congestionZones = pack.congestionZones;
+    restrictedZones = pack.restrictedZones;
+
+    // 5. 重新渲染地图
+    renderMapMarkers();
+    renderOrderList();
+}
+```
+
+### 5.2 冷链多式联运工具 (`public/tools/cold-chain-multimodal/`)
+
+**改动文件清单**：
+
+| 文件 | 改动内容 |
+|------|----------|
+| `index.html` | 添加省份快捷定位按钮组 |
+| `js/mapManager.js` | 添加定位方法 |
+
+**快捷定位按钮**：
+
+```html
+<!-- index.html 地图工具栏添加 -->
+<div class="quick-locate">
+    <span>快捷定位：</span>
+    <button onclick="locateTo('fujian')">福建</button>
+    <button onclick="locateTo('beijing')">北京</button>
+    <button onclick="locateTo('shanghai')">上海</button>
+    <button onclick="locateTo('guangdong')">广东</button>
+    <button onclick="locateTo('sichuan')">四川</button>
+    <button onclick="locateTo('nationwide')">全国</button>
+</div>
+```
+
+**定位方法**：
+
+```javascript
+// mapManager.js
+const QUICK_LOCATIONS = {
+    fujian: { center: [25.5, 118], zoom: 8 },
+    beijing: { center: [40, 116.4], zoom: 9 },
+    shanghai: { center: [31.2, 121.5], zoom: 10 },
+    guangdong: { center: [23, 113.5], zoom: 8 },
+    sichuan: { center: [30.5, 104], zoom: 7 },
+    nationwide: { center: [35, 105], zoom: 5 }
+};
+
+function locateTo(locationKey) {
+    const loc = QUICK_LOCATIONS[locationKey];
+    if (loc) {
+        mapManager.map.setView(loc.center, loc.zoom);
+    }
+}
+```
+
+---
+
+## 六、实施步骤
+
+### 阶段一：数据层改造（优先级P0）
+
+| 步骤 | 任务 | 文件 |
 |------|------|------|
-| 项目框架 | 已完成 | Electron + Vue3 + FastAPI |
-| 数据库 | 已完成 | SQLite schema + 初始数据(752产品) |
-| 系统日期固定 | 已完成 | 固定为2026-01-22，数据日期2025-10~2026-01 |
-| 项目1+7 数据中心 - 销售数据 | 已完成 | 二级类目、可折叠字段、统计卡片、导出Excel |
-| 项目1+7 数据中心 - 采购数据 | 已完成 | 采购明细、订单管理、供应商筛选、验收结果 |
-| 项目1+7 数据中心 - 库存台账 | 已完成 | 期初/入库/出库/损耗/期末、库存状态预警 |
-| 项目1+7 数据中心 - 物流配送 | 已完成 | 配送记录、准时率统计、车辆类型筛选 |
-| 项目1+7 数据中心 - 费用明细 | 已完成 | 费用分类、审批状态、部门统计 |
-| 项目1+7 绩效管理 - 绩效仪表盘 | 已完成 | 6项SCOR指标、仪表盘可视化、区间评分、问题指标分析 |
-| 项目1+7 绩效管理 - 绩效报表 | 已完成 | 月度趋势图、维度对比、KPI趋势分析、导出Excel |
-| 项目3 供应商管理 - 供应商准入审核 | 已完成 | 10个供应商数据、2个陷阱(证书过期+范围不符)、资质预览、审核流程 |
-| 项目3 供应商管理 - RFI信息邀请 | 已完成 | 列表、新建、模板配置、文档预览、上帝模式 |
-| 项目3 供应商管理 - 供应商打分与评级 | 已完成 | QCDS四维评分(50%+15%+25%+10%)、单据核对、风控一票否决(fraud/unqualified)、上帝模式 |
-| 项目3 供应商管理 - AVL名录管理 | 已完成 | 15供应商(10任务组+5背景组)、状态变更(A/B→核准,C→冻结,D→淘汰)、档案详情、上帝模式 |
-| 项目3 采购执行 - 采购订单创建 | 已完成 | 新建订单(表头+明细+条款)、订单列表(状态筛选)、PO单据预览(印章)、上帝模式 |
-| 项目3 采购执行 - 电子合同签约 | 已完成 | 待办/历史列表、签署室、CA身份验证(李明/CG007/123456)、印章动画、4步流程 |
-| 项目3 采购执行 - 协同沟通日志 | 已完成 | 风险预警情景、事件监控流、策略决策(A/B)、邮件编辑器+语义分析、上帝模式 |
-| 项目3 采购执行 - 三单匹配校验 | 已完成 | 列表页(3单据)、详情页(PO/DN/INV对比)、风控拦截、沟通模拟、绩效奖惩(+2/-5)、上帝模式 |
-| 项目3 供应商绩效管理 - 绩效看板构建 | 已完成 | 设置向导、数据中心面板、QCDS评分、雷达图+折线图、上帝模式(Ctrl+Shift+G) |
-| 项目3 供应商绩效管理 - 供应商配额调整 | 已完成 | 任务列表、供应商画像(A/B/C+雷达图)、配额策略表、校验(A增B稳C减)、上帝模式 |
-| 项目3 风险与合规 - 履约异常处理 | 已完成 | 监控列表(10订单)、SVG动态地图、物流追踪、定责表单、上帝模式 |
-| 项目3 风险与合规 - 商业索赔处理 | 已完成 | 订单档案(18条)、合同条款、索赔函编辑器、关键词校验、上帝模式 |
-| 项目2 生产计划 - 生产计划管理 | 已完成 | 物料BOM表(20种物料)、生产报表(10产品T+1~T+10)、需求计算 |
-| 项目2 生产计划 - 生产计划评估 | 已完成 | 5套排产方案、雷达图对比、评估优缺点、方案选择 |
-| 项目2 生产计划 - 生产计划监控 | 已完成 | T+1~T+10时间轴、监控表(10产品)、异常指标弹窗、动态调整决策 |
-| 项目2 生产计划 - 生产计划预警 | 已完成 | 物资消耗表(20物料)、阈值设置弹窗、供应链预警模型、参数说明 |
-| 项目4 仓储管理 - 布局规划 | 已完成 | 5功能区拖拽调整(入库/存储/分拣/出库/缓冲)、空间利用率计算(85%阈值)、SVG仪表盘、产品参数导入(蜜柚干35×25×18cm)、方案导出JSON |
-| 项目4 仓储管理 - 设备配置 | 已完成 | 3步配置向导、设备库(5类设备)、3方案匹配(全自动化/半自动化/数字化精益)、ECharts24H负载仿真曲线、瓶颈分析 |
-| 项目4 仓储管理 - 入库管理 | 已完成 | 待处理订单列表(2待验收+2已入库)、创建入库单(验收数量/批次号/生产日期/保质期)、入库单详情预览 |
-| 项目4 仓储管理 - 在库管理 | 已完成 | 库存信息列表(5条)、库存预警(<10箱)、创建补货单(存储区→拣选区)、录入实际库存(账实核对)、补货单详情 |
-| 项目4 仓储管理 - 出库管理 | 已完成 | 出库订单列表(5条)、拣选作业流程、拣选小车照片上传、出库单详情(含照片预览) |
-| 项目5 物流运输 - 冷链多式联运 | **已完成(重构)** | 全屏模式、页面顶部标题栏、TASK_INFO配置、报告生成 |
-| 项目5 物流运输 - 城市配送地图 | **已完成(重构)** | 全屏模式、页面顶部标题栏、侧边栏悬浮 |
-| 项目5 物流运输 - 节约里程法 | 已完成 | 4步导航、20客户、节约矩阵、热力图、Leaflet地图 |
-| 项目5 物流运输 - 路线规划 | **已完成(重构)** | 全屏模式、页面顶部标题栏、侧边栏悬浮 |
-| 项目6 配送管理 - 订单管理 | 已完成 | 8订单、5步流程(解析/审核/拆分合并/库存分配/拣货同步)、异常处理、拣货单 |
-| 项目6 配送管理 - 拣货管理 | 已完成 | 5任务、任务池(领取/开始)、执行界面(进度条+计时器)、凭证上传(2张)、异常上报(4类)、WMS同步 |
-| 项目6 配送管理 - 配送管理 | 已完成 | 3步流程：装车环节(照片)、配送环节(SVG路线)、签收环节(正常/异常) |
-| **仿真沙盘 - 需求波动决策沙盘** | **已完成** | 5场景、5产品策略、3补货策略、14天模拟、ECharts可视化、KPI评分系统 |
-
----
-
-## 重要设计决策
-
-### 系统日期固定（2026-01-22）
-**问题**：软件分发给学生后，如果使用真实时间，"近3个月"查询会找不到数据。
-
-**解决方案**：
-- `App.vue`：移除实时时钟，显示固定日期"2026年01月22日"
-- `SalesData.vue`：`SYSTEM_DATE = new Date('2026-01-22')`
-- `init_data.py`：所有业务数据基于2026-01-22生成
-- 数据日期范围：2025-10-22 ~ 2026-01-22（90天）
-
-**变更原因**：项目三部分任务背景设定在春节前采购场景，原9月日期不符合教学情境。
-
-### 产品类目结构（二级）
-- **一级类目**：生鲜食品、粮油调味、干货特产、加工食品
-- **二级类目**：水产海鲜、新鲜蔬菜、米面杂粮等
-
-### 供应商管理数据架构
-**设计原则**：项目三原有教学数据不变，其他模块与采购数据打通
-
-| 模块 | 数据来源 | 说明 |
-|------|----------|------|
-| 供应商准入审核 | 前端独立数据（10个） | 教学用陷阱识别，含2个不合格供应商(4号、7号) |
-| 供应商打分与评级 | 前端独立数据（10个） | 与准入审核共用同一批供应商，QCDS评分+风控陷阱 |
-| RFI/AVL/绩效等 | 数据库 suppliers 表 | 与采购数据共用同一批供应商(25个) |
-
-**准入管理10个供应商**：阳光生态农场、优质农产品合作社、绿野家庭农场、丰收农业(陷阱-证书过期)、鲜美农庄、大地之子农业科技、田园乐生态(陷阱-范围不符)、四季青农场、绿谷有机合作社、新希望种植基地
-
-**导航菜单分组**（按项目三任务结构）：
-```
-供应商管理
-├── 供应商准入管理（任务一）
-│   ├── 供应商准入审核
-│   ├── RFI信息邀请
-│   ├── 供应商打分与评级
-│   └── AVL管理
-├── 采购执行（任务二）
-│   ├── 发布采购需求
-│   ├── 电子签约
-│   ├── 订单履约跟踪
-│   └── 三单匹配
-├── 供应商绩效管理（任务三前半）
-│   ├── 绩效看板
-│   └── 配额调整
-└── 风险与合规（任务三后半）
-    ├── 履约异常处理
-    └── 商业索赔处理
-```
-
-**原因**：准入审核和打分模块的目的是让学生识别"证书过期""范围不符""诚信问题"等陷阱，这些是模拟的教学场景，不应与正式采购流程混淆。
-
----
-
-## 项目5全屏页面重构方案
-
-### 背景问题
-
-项目5的三个复杂页面（冷链多式联运、城市配送地图、路线规划）原本就是为全屏设计的，强行压缩到有侧边栏的布局会导致：
-1. 地图/画布区域太小，交互困难
-2. 左右面板被挤压，布局错乱
-3. 需要大量改写原有布局逻辑
-
-### 解决方案
-
-**侧边栏自动收起 + 悬浮显示**
-
-1. **自动收起**：当路由匹配到这三个页面时，侧边栏自动折叠为窄条（约40px）
-2. **悬浮展开**：鼠标移入侧边栏区域时，侧边栏悬浮展开（不影响主内容区域）
-3. **鼠标移出收回**：鼠标离开侧边栏区域后自动收回
-
-### 技术实现
-
-**App.vue 修改**：
-```vue
-// 需要全屏的路由列表
-const fullscreenRoutes = [
-  '/logistics/multimodal',      // 冷链多式联运
-  '/logistics/city-delivery',   // 城市配送地图
-  '/logistics/route-simulation' // 路线规划
-]
-
-// 计算属性：当前是否为全屏页面
-const isFullscreenPage = computed(() => {
-  return fullscreenRoutes.includes(route.path)
-})
-
-// 侧边栏状态
-const sidebarCollapsed = ref(false)
-const sidebarHovering = ref(false)
-
-// 侧边栏样式
-const sidebarClass = computed(() => ({
-  collapsed: isFullscreenPage.value && !sidebarHovering.value,
-  hovering: isFullscreenPage.value && sidebarHovering.value
-}))
-```
-
-**CSS 样式**：
-```css
-.sidebar.collapsed {
-  width: 40px;
-  position: fixed;
-  z-index: 1000;
-}
-
-.sidebar.hovering {
-  width: 220px;
-  position: fixed;
-  z-index: 1000;
-  box-shadow: 2px 0 8px rgba(0,0,0,0.15);
-}
-
-.main-content.fullscreen {
-  margin-left: 40px; /* 只留出收起状态的宽度 */
-}
-```
-
-### 开发步骤
-
-1. **[ ] 实现侧边栏折叠/悬浮功能**
-   - 修改 App.vue 添加全屏路由检测
-   - 添加侧边栏悬浮样式
-
-2. **[ ] 重构冷链多式联运页面**
-   - 照搬 `../项目工具/项目5/任务1.冷链多式联运仿真系统/` 代码
-   - 改为浅色主题
-   - 测试所有功能
-
-3. **[ ] 重构城市配送地图页面**
-   - 照搬 `../项目工具/项目5/任务2活动1.城市配送地图标注系统/` 代码
-   - 改为浅色主题
-   - 测试所有功能
-
-4. **[ ] 重构路线规划页面**
-   - 照搬 `../项目工具/项目5/任务2活动3.物流路线规划仿真系统/` 代码
-   - 改为浅色主题
-   - 测试所有功能
-
-### 原项目文件清单
-
-| 页面 | 原项目路径 | 关键文件 |
-|-----|-----------|---------|
-| 冷链多式联运 | `项目5/任务1.冷链多式联运仿真系统/` | index.html, css/, js/ |
-| 城市配送地图 | `项目5/任务2活动1.城市配送地图标注系统/` | index.html, css/, js/data.js |
-| 路线规划 | `项目5/任务2活动3.物流路线规划仿真系统/` | index.html, css/, js/ |
-
-### 数据库供应商扩充（25个）
-**变更**：原15个供应商扩充至25个，新增10个供应商覆盖更多品类。
-
-**新增供应商**：
-- VEN-016 ~ VEN-025：涵盖干货、有机蔬菜、水产、粮油等多种类型
-- 含2个风控陷阱：
-  - VEN-024（丰盛农业集团）：trap_type='fraud'，伪造有机认证
-  - VEN-025（东方农贸公司）：trap_type='unqualified'，营业执照范围不含食品经营
-
----
-
-## 模块命名规范
-
-**重要原则：所有模块名称必须严格按照原项目HTML侧边栏菜单命名，不得自行修改！**
-
-查找原命名的方法：打开原项目HTML文件，搜索 `submenu-item` 类名，查看侧边栏菜单文本。
-
-### 项目三命名对照表
-
-| 任务 | 原HTML菜单名称 | 对应目录/文件 | Vue组件文件名 |
-|------|---------------|--------------|--------------|
-| 任务一-1 | 供应商准入审核 | 任务一/1.供应商准入审核/ | SupplierAudit.vue |
-| 任务一-2 | RFI信息邀请 | 任务一/2.RFI信息邀请/ | SupplierRFI.vue |
-| 任务一-3 | 供应商打分与评级 | 任务一/3.供应商打分与评级/ | SupplierRating.vue |
-| 任务一-4 | AVL名录管理 | 任务一/4.AVL管理/ | SupplierAVL.vue |
-| 任务二-1 | **采购订单创建** | 任务二/1.发布采购需求/ | PurchaseOrder.vue |
-| 任务二-2 | **电子合同签约** | 任务二/2.电子签约/ | ElectronicContract.vue |
-| 任务二-3 | **协同沟通日志** | 任务二/3.跟踪订单履约进度/ | OrderTracking.vue |
-| 任务二-4 | **三单匹配校验** | 任务二/4.三单匹配/ | ThreeWayMatch.vue |
-| 任务三-1 | **绩效看板构建** | 任务三/1.构建绩效看板/ | SupplierPerformance.vue |
-| 任务三-2 | **供应商配额调整** | 任务三/2.配额调整/ | SupplierQuota.vue |
-| 任务三-3 | 履约异常处理 | 任务三/3.责任判定/ | SupplierLiability.vue |
-| 任务三-4 | 商业索赔处理 | 任务三/4.索赔函/ | SupplierClaim.vue |
-
-**注意**：目录名和HTML菜单名可能不一致，应以**HTML侧边栏菜单名称**为准。
-
----
-
-## 项目架构
-
-```
-platform/
-├── package.json              # 项目配置
-├── vite.config.js           # Vite配置
-├── electron/
-│   ├── main.js              # Electron主进程
-│   └── preload.js           # 预加载脚本
-├── src/
-│   ├── main.js              # Vue入口
-│   ├── App.vue              # 根组件
-│   ├── router/index.js      # 路由配置
-│   ├── store/index.js       # 状态管理
-│   ├── api/                 # API调用封装
-│   ├── components/          # 通用组件
-│   ├── assets/              # 静态资源
-│   └── views/               # 页面组件
-│       ├── DataCenter/      # 数据中心(项目1+7)
-│       ├── Performance/     # 绩效管理(项目7)
-│       ├── Supplier/        # 供应商管理(项目3)
-│       ├── Production/      # 生产计划(项目2)
-│       ├── Warehouse/       # 仓储管理(项目4)
-│       ├── Logistics/       # 物流运输(项目5)
-│       ├── Delivery/        # 配送管理(项目6-待定)
-│       └── Sandbox/         # 沙盘模块
-├── backend/
-│   ├── main.py              # FastAPI入口
-│   ├── database.py          # 数据库连接
-│   ├── models/              # SQLAlchemy模型
-│   ├── api/                 # API路由
-│   └── services/            # 业务逻辑
-├── database/
-│   ├── schema.sql           # 数据库结构
-│   ├── init_data.py         # 初始化脚本(500+产品)
-│   └── simulation.db        # SQLite数据库文件
-└── docs/
-    └── DEVELOPMENT.md       # 本文档
-```
-
----
-
-## 导入导出功能说明
-
-### 1. 系统级导入导出（数据同步用）
-
-**目的**：老师修改数据后，一键导出整个数据库，学生一键导入同步
-
-**实现方式**：
-- 导出：将所有表数据导出为一个xlsx文件（多sheet）
-- 导入：读取xlsx覆盖本地数据库
-
-**位置**：系统设置菜单
-
-### 2. 平台内导出（仿真功能）
-
-**目的**：学生在仿真系统中操作"导出Excel"按钮，真实下载数据文件
-
-**实现方式**：
-- 前端调用API获取数据
-- 使用xlsx库生成Excel文件
-- 触发浏览器下载
-
-**位置**：各数据页面（销售数据、采购数据、库存台账等）
-
----
-
-## 沙盘模块设计
-
-### 市场需求波动应对决策沙盘
-
-**教学目标**：让学生理解市场波动对供应链的影响，学会制定应对策略
-
-**游戏流程**：
-1. 选择场景（正常波动/需求激增/需求骤降/季节波动）
-2. 设置参数：
-   - 安全库存系数（1.0x - 2.0x）
-   - 补货响应时间（1-5天）
-   - 采购批量策略（小批量多频次/大批量少频次）
-3. 运行模拟（14天周期）
-4. 查看结果：
-   - 库存周转率
-   - 缺货率
-   - 总成本（持有成本+缺货损失+采购成本）
-   - 服务水平
-
-**特点**：
-- 单机可玩，无需联网
-- 即时反馈，可重复尝试
-- 结合项目一教材中的需求波动知识
-
----
-
-## 数据库设计
-
-### 核心表结构
-
-#### products（产品表 - 500+条）
-```sql
-CREATE TABLE products (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT UNIQUE NOT NULL,           -- 产品编码 SKU001
-    name TEXT NOT NULL,                  -- 产品名称
-    category TEXT NOT NULL,              -- 主品类：海产干货/禽蛋制品/粮油调味/果蔬生鲜/水产品/茶叶特产
-    subcategory TEXT,                    -- 子品类
-    unit TEXT DEFAULT '件',              -- 单位
-    price REAL NOT NULL,                 -- 销售单价
-    cost REAL,                           -- 成本价
-    shelf_life_days INTEGER,             -- 保质期(天)
-    storage_temp TEXT,                   -- 存储温度要求
-    origin TEXT DEFAULT '漳州',           -- 产地
-    description TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-#### suppliers（供应商表 - 15条固定）
-```sql
-CREATE TABLE suppliers (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT UNIQUE NOT NULL,           -- VEN-001格式
-    name TEXT NOT NULL,
-    category TEXT,                       -- 蔬菜种植/禽肉养殖/水产海鲜等
-    legal_rep TEXT,                      -- 法人代表
-    registered_capital TEXT,             -- 注册资本
-    established_date TEXT,               -- 成立日期
-    address TEXT,
-    region TEXT,                         -- 福建厦门/福建漳州等
-    contact_phone TEXT,
-    main_products TEXT,                  -- 主营产品
-    rating TEXT DEFAULT 'B',             -- A/B/C/D
-    status TEXT DEFAULT 'pending',       -- pending/approved/frozen/rejected
-    q_score INTEGER DEFAULT 80,          -- 质量分
-    c_score INTEGER DEFAULT 80,          -- 成本分
-    d_score INTEGER DEFAULT 80,          -- 交付分
-    s_score INTEGER DEFAULT 80,          -- 服务分
-    certifications TEXT,                 -- 资质证书JSON
-    risk_notes TEXT,                     -- 风险备注
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-#### customers（客户表 - 20条固定）
-```sql
-CREATE TABLE customers (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT UNIQUE NOT NULL,           -- A01格式
-    name TEXT NOT NULL,
-    type TEXT,                           -- 生鲜超市/高端餐厅/批发商等
-    address TEXT,
-    region TEXT,                         -- 芗城北/芗城南/龙文西/龙文东
-    longitude REAL,
-    latitude REAL,
-    time_window TEXT,                    -- 收货时间窗 6:00-8:00
-    daily_orders INTEGER DEFAULT 10,     -- 日均订单量
-    special_requirements TEXT,
-    contact_phone TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-#### sales_orders（销售订单表）
-```sql
-CREATE TABLE sales_orders (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_no TEXT UNIQUE NOT NULL,       -- OD20241216001
-    customer_id INTEGER,
-    order_date DATE NOT NULL,
-    delivery_date DATE,
-    actual_delivery_date DATE,
-    status TEXT DEFAULT '待处理',         -- 待处理/配送中/已签收/延迟签收
-    customer_type TEXT,                  -- 零售/批发/团购
-    total_amount REAL DEFAULT 0,
-    freight_cost REAL DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (customer_id) REFERENCES customers(id)
-);
-```
-
-#### sales_order_items（销售订单明细）
-```sql
-CREATE TABLE sales_order_items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_id INTEGER NOT NULL,
-    product_id INTEGER NOT NULL,
-    quantity INTEGER NOT NULL,
-    unit_price REAL NOT NULL,
-    amount REAL NOT NULL,
-    FOREIGN KEY (order_id) REFERENCES sales_orders(id),
-    FOREIGN KEY (product_id) REFERENCES products(id)
-);
-```
-
-#### purchase_orders（采购订单表）
-```sql
-CREATE TABLE purchase_orders (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_no TEXT UNIQUE NOT NULL,       -- PO-2024121501
-    supplier_id INTEGER,
-    order_date DATE NOT NULL,
-    arrival_date DATE,
-    total_amount REAL DEFAULT 0,
-    status TEXT DEFAULT '待到货',
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (supplier_id) REFERENCES suppliers(id)
-);
-```
-
-#### purchase_order_items（采购订单明细+验收）
-```sql
-CREATE TABLE purchase_order_items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_id INTEGER NOT NULL,
-    product_id INTEGER NOT NULL,
-    quantity INTEGER NOT NULL,
-    unit_price REAL NOT NULL,
-    qualified_qty INTEGER DEFAULT 0,      -- 合格数量
-    unqualified_qty INTEGER DEFAULT 0,    -- 不合格数量
-    inspection_result TEXT,               -- 合格/部分合格/不合格
-    unqualified_reason TEXT,              -- 不合格原因
-    FOREIGN KEY (order_id) REFERENCES purchase_orders(id),
-    FOREIGN KEY (product_id) REFERENCES products(id)
-);
-```
-
-#### inventory（库存台账）
-```sql
-CREATE TABLE inventory (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    product_id INTEGER NOT NULL,
-    warehouse_id INTEGER DEFAULT 1,
-    period_start DATE,
-    period_end DATE,
-    opening_stock INTEGER DEFAULT 0,      -- 期初库存
-    period_in INTEGER DEFAULT 0,          -- 本期入库
-    period_out INTEGER DEFAULT 0,         -- 本期出库
-    damage_qty INTEGER DEFAULT 0,         -- 损耗数量
-    closing_stock INTEGER DEFAULT 0,      -- 期末库存
-    safety_stock INTEGER DEFAULT 100,     -- 安全库存
-    FOREIGN KEY (product_id) REFERENCES products(id)
-);
-```
-
-#### expenses（费用明细）
-```sql
-CREATE TABLE expenses (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    expense_no TEXT UNIQUE NOT NULL,     -- FY20241215001
-    expense_type TEXT NOT NULL,          -- 物流费用/仓储费用/人工费用
-    expense_category TEXT NOT NULL,      -- 运输费/冷链费/包装费/仓库租金等
-    amount REAL NOT NULL,
-    expense_date DATE NOT NULL,
-    description TEXT,
-    department TEXT,                     -- 物流部/仓储部/人事部
-    approval_status TEXT DEFAULT '待审批', -- 待审批/审批中/已审批
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-#### deliveries（配送记录）
-```sql
-CREATE TABLE deliveries (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_id INTEGER,
-    from_warehouse TEXT DEFAULT '漳州配送中心',
-    to_address TEXT,
-    vehicle_type TEXT,
-    driver_name TEXT,
-    departure_time DATETIME,
-    promised_time DATETIME,
-    actual_arrival_time DATETIME,
-    freight_cost REAL DEFAULT 0,
-    route_distance REAL,                 -- 公里
-    status TEXT DEFAULT '待发货',
-    FOREIGN KEY (order_id) REFERENCES sales_orders(id)
-);
-```
-
-### 项目专用表
-
-#### materials（物料BOM - 项目2，20条固定）
-```sql
-CREATE TABLE materials (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT UNIQUE NOT NULL,           -- WL001
-    name TEXT NOT NULL,
-    spec TEXT,                           -- 规格
-    unit TEXT,
-    unit_price REAL,
-    daily_consumption INTEGER,           -- 日均消耗
-    safety_stock INTEGER,
-    max_capacity INTEGER,                -- 仓库最大容量
-    production_capacity INTEGER,         -- 生产线容量
-    lead_time_days INTEGER               -- 采购提前期
-);
-```
-
-#### transport_modes（运输方式 - 项目5，3条）
-```sql
-CREATE TABLE transport_modes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,                  -- 公路/铁路/航空
-    unit_price REAL,                     -- 单价(元/吨公里)
-    avg_speed REAL,                      -- 平均速度(km/h)
-    damage_rate REAL,                    -- 损耗率
-    frequency TEXT,                      -- 发车频率
-    advantages TEXT
-);
-```
-
-#### restriction_zones（禁行区域 - 项目5，4条固定）
-```sql
-CREATE TABLE restriction_zones (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT UNIQUE NOT NULL,           -- RZ01
-    name TEXT NOT NULL,
-    time_restriction TEXT,               -- 7:00-9:00, 17:00-19:00
-    vehicle_restriction TEXT,            -- 1.5吨以上货车
-    polygon_coords TEXT,                 -- JSON格式多边形坐标
-    color TEXT DEFAULT '#ff0000',
-    note TEXT
-);
-```
-
-#### congestion_segments（拥堵路段 - 项目5，10条固定）
-```sql
-CREATE TABLE congestion_segments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    period TEXT,                         -- morning/evening
-    start_point TEXT,
-    end_point TEXT,
-    level TEXT,                          -- 严重/中度/轻度
-    congestion_index REAL,               -- 拥堵指数
-    cause TEXT,
-    coordinates TEXT                     -- JSON格式路线坐标
-);
-```
-
----
-
-## 固定数据清单
-
-**以下数据已被老师用于出题，必须原样保留：**
-
-### 项目5 - 20个客户分布
-源文件：`项目工具/项目5/任务2活动2.节约里程法计算工具/数据-20个客户分布数据.xlsx`
-
-| 区域 | 客户编号 | 客户名称 |
-|------|----------|----------|
-| 芗城北(A) | A01-A05 | 鲜美生活超市、闽南人家酒楼、绿叶菜馆、佳乐福超市、漳州宾馆 |
-| 芗城南(B) | B01-B06 | 永辉超市、海鲜坊、学府餐厅、万达广场餐饮区、金海岸大酒店、农贸市场批发商 |
-| 龙文西(C) | C01-C05 | 蓝田社区生鲜店、龙文实验小学食堂、朝阳社区便利店、龙文区政府食堂、东方明珠酒店 |
-| 龙文东(D) | D01-D04 | 工业园区员工食堂A、工业园区员工食堂B、正新鸡排、沃尔玛 |
-
-### 项目5 - 4个禁行区域
-源文件：`项目工具/项目5/任务2活动1.城市配送地图标注系统/js/data.js`
-
-| 编号 | 名称 | 时段 | 限行 |
-|------|------|------|------|
-| RZ01 | 芗城区老城核心区 | 7:00-9:00, 17:00-19:00 | 1.5吨以上货车 |
-| RZ02 | 新华路全段 | 7:00-22:00 | 2吨以上货车 |
-| RZ03 | 胜利路步行街段 | 6:00-22:00 | 所有货车 |
-| RZ04 | 漳州一中周边500米 | 6:30-8:30, 16:30-18:30 | 所有货车 |
-
-### 项目3 - 15个供应商
-源文件：HTML内嵌于`项目工具/智慧物流与供应链仿真系统（项目三）/任务一/`各模块
-
-包含陷阱数据：
-- VEN-004 丰收农业：认证证书过期
-- VEN-007 田园乐生态农业：经营范围无蔬菜种植
-
-### 项目2 - 10个产品 + 20个物料
-源文件：`项目工具/智慧物流与供应链仿真系统（项目二）/任务一/活动1数据表.docx`
-
-产品编号：Ct95221 - Ct95230
-物料编号：WL001 - WL020
-
-### 项目6 - 配送管理模块结构
-源文件：`项目工具/项目6软件/`
-
-#### 任务1：订单管理（订单管理.html）
-5步订单处理流程：
-1. **订单解析** - 从ERP系统抓取待处理订单，显示客户、产品、数量、金额
-2. **合规审核** - 检查信用额度、账期、经营资质、敏感商品，支持手动审核
-3. **拆分/合并** - 大订单拆分、小订单合并，设置门槛金额和份数
-4. **库存分配** - ABC分类法分配库存，显示锁定数量、可用数量
-5. **拣货同步** - 生成拣货单、打印发货单，同步至WMS系统
-
-示例数据：8条订单（ORD-2024-0001 ~ ORD-2024-0008）
-
-#### 任务2-1：拣货管理（拣货管理.html）
-- **任务池** - 待执行的拣货任务列表，显示订单号、客户、商品数、状态
-- **执行进度** - 进度条显示（每60秒+10%），实时更新拣货状态
-- **凭证上传** - 支持上传进度截图、推车照片
-- **异常上报** - 异常类型：包装破损、规格不符、批次错误、实物缺失
-- **WMS同步** - 标记任务完成，同步数据至仓库管理系统
-
-#### 任务2-2：配送管理（配送管理.html）
-3步配送流程：
-1. **装车环节** - 核对装车清单，拍照上传车辆/货物照片
-2. **配送环节** - 地图显示配送路线（百度地图API），实时位置追踪
-3. **签收环节** - 正常签收（客户签字）或异常签收（部分拒收、破损、延迟）
-
-特殊功能：
-- 手动导入订单（JSON格式）
-- 路线规划可视化
-- 签收凭证上传
-
----
-
-## 视觉规范
-
-### 颜色
-```css
---primary: #1890ff;       /* 主色-蓝 */
---success: #52c41a;       /* 成功-绿 */
---warning: #faad14;       /* 警告-橙 */
---error: #ff4d4f;         /* 错误-红 */
---header-bg: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
---sidebar-bg: #001529;
---card-bg: #ffffff;
---body-bg: #f0f2f5;
---border: #f0f0f0;
---text-primary: #333333;
---text-secondary: #666666;
-```
-
-### 布局
-- 头部高度：60px
-- 侧边栏宽度：220px
-- 卡片圆角：8px
-- 卡片阴影：`0 1px 3px rgba(0,0,0,0.1)`
-
-### 字体
-```css
-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-```
-
----
-
-## API设计
-
-### 基础路径
-`http://localhost:8000/api/v1/`
-
-### 通用响应格式
-```json
-{
-  "code": 200,
-  "message": "success",
-  "data": {}
-}
-```
-
-### 主要接口
-
-| 方法 | 路径 | 说明 |
+| 1.1 | 修改products表默认产地 | `database/schema.sql` |
+| 1.2 | 设计8大类目配置结构 | `backend/init_data.py` |
+| 1.3 | 实现全国产地列表 | `backend/init_data.py` |
+| 1.4 | 重构产品生成函数 | `backend/init_data.py` |
+| 1.5 | 验证生成6000+条产品 | 测试 |
+
+### 阶段二：地图工具改造（优先级P1）
+
+| 步骤 | 任务 | 文件 |
 |------|------|------|
-| GET | /products | 产品列表（分页、筛选） |
-| GET | /products/{id} | 产品详情 |
-| GET | /suppliers | 供应商列表 |
-| PUT | /suppliers/{id} | 更新供应商 |
-| GET | /customers | 客户列表 |
-| GET | /sales/orders | 销售订单列表 |
-| GET | /sales/orders/{id} | 销售订单详情 |
-| GET | /sales/items | 销售商品明细 |
-| GET | /sales/items/summary | 销售商品统计 |
-| GET | /sales/statistics | 销售统计数据 |
-| GET | /purchases/orders | 采购订单列表 |
-| GET | /purchases/orders/{id} | 采购订单详情 |
-| GET | /purchases/items | 采购商品明细 |
-| GET | /purchases/items/summary | 采购商品统计 |
-| GET | /purchases/by-supplier | 按供应商统计采购 |
-| GET | /inventory | 库存台账列表 |
-| GET | /inventory/summary | 库存汇总统计 |
-| GET | /inventory/by-category | 按品类统计库存 |
-| GET | /deliveries | 配送记录列表 |
-| GET | /deliveries/summary | 配送汇总统计 |
-| GET | /deliveries/{id} | 配送详情 |
-| GET | /expenses | 费用明细列表 |
-| GET | /expenses/summary | 费用汇总统计 |
-| GET | /expenses/by-type | 按类型统计费用 |
-| GET | /expenses/by-department | 按部门统计费用 |
-| GET | /kpi/dashboard | 绩效仪表盘数据 |
-| POST | /system/export | 系统级导出（整库） |
-| POST | /system/import | 系统级导入（整库） |
+| 2.1 | 设计地区数据包结构 | `public/tools/route-planning/regions/` |
+| 2.2 | 创建20个地区数据文件 | 同上 |
+| 2.3 | 添加区域选择器UI | `index.html` |
+| 2.4 | 实现区域切换逻辑 | `app.js` |
+| 2.5 | 冷链工具添加快捷定位 | `cold-chain-multimodal/` |
+
+### 阶段三：测试验证（优先级P2）
+
+| 步骤 | 任务 |
+|------|------|
+| 3.1 | 验证原版漳州数据完整保留 |
+| 3.2 | 验证20个地区切换正常 |
+| 3.3 | 验证产品数据6000+且分布均衡 |
+| 3.4 | 验证所有原有功能不受影响 |
 
 ---
 
-## 开发命令
+## 七、注意事项
+
+### 7.1 随机数据可复现
+
+```python
+# 必须固定随机种子
+random.seed(42)
+products = generate_products_national()
+```
+
+### 7.2 性能优化
+
+- 产品列表需分页加载（page_size=50）
+- 地图标记按需渲染，避免一次性加载全部
+- 地区数据包按需加载（懒加载）
+
+### 7.3 离线地图瓦片
+
+当前离线瓦片可能不支持全国缩放级别，需要：
+1. 检查 `public/tools/*/tiles/` 覆盖范围
+2. 如不足，考虑使用在线地图或补充瓦片
+
+### 7.4 首页不变
+
+首页的"项目工作情境"等内容保持不变，本次改动只涉及内部工具。
+
+---
+
+## 八、快速参考
+
+### 关键文件路径
+
+```
+backend/init_data.py          # 产品/供应商/客户数据生成
+database/schema.sql           # 数据库表结构
+public/tools/route-planning/  # 物流路线规划工具
+public/tools/cold-chain-multimodal/  # 冷链多式联运工具
+```
+
+### 常用命令
 
 ```bash
-# 安装依赖
-cd platform && npm install
-cd backend && pip install -r requirements.txt
+# 重置数据库（慎用）
+cd backend && python -c "from database import reset_db; reset_db()"
 
-# 开发模式
-npm run dev              # Vue开发服务器
-python backend/main.py   # FastAPI后端
+# 前端开发
+npm run dev
 
-# 构建
-npm run build
-
-# Electron开发
-npm run electron:dev
-
-# Electron打包
-npm run electron:build
+# 后端开发
+cd backend && source venv/bin/activate && python main.py
 ```
 
----
+### 版本恢复
 
-## 待办事项
-
-- [x] 初始化Electron + Vue3项目
-- [x] 创建数据库schema.sql
-- [x] 创建init_data.py（752产品数据）
-- [x] 搭建统一布局框架
-- [x] 销售数据模块（商品明细+订单管理）
-- [x] 固定系统日期（2026-09-15）
-- [ ] 实现系统级导入导出
-- [ ] 数据中心其他模块（采购、库存、物流、费用）
-- [ ] 集成项目1+7（绩效管理）
-- [ ] 集成项目3（供应商管理）
-- [x] 集成项目2（生产计划）- 4个模块全部完成
-- [x] 集成项目4（仓储管理）- 5个模块全部完成(布局规划/设备配置/入库管理/在库管理/出库管理)
-- [ ] 集成项目5（物流运输）
-- [ ] 集成项目6（配送管理：订单管理、拣货管理、配送管理）
-- [ ] Windows打包测试
+```bash
+# 恢复到漳州原版
+git checkout v1.0-zhangzhou
+```

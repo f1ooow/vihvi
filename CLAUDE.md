@@ -4,106 +4,131 @@
 
 ---
 
-## [重要] 每次对话开始必做
-
-1. **读取开发文档**: `Read docs/DEVELOPMENT.md`
-2. **检查最近修改记录**: 了解项目当前状态
-3. **完成任务后更新文档**: 每完成一个模块或重要修改，必须更新 `docs/DEVELOPMENT.md`
-
----
-
 ## 项目概述
 
 整合七个项目的仿真工具为统一的本地桌面软件（Electron + Vue3 + SQLite）。
 
 **技术栈**: Electron + Vue3 + Vite + Element Plus + ECharts + Leaflet + Python FastAPI + SQLite
 
-**当前目录结构**:
+**目录结构**:
 ```
-platform/               <- 新窗口应在此目录启动
+platform/
 ├── CLAUDE.md           <- 本文件
 ├── docs/DEVELOPMENT.md <- 详细开发文档
 ├── src/                <- Vue前端
 ├── backend/            <- FastAPI后端
 ├── database/           <- SQLite数据库
-└── electron/           <- Electron配置
+├── electron/           <- Electron配置
+└── public/tools/       <- 独立工具（地图等）
 ```
+
+---
+
+## [当前任务] 去区域化改动 (2026-01)
+
+### 改动目标
+
+1. **去区域性特征**: 移除"漳州"地区硬编码，改为全国范围
+2. **数据丰富化**: 产品从600条扩展到6000+条
+3. **地图全国化**: 物流工具支持全国地图 + 区域选择器
+4. **功能不受影响**: 原有功能、固定数据全部保留
+
+### 改动范围
+
+| 模块 | 文件 | 改动内容 |
+|------|------|----------|
+| 数据库 | `database/schema.sql` | products表 `origin` 默认值改为空 |
+| 数据生成 | `backend/init_data.py` | 重构产品生成逻辑，扩展到6000+ |
+| 路线规划 | `public/tools/route-planning/` | 地图中心点动态化 + 区域选择器 |
+| 冷链运输 | `public/tools/cold-chain-multimodal/` | 添加区域快速定位选择器 |
+
+### 数据扩充策略（混合方案）
+
+**五大一级类目配置**：
+```python
+CATEGORY_CONFIG = {
+    "海鲜水产": { target: 1200, seeds: [...], price_range: (30, 300) },
+    "水果": { target: 1400, seeds: [...], price_range: (5, 100) },
+    "蔬菜": { target: 1500, seeds: [...], price_range: (3, 50) },
+    "茶叶": { target: 800, seeds: [...], price_range: (50, 500) },
+    "其他农产品": { target: 1100, seeds: [...], price_range: (10, 200) }
+}
+```
+
+**全国产地列表**：
+```python
+NATIONAL_ORIGINS = [
+    # 华东
+    "山东省威海市", "浙江省舟山市", "江苏省南通市", "福建省福州市",
+    # 华南
+    "广东省湛江市", "广西北海市", "海南省海口市",
+    # 华北
+    "河北省秦皇岛市", "天津市滨海新区",
+    # 东北
+    "辽宁省大连市", "吉林省延边州",
+    # 西南/西北/华中 ...
+]
+```
+
+### 地图改造方案
+
+**路线规划工具**（`public/tools/route-planning/`）：
+```javascript
+// 区域配置
+const REGIONS = {
+    fujian: { center: [24.51, 117.65], zoom: 12, name: "福建漳州" },
+    beijing: { center: [39.9, 116.4], zoom: 11, name: "北京" },
+    shanghai: { center: [31.23, 121.47], zoom: 11, name: "上海" },
+    nationwide: { center: [35, 105], zoom: 5, name: "全国" }
+};
+
+// 区域切换
+function switchRegion(regionKey) {
+    const cfg = REGIONS[regionKey];
+    map.setView(cfg.center, cfg.zoom);
+    loadRegionData(regionKey);
+}
+```
+
+**冷链多式联运工具**（`public/tools/cold-chain-multimodal/`）：
+- 已支持全国地图，添加省份快捷定位按钮
 
 ---
 
 ## [警告] 固定数据 - 不可修改
 
-以下数据是老师出题的依据，必须原封不动保留：
+以下数据是老师出题的依据，**原封不动保留**：
 
-| 数据源 | 条目数 | 文件路径（相对于仿真平台目录）|
-|--------|--------|------------------------------|
-| 客户分布 | 20 | `项目工具/项目5/任务2活动2.节约里程法计算工具/数据-20个客户分布数据.xlsx` |
-| 禁行区域 | 4 | `项目工具/项目5/任务2活动1.城市配送地图标注系统/js/data.js` |
-| 拥堵路段 | 10 | 同上 |
-| 供应商 | 15 | `项目工具/智慧物流与供应链仿真系统（项目三）/任务一/` 各HTML内嵌 |
-| 产品预测 | 10 | `项目工具/智慧物流与供应链仿真系统（项目二）/任务一/` docx数据表 |
-| 物料BOM | 20 | 同上 |
+| 数据源 | 条目数 | 说明 |
+|--------|--------|------|
+| 供应商 | 15 | 项目三固定数据，`backend/init_data.py:SUPPLIERS` |
+| 客户分布 | 20 | 项目五固定数据，`backend/init_data.py:CUSTOMERS` |
+| 禁行区域 | 4 | 项目五固定数据 |
+| 拥堵路段 | 10 | 项目五固定数据 |
+| 产品预测 | 10 | 项目二固定数据 |
+| 物料BOM | 20 | 项目二固定数据 |
 
----
-
-## 模块开发流程
-
-**每开发一个模块前，必须：**
-
-### Step 1: 阅读原项目代码
-原项目工具位于：
-```
-/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/
-├── 项目（1+7）智慧物流与供应链仿真系统.html  [视觉参考]
-├── 智慧物流与供应链仿真系统（项目二）/       [项目2-生产计划]
-├── 智慧物流与供应链仿真系统（项目三）/       [项目3-供应商管理]
-├── 项目4软件/                                [项目4-仓储管理]
-├── 项目5/                                    [项目5-物流运输]
-└── 项目6软件/                                [项目6-配送管理]
-```
-
-### Step 2: 确认模块命名（极其重要）
-
-**严禁自行修改模块名称！** 必须使用原HTML侧边栏菜单的名称。
-
-查找方法：打开原项目HTML文件，搜索 `submenu-item` 类名，查看菜单文本。
-
-详细对照表见：`docs/DEVELOPMENT.md` -> "模块命名规范" 章节
-
-### Step 3: 阅读说明文档
-每个子模块都有 `【说明文档】.docx`，必须用 `Skill(docx)` 阅读
-
-### Step 4: 确认数据结构
-检查是否涉及固定数据，如涉及，必须兼容
-
-### Step 5: 开发并测试
-
-### Step 6: 更新DEVELOPMENT.md
-- 更新模块状态
-- 记录修改内容
-- 更新最近修改记录
+**扩展原则**：只新增数据，不删除、不修改、不重排现有固定数据。
 
 ---
 
 ## 数据库表结构速查
 
 ### 基础表
-- `products` - 产品(500+条)
-- `suppliers` - 供应商(15+条，固定)
-- `customers` - 客户(20+条，固定)
+- `products` - 产品（目标6000+条）
+- `suppliers` - 供应商（15条固定 + 新增全国案例）
+- `customers` - 客户（20条固定 + 新增全国案例）
 - `warehouses` - 仓库/分仓
 
 ### 业务表
-- `sales_orders` - 销售订单
-- `purchase_orders` - 采购订单
+- `sales_orders` / `sales_order_items` - 销售订单
+- `purchase_orders` / `purchase_order_items` - 采购订单
 - `inventory` - 库存台账
 - `expenses` - 费用明细
 - `deliveries` - 物流配送
 
 ### 项目专用表
 - `transport_modes` - 运输方式(项目5)
-- `restriction_zones` - 禁行区域(项目5)
-- `congestion_segments` - 拥堵路段(项目5)
 - `materials` - 物料BOM(项目2)
 - `product_forecasts` - 产品预测(项目2)
 
@@ -111,186 +136,26 @@ platform/               <- 新窗口应在此目录启动
 
 ---
 
-## 各项目模块路径
-
-| 项目 | 原文件位置 | 目标Vue组件位置 |
-|------|---------------------------|-----------------|
-| 项目1+7 | `/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/项目（1+7）智慧物流与供应链仿真系统.html` | `src/views/DataCenter/` + `src/views/Performance/` |
-| 项目2 | `/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/智慧物流与供应链仿真系统（项目二）/` | `src/views/Production/` |
-| 项目3 | `/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/智慧物流与供应链仿真系统（项目三）/` | `src/views/Supplier/` |
-| 项目4 | `/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/项目4软件/` | `src/views/Warehouse/` |
-| 项目5 | `/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/项目5/` | `src/views/Logistics/` |
-| 项目6 | `/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/项目6软件/` | `src/views/Delivery/` |
-
----
-
-## 教材参考路径
-
-开发数据中心和绩效模块时，需参考教材了解学生操作需求：
-
-```
-/Users/zhuyu/Project/漳州智慧物流/项目一 市场需求智能分析与预测/
-├── 【教材】项目一.docx        # 教学内容
-├── 【工作页】项目一.docx      # 学生练习
-└── 工作页学习资源/*.xlsx      # 数据结构参考
-
-/Users/zhuyu/Project/漳州智慧物流/项目七 供应链绩效评估与优化/
-├── 【教材】项目七.docx
-├── 【工作页】项目七.docx
-└── 工作页学习资源/*.xlsx
-```
-
----
-
-## API设计规范
-
-所有API遵循RESTful风格，基础路径 `/api/v1/`
-
-- `GET /products` - 产品列表（支持分页、筛选）
-- `GET /suppliers` - 供应商列表
-- `GET /customers` - 客户列表
-- `GET /sales-orders` - 销售订单
-- `GET /system/export` - 导出Excel
-- `POST /system/import` - 导入Excel
-
----
-
-## 视觉风格参考
-
-参考 `/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/项目（1+7）智慧物流与供应链仿真系统.html`：
-
-- 头部背景: `linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)`
-- 侧边栏: `#001529`
-- 主色: `#1890ff`
-- 成功: `#52c41a`
-- 警告: `#faad14`
-- 错误: `#ff4d4f`
-- 卡片圆角: `8px`
-- 字体: `PingFang SC, Microsoft YaHei, sans-serif`
-
----
-
 ## 开发注意事项
 
-### [最高优先级] 移植原则 - 严禁从头开发
+### 代码规范
 
-**原项目工具已经开发完成，你的工作是移植，不是重新开发！**
+1. **表格列宽**: `el-table-column` 必须用 `min-width` 而非 `width`
+2. **图标使用**: 禁止文本占位符（`[OK]`等），必须用 Element Plus 图标组件
+3. **数据API**: 所有API遵循RESTful，基础路径 `/api/v1/`
 
-1. **先读原项目代码**: 开发任何模块前，必须先完整阅读原项目的 HTML/CSS/JS 代码
-2. **保持原有布局**: 左侧面板放什么、右侧面板放什么、中间放什么，必须和原项目完全一致
-3. **只做UI适配**: 移植后只做最小程度的样式调整，让它和系统整体风格不突兀（如白色主题）
-4. **禁止擅自改布局**: 不要自作主张把原本在左边的东西移到右边，或者增删面板内容
+### 随机数据可复现
 
-**示例 - 项目5城市配送地图标注系统**:
-- 原项目路径: `/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/项目5/任务2活动1.城市配送地图标注系统/index.html`
-- 左侧面板: 客户数据导入、客户分布表、图层控制、拥堵等级图例、区域图例、紧迫等级图例
-- 右侧面板: 标注工具箱、标注任务清单、标注统计、操作按钮
-- **禁止把图例移到右侧！禁止把图层控制移到右侧！**
-
-### [特殊处理] 项目5全屏页面策略
-
-**背景**：项目5的三个复杂页面（冷链多式联运、城市配送地图、路线规划）原本就是全屏设计，强行压缩到有侧边栏的布局会严重破坏布局和功能。
-
-**解决方案**：
-1. **侧边栏自动收起**：打开这三个页面时，左侧系统侧边栏自动折叠
-2. **悬浮显示**：鼠标移到侧边栏区域时悬浮展开，不影响页面内容
-3. **直接照搬原代码**：从 `/Users/zhuyu/Project/漳州智慧物流/仿真平台/项目工具/项目5/` 直接复制原项目代码，保持功能完整
-4. **仅做主题适配**：深色主题改为浅色主题，其他布局逻辑不变
-
-**涉及页面**：
-| 页面名称 | 原项目路径 | Vue组件 |
-|---------|-----------|---------|
-| 冷链多式联运仿真系统 | `项目5/任务1.冷链多式联运仿真系统/` | `Logistics/MultimodalTransport.vue` |
-| 城市配送地图标注系统 | `项目5/任务2活动1.城市配送地图标注系统/` | `Logistics/CityDeliveryMap.vue` |
-| 物流路线规划仿真系统 | `项目5/任务2活动3.物流路线规划仿真系统/` | `Logistics/RouteSimulation.vue` |
-
-**开发流程**：
-1. 实现侧边栏折叠/悬浮功能（App.vue）
-2. 逐个照搬原项目代码到 Vue 组件
-3. 仅调整主题色（背景色、文字色、边框色）
-4. 测试所有原有功能是否正常
-
-### 其他注意事项
-
-1. **数据打通是核心**: 所有模块共享同一SQLite数据库
-2. **保持风格统一**: 严格按照视觉参考实现
-3. **固定数据不可改**: 任何涉及固定数据的修改必须先确认
-4. **文档及时更新**: 每次重要修改后更新DEVELOPMENT.md
-5. **项目6已就绪**: 配送管理模块需求已明确（订单管理、拣货管理、配送管理）
-6. **表格列宽必须用min-width**: el-table-column 用 `min-width` 而非 `width`，让表格自动填满容器宽度
-7. **[重要] 按需读取文档**: 每开发一个子模块时才读取该模块的说明文档，不要一次性读完所有文档，避免上下文溢出
-8. **任务颗粒度要小**: 每次只开发1个子模块，完成后立即测试并更新DEVELOPMENT.md，再开发下一个
-9. **[严禁] 图标占位符**: 禁止使用文本占位符如 `[Chart]`、`[OK]`、`[!]`、`[车]` 等代替图标，必须使用 Element Plus 图标组件
-10. **[严禁] 写完不自检**: 每次修改前端代码后，必须自己审视布局效果。不要让用户当QA，不要等用户逐个指出问题。发现一个问题时，主动检查所有相关页面是否有同样问题，一次性全部修复
-
----
-
-## 图标使用规范
-
-**严禁使用文本占位符代替图标！** 所有图标必须使用 Element Plus 图标组件。
-
-### 正确用法
-
-```vue
-<script setup>
-import { Check, Warning, Van, Document } from '@element-plus/icons-vue'
-</script>
-
-<template>
-  <!-- 独立图标 -->
-  <el-icon><Check /></el-icon>
-
-  <!-- 带尺寸 -->
-  <el-icon :size="24"><Warning /></el-icon>
-
-  <!-- 在按钮中 -->
-  <el-button type="primary">
-    <el-icon><Document /></el-icon> 保存
-  </el-button>
-
-  <!-- 条件渲染 -->
-  <el-icon v-if="status === 'ok'"><CircleCheckFilled /></el-icon>
-  <el-icon v-else><CircleCloseFilled /></el-icon>
-</template>
+```python
+# 必须固定随机种子
+random.seed(42)
+products = generate_products()
 ```
 
-### 错误用法（禁止）
+### 性能注意
 
-```vue
-<!-- 禁止：文本占位符 -->
-<span>[OK]</span>
-<span>[Chart]</span>
-<span>[!]</span>
-<span>[车]</span>
-
-<!-- 禁止：在数据中使用占位符 -->
-const data = [
-  { icon: '[Warning]', text: '警告' }  // 错误
-]
-```
-
-### 常用图标速查
-
-| 场景 | 图标组件 |
-|------|---------|
-| 成功/通过 | `CircleCheckFilled`, `Check` |
-| 失败/错误 | `CircleCloseFilled`, `Close` |
-| 警告 | `WarningFilled`, `Warning` |
-| 信息 | `InfoFilled`, `QuestionFilled` |
-| 编辑 | `Edit`, `EditPen` |
-| 删除 | `Delete` |
-| 查看 | `View` |
-| 文档 | `Document`, `Folder` |
-| 图片 | `Picture` |
-| 车辆 | `Van` |
-| 箱子 | `Box` |
-| 图表 | `DataLine`, `TrendCharts` |
-| 设置 | `Setting` |
-| 返回 | `ArrowLeft` |
-| 发送 | `Promotion` |
-| 仓库 | `House`, `OfficeBuilding` |
-| 用户 | `User`, `Avatar` |
-| 日历 | `Calendar` |
+- 6000+产品数据需分页加载
+- 地图图层按需渲染，避免一次性加载全部标记
 
 ---
 
@@ -300,8 +165,11 @@ const data = [
 # 开发模式 - 前端
 npm run dev
 
-# 开发模式 - 后端（必须先激活虚拟环境）
+# 开发模式 - 后端
 cd backend && source venv/bin/activate && python main.py
+
+# 重置数据库（慎用）
+cd backend && python -c "from database import reset_db; reset_db()"
 
 # 构建
 npm run build
@@ -312,59 +180,10 @@ npm run electron:build
 
 ---
 
-## [待处理] 项目4-任务2: 入库/在库/出库管理 (React → Vue 转换)
+## 视觉风格
 
-**状态**: 待开发
-
-### 源文件
-- 路径: `/Users/zhuyu/Project/漳州智慧物流/仿真平台/优化1.4/3.项目4-任务2（入库、在库、出库代码）.txt`
-- 说明文档: `/Users/zhuyu/Project/漳州智慧物流/仿真平台/优化1.4/3.项目4-任务2-入库、在库和出库管理说明文档.docx`
-- 技术栈: **React + Antd** (670行)
-
-### 目标文件
-| 模块 | Vue组件 | 功能 |
-|------|---------|------|
-| 入库管理 | `src/views/Warehouse/WarehouseInbound.vue` | 入库单创建、产品明细、验收确认 |
-| 在库管理 | `src/views/Warehouse/WarehouseStock.vue` | 调拨单、库存预警调拨、满仓调离 |
-| 出库管理 | `src/views/Warehouse/WarehouseOutbound.vue` | 出库单、级联地址选择、拣货发货 |
-
-### 转换要点 (已由 Codex 分析)
-
-**React → Vue 核心映射**:
-- `useState` → `ref` / `reactive`
-- `useEffect([])` → `onMounted`
-- `Form.useWatch` → `watch(() => form.field, cb)`
-- `useMemo` → `computed`
-- Antd Table → el-table
-- Antd Form.Item → el-form-item
-- Antd Upload → el-upload
-- Antd Modal → el-dialog
-- `message` → `ElMessage`
-
-**建议 Pinia Store 结构** (`src/stores/warehouse.js`):
-```javascript
-// state
-productCatalog, warehouses, departments, regionData, stocks, inbounds, transfers, outbounds
-
-// actions
-addInbound(payload)      // 入库并更新库存
-addTransfer(payload)     // 调拨（扣减来源、增加目标）
-addOutbound(payload)     // 出库并扣减库存
-updatePhysicalStock({warehouseId, productId, batch, delta})
-```
-
-**关键常量** (需从 React 代码提取):
-- `PRODUCT_CATALOG` - 5个产品
-- `WAREHOUSES` - 4个仓库
-- `DEPARTMENTS` - 6个部门
-- `INBOUND_TYPES` - 9种入库类型
-- `OUTBOUND_TYPES` - 9种出库类型
-- `REGION_DATA` - 全国省市区级联数据
-
-### 已完成的模块替换 (2026-01-04)
-
-| 模块 | 状态 | 说明 |
-|------|------|------|
-| WarehouseLayout.vue | 已完成 | 用 `优化1.4/1.仓储布局规划（项目4-任务1）.html` 完全重写 |
-| WarehouseEquipment.vue | 已完成 | 用 `优化1.4/2.设备配置（项目4-任务1）.html` 增量更新 |
-| PickingManagement.vue | 已完成 | 用 `优化1.4/4.拣货管理（项目6）.html` 完全重写，布局5:7，含凭证上传 |
+- 主色: `#1890ff`
+- 成功: `#52c41a`
+- 警告: `#faad14`
+- 错误: `#ff4d4f`
+- 字体: `PingFang SC, Microsoft YaHei, sans-serif`

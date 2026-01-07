@@ -279,10 +279,11 @@
       </div>
     </el-dialog>
 
-    <!-- 看板预览全屏弹窗 -->
+    <!-- 看板预览弹窗 -->
     <el-dialog
       v-model="showDashboard"
-      fullscreen
+      width="90%"
+      top="40px"
       :show-close="false"
       class="dashboard-dialog"
     >
@@ -1051,7 +1052,7 @@ onUnmounted(() => {
 .dashboard-dialog :deep(.el-dialog__body) {
   padding: 0;
   background: #f0f2f5;
-  height: calc(100vh - 50px);
+  max-height: calc(100vh - 140px);
   overflow-y: auto;
 }
 

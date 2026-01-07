@@ -39,6 +39,7 @@ class DeliveryUpdate(BaseModel):
 async def get_deliveries(
     status: Optional[str] = None,
     vehicle_type: Optional[str] = None,
+    region: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     page: int = Query(1, ge=1),
@@ -58,6 +59,10 @@ async def get_deliveries(
         conditions.append("d.vehicle_type = ?")
         params.append(vehicle_type)
 
+    if region:
+        conditions.append("c.region LIKE ?")
+        params.append(f"%{region}%")
+
     if start_date:
         conditions.append("date(d.departure_time) >= ?")
         params.append(start_date)
@@ -68,7 +73,9 @@ async def get_deliveries(
 
     where_clause = " WHERE " + " AND ".join(conditions) if conditions else ""
 
-    count_query = f"SELECT COUNT(*) as total FROM deliveries d{where_clause}"
+    # region 筛选需要 JOIN customers 表
+    join_clause = " LEFT JOIN customers c ON d.to_customer_id = c.id" if region else ""
+    count_query = f"SELECT COUNT(*) as total FROM deliveries d{join_clause}{where_clause}"
     total = execute_query(count_query, params if params else None, fetch_one=True)["total"]
 
     query = f"""
@@ -214,6 +221,33 @@ async def get_deliveries_by_region():
     """
     data = execute_query(query)
     return [dict(d) for d in data]
+
+@router.get("/regions")
+async def get_delivery_regions():
+    """获取所有配送区域列表（用于筛选器）"""
+    query = """
+        SELECT DISTINCT c.region
+        FROM deliveries d
+        LEFT JOIN customers c ON d.to_customer_id = c.id
+        WHERE c.region IS NOT NULL
+        ORDER BY c.region
+    """
+    data = execute_query(query)
+    # 提取省市信息用于分组筛选
+    regions = []
+    for d in data:
+        region = d["region"]
+        if region:
+            # 解析省市区格式
+            parts = region.replace("省", "省|").replace("市", "市|").split("|")
+            province = parts[0] if len(parts) > 0 else ""
+            city = parts[1] if len(parts) > 1 else ""
+            regions.append({
+                "region": region,
+                "province": province,
+                "city": city.replace("市", "") + "市" if city else ""
+            })
+    return regions
 
 @router.get("/{delivery_id}")
 async def get_delivery_detail(delivery_id: int):

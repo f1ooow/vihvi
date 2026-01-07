@@ -114,26 +114,27 @@
         </template>
         <el-table :data="monitorData" stripe border style="width: 100%">
           <el-table-column prop="productCode" label="产品编号" min-width="100" show-overflow-tooltip />
-          <el-table-column prop="productName" label="产品名称" min-width="160" show-overflow-tooltip />
-          <el-table-column prop="planQty" label="计划产量" min-width="90" align="right" />
-          <el-table-column prop="actualQty" label="实际产量" min-width="90" align="right" />
-          <el-table-column label="偏差率" min-width="90" align="right">
+          <el-table-column prop="productName" label="产品名称" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="planDemand" label="计划需求量" min-width="100" align="right" />
+          <el-table-column prop="actualDemand" label="实际需求量" min-width="100" align="center" />
+          <el-table-column prop="unit" label="单位" min-width="60" align="center" />
+          <el-table-column prop="demandIncreased" label="需求量是否增加" min-width="120" align="center" />
+          <el-table-column label="生产线状态" min-width="100" align="center">
             <template #default="{ row }">
-              <span :class="getDeviationClass(row.deviation)">{{ row.deviation }}</span>
+              <el-tag v-if="row.lineStatus === '正常'" type="success" size="small">正常</el-tag>
+              <el-button v-else type="danger" size="small" @click="showLineStatus(row)">异常</el-button>
             </template>
           </el-table-column>
-          <el-table-column label="预警状态" min-width="90" align="center">
+          <el-table-column label="原材料余量" min-width="100" align="center">
             <template #default="{ row }">
-              <el-tag :type="row.alertType" size="small">{{ row.alertText }}</el-tag>
+              <el-tag v-if="row.materialStatus === '正常'" type="success" size="small">正常</el-tag>
+              <el-button v-else type="danger" size="small" @click="showMaterialStatus(row)">异常</el-button>
             </template>
           </el-table-column>
-          <el-table-column prop="abnormal" label="异常信息" min-width="160" show-overflow-tooltip />
-          <el-table-column label="决策建议" min-width="100" align="center" fixed="right">
+          <el-table-column label="应急方案" min-width="90" align="center" fixed="right">
             <template #default="{ row }">
-              <el-button v-if="row.hasDecision" type="primary" link @click="showDecision(row)">
-                <el-icon><View /></el-icon> 查看
-              </el-button>
-              <span v-else>-</span>
+              <el-button v-if="row.emergencyPlan === '查看'" type="primary" link @click="showDecision(row)">查看</el-button>
+              <span v-else>无</span>
             </template>
           </el-table-column>
         </el-table>
@@ -147,36 +148,24 @@
         <template #header>
           <span class="card-title-bar">物资消耗与物流参数</span>
         </template>
-        <div class="search-section">
-          <el-form :inline="true">
-            <el-form-item label="产品编号">
-              <el-input v-model="thresholdSearch.code" placeholder="请输入产品编号" clearable style="width: 140px" />
-            </el-form-item>
-            <el-form-item label="产品名称">
-              <el-input v-model="thresholdSearch.name" placeholder="请输入产品名称" clearable style="width: 160px" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="searchThreshold"><el-icon><Search /></el-icon> 查询</el-button>
-              <el-button @click="resetThresholdSearch"><el-icon><RefreshLeft /></el-icon> 重置</el-button>
-            </el-form-item>
-          </el-form>
-        </div>
-        <el-table :data="paginatedThresholdData" stripe border style="width: 100%">
-          <el-table-column prop="productCode" label="产品编号" min-width="120" show-overflow-tooltip />
-          <el-table-column prop="productName" label="产品名称" min-width="200" show-overflow-tooltip />
-          <el-table-column prop="dailyConsume" label="日均消耗量" min-width="110" align="right" />
-          <el-table-column prop="safetyStock" label="安全库存" min-width="100" align="right" />
-          <el-table-column prop="leadTime" label="采购提前期(天)" min-width="130" align="right" />
-          <el-table-column prop="transitTime" label="运输时间(天)" min-width="120" align="right" />
-          <el-table-column label="操作" min-width="100" align="center" fixed="right">
+        <el-table :data="paginatedMaterialData" stripe border style="width: 100%">
+          <el-table-column prop="id" label="编号" min-width="80" show-overflow-tooltip />
+          <el-table-column prop="name" label="物料名称" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="unit" label="单位" min-width="70" align="center" />
+          <el-table-column prop="dailyConsume" label="日均消耗量" min-width="100" align="right" />
+          <el-table-column prop="safetyStock" label="安全库存" min-width="90" align="right" />
+          <el-table-column prop="warehouseCapacity" label="仓库最大容量" min-width="110" align="right" />
+          <el-table-column prop="lineCapacity" label="生产线容量" min-width="100" align="right" />
+          <el-table-column prop="leadTime" label="采购提前期" min-width="100" align="center" />
+          <el-table-column label="设置阈值" min-width="90" align="center" fixed="right">
             <template #default="{ row }">
-              <el-button type="primary" link @click="editThreshold(row)"><el-icon><Edit /></el-icon> 编辑</el-button>
+              <el-button type="primary" link @click="showThresholdDialog(row)">展开</el-button>
             </template>
           </el-table-column>
         </el-table>
         <div class="pagination-section">
-          <span class="pagination-info">共 {{ filteredThresholdData.length }} 条记录</span>
-          <el-pagination v-model:current-page="thresholdPage" :page-size="10" :total="filteredThresholdData.length" layout="prev, pager, next" />
+          <span class="pagination-info">共 {{ materialData.length }} 条记录</span>
+          <el-pagination v-model:current-page="materialPage" :page-size="10" :total="materialData.length" layout="prev, pager, next" />
         </div>
       </el-card>
 
@@ -259,6 +248,86 @@
         <el-table-column prop="cost" label="成本" min-width="140" />
         <el-table-column prop="result" label="时效/后果" min-width="300" />
       </el-table>
+    </el-dialog>
+
+    <!-- 生产线状态详情弹窗 -->
+    <el-dialog v-model="lineStatusDialogVisible" title="生产线状态" width="700px">
+      <el-table :data="lineStatusData" border>
+        <el-table-column prop="item" label="指标项" min-width="140" />
+        <el-table-column prop="planValue" label="原计划数值" min-width="120" align="center" />
+        <el-table-column prop="actualValue" label="现实突发数值" min-width="120" align="center" />
+        <el-table-column prop="remark" label="备注" min-width="200" />
+      </el-table>
+    </el-dialog>
+
+    <!-- 原材料余量详情弹窗 -->
+    <el-dialog v-model="materialStatusDialogVisible" title="原材料余量" width="700px">
+      <el-table :data="materialStatusData" border>
+        <el-table-column prop="item" label="指标项" min-width="140" />
+        <el-table-column prop="planValue" label="原计划数值" min-width="120" align="center" />
+        <el-table-column prop="actualValue" label="现实突发数值" min-width="120" align="center" />
+        <el-table-column prop="remark" label="备注" min-width="200" />
+      </el-table>
+    </el-dialog>
+
+    <!-- 阈值设置弹窗 -->
+    <el-dialog v-model="thresholdDialogVisible" :title="`${selectedMaterial?.name || ''} - 供应链计划预警与调整模型`" width="900px">
+      <div class="threshold-dialog-content">
+        <!-- 设置说明 -->
+        <div class="setting-desc">
+          <div class="setting-desc-title">设置说明</div>
+          <p>请根据实际生产需求设置各项阈值。系统将根据设置的阈值自动监控库存、生产进度等关键指标，并在达到阈值时发出预警。</p>
+        </div>
+
+        <!-- 一、库存管理 -->
+        <div class="section-title">一、库存管理</div>
+        <el-table :data="inventoryThresholdData" border class="threshold-table">
+          <el-table-column prop="indicator" label="监控指标" width="100" />
+          <el-table-column label="阈值设定(标准线)" min-width="200">
+            <template #default="{ row }">
+              <span>{{ row.limitLabel }}：</span>
+              <el-input v-model="row.value" style="width: 80px" size="small" />
+              <span style="margin-left: 4px">{{ selectedMaterial?.unit || '个' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态判定" width="100" />
+          <el-table-column label="调整动作(Then)" min-width="180">
+            <template #default="{ row }">
+              <el-input v-model="row.action" size="small" placeholder="请输入调整动作" />
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <!-- 二、生产管理 -->
+        <div class="section-title">二、生产管理</div>
+        <el-table :data="productionThresholdData" border class="threshold-table">
+          <el-table-column prop="indicator" label="监控指标" width="100" />
+          <el-table-column label="阈值设定(标准线)" min-width="200">
+            <template #default="{ row }">
+              <span>偏差率：</span>
+              <el-input v-model="row.value" style="width: 100px" size="small" placeholder="如 <5%" />
+            </template>
+          </el-table-column>
+          <el-table-column label="状态判定" width="140">
+            <template #default="{ row }">
+              <el-select v-model="row.status" size="small" style="width: 120px">
+                <el-option label="绿色(正常)" value="normal" />
+                <el-option label="黄色(预警)" value="warning" />
+                <el-option label="红色(异常)" value="critical" />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column label="调整动作(Then)" min-width="180">
+            <template #default="{ row }">
+              <el-input v-model="row.action" size="small" placeholder="请输入调整动作" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+      <template #footer>
+        <el-button @click="thresholdDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveThresholdForm">保存</el-button>
+      </template>
     </el-dialog>
 
     <!-- 预警报告打印模板(隐藏) -->
@@ -403,13 +472,34 @@ const getStatusType = (status) => {
   return map[status] || 'info'
 }
 
-// 监控数据
+// 监控数据 - 数据表1
 const monitorData = ref([
-  { productCode: 'Ct95221', productName: '漳州风味·农家优选礼盒', planQty: 2500, actualQty: 2100, deviation: '-16%', alertType: 'danger', alertText: '红色预警', abnormal: '包装产线故障，效率降至80%', hasDecision: true },
-  { productCode: 'Ct95222', productName: '黄金砂糖橘·如意分享装', planQty: 1875, actualQty: 1875, deviation: '0%', alertType: 'success', alertText: '正常', abnormal: '-', hasDecision: false },
-  { productCode: 'Ct95223', productName: '智利进口车厘子 (双J双斤装)', planQty: 912, actualQty: 750, deviation: '-18%', alertType: 'warning', alertText: '黄色预警', abnormal: '原料到货延迟1天', hasDecision: true },
-  { productCode: 'Ct95228', productName: '半成品净菜组合', planQty: 2922, actualQty: 1500, deviation: '-49%', alertType: 'danger', alertText: '红色预警', abnormal: '寒潮封路，紫菜延误3天', hasDecision: true }
+  { productCode: 'Ct95221', productName: '漳州风味·农家优选礼盒', planDemand: 2000, actualDemand: '+15%', unit: '套', demandIncreased: '是', lineStatus: '异常', materialStatus: '异常', emergencyPlan: '查看' },
+  { productCode: 'Ct95222', productName: '黄金砂糖橘·如意分享装', planDemand: 1788, actualDemand: '-1.5%', unit: '件', demandIncreased: '否', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
+  { productCode: 'Ct95223', productName: '智利进口车厘子 (双J双斤装)', planDemand: 1820, actualDemand: '-2%', unit: '箱', demandIncreased: '否', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
+  { productCode: 'Ct95224', productName: '农家土鸡蛋·五谷杂粮组合', planDemand: 940, actualDemand: '+5.2%', unit: '套', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
+  { productCode: 'Ct95225', productName: '团圆福气全家欢蔬菜大礼包', planDemand: 1523, actualDemand: '+7%', unit: '盒', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
+  { productCode: 'Ct95226', productName: '精选有机时令蔬菜篮 (8味)', planDemand: 1524, actualDemand: '+3.4%', unit: '套', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
+  { productCode: 'Ct95227', productName: '闽南红柚·红红火火礼盒', planDemand: 925, actualDemand: '-2.6%', unit: '盒', demandIncreased: '否', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
+  { productCode: 'Ct95228', productName: '半成品净菜组合', planDemand: 850, actualDemand: '-8.8%', unit: '箱', demandIncreased: '否', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
+  { productCode: 'Ct95229', productName: '农家粗粮杂粮大礼包', planDemand: 1955, actualDemand: '+9.5%', unit: '套', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
+  { productCode: 'Ct95230', productName: '野生干货菌菇礼包', planDemand: 140, actualDemand: '+6.3%', unit: '盒', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' }
 ])
+
+// 生产线状态详情弹窗 - 数据表2
+const lineStatusDialogVisible = ref(false)
+const lineStatusData = ref([
+  { item: '包装产线日产能', planValue: '2000套', actualValue: '1600套', remark: '真空机故障，效率降至80%' }
+])
+const showLineStatus = () => { lineStatusDialogVisible.value = true }
+
+// 原材料余量详情弹窗 - 数据表3
+const materialStatusDialogVisible = ref(false)
+const materialStatusData = ref([
+  { item: '东山紫菜到货量', planValue: '5000kg', actualValue: '0kg', remark: '寒潮封路，预计延误3天' },
+  { item: '现有紫菜库存', planValue: '200kg', actualValue: '200kg', remark: '仅够维持极少量生产' }
+])
+const showMaterialStatus = () => { materialStatusDialogVisible.value = true }
 
 const getDeviationClass = (deviation) => {
   const val = parseInt(deviation)
@@ -429,39 +519,72 @@ const decisionData = ref([
 
 const showDecision = () => { decisionDialogVisible.value = true }
 
-// 阈值设置
-const thresholdSearch = ref({ code: '', name: '' })
-const thresholdPage = ref(1)
-
-const thresholdData = ref([
-  { productCode: 'Ct95221', productName: '漳州风味·农家优选礼盒', dailyConsume: 500, safetyStock: 1000, leadTime: 3, transitTime: 1 },
-  { productCode: 'Ct95222', productName: '黄金砂糖橘·如意分享装', dailyConsume: 375, safetyStock: 750, leadTime: 2, transitTime: 1 },
-  { productCode: 'Ct95223', productName: '智利进口车厘子 (双J双斤装)', dailyConsume: 180, safetyStock: 360, leadTime: 7, transitTime: 2 },
-  { productCode: 'Ct95224', productName: '农家土鸡蛋·五谷杂粮组合', dailyConsume: 330, safetyStock: 660, leadTime: 2, transitTime: 1 },
-  { productCode: 'Ct95225', productName: '团圆福气全家欢蔬菜大礼包', dailyConsume: 430, safetyStock: 860, leadTime: 1, transitTime: 1 },
-  { productCode: 'Ct95226', productName: '精选有机时令蔬菜篮 (8味)', dailyConsume: 190, safetyStock: 380, leadTime: 1, transitTime: 1 },
-  { productCode: 'Ct95227', productName: '闽南红柚·红红火火礼盒', dailyConsume: 240, safetyStock: 480, leadTime: 2, transitTime: 1 },
-  { productCode: 'Ct95228', productName: '半成品净菜组合', dailyConsume: 580, safetyStock: 1160, leadTime: 1, transitTime: 1 },
-  { productCode: 'Ct95229', productName: '农家粗粮杂粮大礼包', dailyConsume: 300, safetyStock: 600, leadTime: 3, transitTime: 1 },
-  { productCode: 'Ct95230', productName: '野生干货菌菇礼包', dailyConsume: 40, safetyStock: 80, leadTime: 5, transitTime: 2 }
+// 物资消耗与物流参数 - 数据表5
+const materialPage = ref(1)
+const materialData = ref([
+  { id: 'WL001', name: '纸箱', unit: '个', dailyConsume: 500, safetyStock: 200, warehouseCapacity: 3000, lineCapacity: 1000, leadTime: '3天' },
+  { id: 'WL002', name: '诏安富硒蛋', unit: '箱', dailyConsume: 380, safetyStock: 610, warehouseCapacity: 2400, lineCapacity: 870, leadTime: '2天' },
+  { id: 'WL003', name: '东山虾皮', unit: '千克', dailyConsume: 50, safetyStock: 30, warehouseCapacity: 1350, lineCapacity: 980, leadTime: '5天' },
+  { id: 'WL004', name: '头水紫菜', unit: '包', dailyConsume: 560, safetyStock: 270, warehouseCapacity: 6250, lineCapacity: 880, leadTime: '7天' },
+  { id: 'WL005', name: '平和琯溪蜜柚', unit: '箱', dailyConsume: 325, safetyStock: 530, warehouseCapacity: 3150, lineCapacity: 790, leadTime: '2天' },
+  { id: 'WL006', name: '诏安红星青梅', unit: '千克', dailyConsume: 1000, safetyStock: 3600, warehouseCapacity: 10800, lineCapacity: 2490, leadTime: '6天' },
+  { id: 'WL007', name: '云霄枇杷', unit: '箱', dailyConsume: 220, safetyStock: 80, warehouseCapacity: 6650, lineCapacity: 1050, leadTime: '6天' },
+  { id: 'WL008', name: '漳浦六鳌地瓜', unit: '箱', dailyConsume: 635, safetyStock: 260, warehouseCapacity: 3550, lineCapacity: 970, leadTime: '6天' },
+  { id: 'WL009', name: '龙海浮宫杨梅', unit: '篮', dailyConsume: 375, safetyStock: 780, warehouseCapacity: 4650, lineCapacity: 800, leadTime: '3天' },
+  { id: 'WL010', name: '华安铁观音', unit: '盒', dailyConsume: 120, safetyStock: 340, warehouseCapacity: 1700, lineCapacity: 170, leadTime: '4天' },
+  { id: 'WL011', name: '南靖金线莲', unit: '千克', dailyConsume: 655, safetyStock: 2010, warehouseCapacity: 6000, lineCapacity: 1370, leadTime: '5天' },
+  { id: 'WL012', name: '长泰芦柑', unit: '箱', dailyConsume: 745, safetyStock: 2730, warehouseCapacity: 13650, lineCapacity: 1170, leadTime: '5天' },
+  { id: 'WL013', name: '东山鲍鱼', unit: '千克', dailyConsume: 55, safetyStock: 320, warehouseCapacity: 1100, lineCapacity: 1530, leadTime: '6天' },
+  { id: 'WL014', name: '诏安八仙茶', unit: '包', dailyConsume: 235, safetyStock: 1030, warehouseCapacity: 5150, lineCapacity: 400, leadTime: '6天' },
+  { id: 'WL015', name: '漳浦乌石荔枝', unit: '篮', dailyConsume: 405, safetyStock: 1100, warehouseCapacity: 5500, lineCapacity: 990, leadTime: '3天' },
+  { id: 'WL016', name: '龙文豆皮', unit: '包', dailyConsume: 880, safetyStock: 2420, warehouseCapacity: 9650, lineCapacity: 1960, leadTime: '3天' },
+  { id: 'WL017', name: '手工面线', unit: '箱', dailyConsume: 710, safetyStock: 850, warehouseCapacity: 8900, lineCapacity: 960, leadTime: '7天' },
+  { id: 'WL018', name: '东山巴浪鱼干', unit: '箱', dailyConsume: 285, safetyStock: 140, warehouseCapacity: 1100, lineCapacity: 400, leadTime: '2天' },
+  { id: 'WL019', name: '杜浔酥糖', unit: '包', dailyConsume: 270, safetyStock: 1160, warehouseCapacity: 6950, lineCapacity: 360, leadTime: '7天' },
+  { id: 'WL020', name: '真空包装袋', unit: '捆', dailyConsume: 90, safetyStock: 300, warehouseCapacity: 1500, lineCapacity: 130, leadTime: '4天' }
 ])
 
-const filteredThresholdData = computed(() => {
-  return thresholdData.value.filter(item => {
-    const codeMatch = !thresholdSearch.value.code || item.productCode.toLowerCase().includes(thresholdSearch.value.code.toLowerCase())
-    const nameMatch = !thresholdSearch.value.name || item.productName.includes(thresholdSearch.value.name)
-    return codeMatch && nameMatch
-  })
+const paginatedMaterialData = computed(() => {
+  const start = (materialPage.value - 1) * 10
+  return materialData.value.slice(start, start + 10)
 })
 
-const paginatedThresholdData = computed(() => {
-  const start = (thresholdPage.value - 1) * 10
-  return filteredThresholdData.value.slice(start, start + 10)
-})
+// 阈值设置弹窗 - 数据表6
+const thresholdDialogVisible = ref(false)
+const selectedMaterial = ref(null)
 
-const searchThreshold = () => { thresholdPage.value = 1 }
-const resetThresholdSearch = () => { thresholdSearch.value = { code: '', name: '' }; thresholdPage.value = 1 }
-const editThreshold = (row) => { ElMessage.info(`编辑阈值: ${row.productName}`) }
+// 库存管理表格数据
+const inventoryThresholdData = ref([
+  { indicator: '库存量', limitLabel: '下限(再订货点)', value: '', status: '低于下限', action: '' },
+  { indicator: '库存量', limitLabel: '上限(最大库存)', value: '', status: '高于上限', action: '' }
+])
+
+// 生产管理表格数据
+const productionThresholdData = ref([
+  { indicator: '进度偏差率', value: '', status: 'normal', action: '' },
+  { indicator: '进度偏差率', value: '', status: 'warning', action: '' },
+  { indicator: '进度偏差率', value: '', status: 'critical', action: '' }
+])
+
+const showThresholdDialog = (row) => {
+  selectedMaterial.value = row
+  // 根据物料数据初始化表格
+  inventoryThresholdData.value = [
+    { indicator: '库存量', limitLabel: '下限(再订货点)', value: String(row.safetyStock), status: '低于下限', action: '触发采购申请' },
+    { indicator: '库存量', limitLabel: '上限(最大库存)', value: String(row.warehouseCapacity), status: '高于上限', action: '暂停生产' }
+  ]
+  productionThresholdData.value = [
+    { indicator: '进度偏差率', value: '<5%', status: 'normal', action: '继续执行' },
+    { indicator: '进度偏差率', value: '5%-10%', status: 'warning', action: '启动预警机制' },
+    { indicator: '进度偏差率', value: '>10%', status: 'critical', action: '紧急调整生产计划' }
+  ]
+  thresholdDialogVisible.value = true
+}
+
+const saveThresholdForm = () => {
+  ElMessage.success(`物料 ${selectedMaterial.value.name} 的阈值已保存`)
+  thresholdDialogVisible.value = false
+}
 
 // 阈值配置
 const thresholdConfig = ref({
@@ -758,5 +881,46 @@ const exportAlertReport = async (type) => {
 
 :deep(.el-card__body) {
   padding: 20px;
+}
+
+/* 阈值设置弹窗样式 */
+.threshold-dialog-content {
+  padding: 0 10px;
+}
+
+.setting-desc {
+  background: #f5f7fa;
+  border-radius: 4px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+}
+
+.setting-desc-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 8px;
+}
+
+.setting-desc p {
+  font-size: 13px;
+  color: #606266;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: #303133;
+  margin: 16px 0 12px;
+}
+
+.threshold-table {
+  margin-bottom: 16px;
+}
+
+.threshold-table :deep(.el-table__cell) {
+  padding: 12px 0;
 }
 </style>

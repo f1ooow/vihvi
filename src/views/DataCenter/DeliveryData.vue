@@ -68,6 +68,23 @@
               <el-option label="小型面包车" value="小型面包车" />
             </el-select>
           </el-form-item>
+          <el-form-item label="配送区域">
+            <el-select v-model="filters.region" clearable placeholder="全部区域" style="width: 120px">
+              <el-option label="漳州" value="漳州市" />
+              <el-option label="上海" value="上海市" />
+              <el-option label="北京" value="北京市" />
+              <el-option label="广州" value="广州市" />
+              <el-option label="深圳" value="深圳市" />
+              <el-option label="杭州" value="杭州市" />
+              <el-option label="南京" value="南京市" />
+              <el-option label="成都" value="成都市" />
+              <el-option label="武汉" value="武汉市" />
+              <el-option label="西安" value="西安市" />
+              <el-option label="重庆" value="重庆市" />
+              <el-option label="青岛" value="青岛市" />
+              <el-option label="大连" value="大连市" />
+            </el-select>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="handleSearch">查询</el-button>
             <el-button @click="handleReset">重置</el-button>
@@ -107,9 +124,9 @@
       <el-table :data="tableData" v-loading="loading" stripe border show-overflow-tooltip style="width: 100%" max-height="500">
         <el-table-column v-if="displayFields.includes('订单编号')" prop="订单编号" label="订单编号" width="140" fixed />
         <el-table-column v-if="displayFields.includes('客户名称')" prop="客户名称" label="客户名称" min-width="140" />
-        <el-table-column v-if="displayFields.includes('客户区域')" prop="客户区域" label="区域" width="100">
+        <el-table-column v-if="displayFields.includes('客户区域')" prop="客户区域" label="区域" min-width="150">
           <template #default="{ row }">
-            <el-tag size="small" type="info">{{ row.客户区域 }}</el-tag>
+            <span>{{ row.客户区域 }}</span>
           </template>
         </el-table-column>
         <el-table-column v-if="displayFields.includes('发货仓库')" prop="发货仓库" label="发货仓库" width="120" />
@@ -283,8 +300,20 @@ const formRef = ref(null)
 const customerList = ref([])
 const warehouseList = ref([
   { id: 1, name: '漳州中心仓' },
-  { id: 2, name: '龙海分仓' },
-  { id: 3, name: '漳浦分仓' }
+  { id: 2, name: '龙文分仓' },
+  { id: 3, name: '龙海分仓' },
+  { id: 4, name: '上海浦东仓' },
+  { id: 5, name: '北京朝阳仓' },
+  { id: 6, name: '广州天河仓' },
+  { id: 7, name: '深圳福田仓' },
+  { id: 8, name: '杭州余杭仓' },
+  { id: 9, name: '南京江宁仓' },
+  { id: 10, name: '成都双流仓' },
+  { id: 11, name: '武汉东西湖仓' },
+  { id: 12, name: '西安未央仓' },
+  { id: 13, name: '重庆渝北仓' },
+  { id: 14, name: '青岛城阳仓' },
+  { id: 15, name: '大连开发区仓' },
 ])
 
 const formData = reactive({
@@ -314,7 +343,7 @@ const formRules = {
 
 const stats = reactive({ delivery_count: 0, total_distance: 0, total_freight: 0, on_time_rate: 0 })
 
-const filters = reactive({ dateRange: '90', startDate: '', endDate: '', status: '', vehicleType: '' })
+const filters = reactive({ dateRange: '90', startDate: '', endDate: '', status: '', vehicleType: '', region: '' })
 const pagination = reactive({ page: 1, pageSize: 20, total: 0 })
 
 const allFieldsConfig = [
@@ -390,7 +419,8 @@ async function fetchData() {
       start_date: systemStore.deoffsetDate(filters.startDate) || undefined,
       end_date: systemStore.deoffsetDate(filters.endDate) || undefined,
       status: filters.status || undefined,
-      vehicle_type: filters.vehicleType || undefined
+      vehicle_type: filters.vehicleType || undefined,
+      region: filters.region || undefined
     }
     const result = await dbAPI.getDeliveriesWithDetails(params)
     if (result.success) {
@@ -406,7 +436,7 @@ async function fetchData() {
 function handleSearch() { pagination.page = 1; fetchData(); fetchStats() }
 function handlePageChange() { fetchData() }
 function handleSizeChange() { pagination.page = 1; fetchData() }
-function handleReset() { filters.dateRange = '90'; filters.status = ''; filters.vehicleType = ''; handleDateRangeChange('90'); handleSearch() }
+function handleReset() { filters.dateRange = '90'; filters.status = ''; filters.vehicleType = ''; filters.region = ''; handleDateRangeChange('90'); handleSearch() }
 
 async function handleExport() {
   if (exportFields.value.length === 0) {
@@ -421,7 +451,8 @@ async function handleExport() {
       start_date: systemStore.deoffsetDate(filters.startDate) || undefined,
       end_date: systemStore.deoffsetDate(filters.endDate) || undefined,
       status: filters.status || undefined,
-      vehicle_type: filters.vehicleType || undefined
+      vehicle_type: filters.vehicleType || undefined,
+      region: filters.region || undefined
     }
     const result = await dbAPI.getDeliveriesWithDetails(params)
     if (!result.success) {

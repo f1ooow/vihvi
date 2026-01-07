@@ -11,6 +11,9 @@ document.addEventListener('DOMContentLoaded', function() {
     mapManager = new MapManager();
     animationManager = new AnimationManager(mapManager);
 
+    // 初始化快速定位下拉框
+    initQuickLocateSelect();
+
     // 初始化汇总信息
     updateSummary();
 
@@ -1095,4 +1098,76 @@ function showSuccessToast(message, duration = 3000) {
             toast.remove();
         }, 300);
     }, duration);
+}
+
+// ========== 区域快速定位 ==========
+
+const MAP_REGIONS = {
+    nationwide: { center: [27, 112], zoom: 7, name: '全国' },
+    zhangzhou: { center: [24.51, 117.65], zoom: 8, name: '福建漳州' },
+    beijing: { center: [39.9, 116.4], zoom: 8, name: '北京' },
+    shanghai: { center: [31.23, 121.47], zoom: 8, name: '上海' },
+    guangzhou: { center: [23.13, 113.26], zoom: 8, name: '广州' },
+    shenzhen: { center: [22.54, 114.06], zoom: 8, name: '深圳' },
+    hangzhou: { center: [30.25, 120.16], zoom: 8, name: '杭州' },
+    chengdu: { center: [30.66, 104.06], zoom: 8, name: '成都' },
+    wuhan: { center: [30.59, 114.30], zoom: 8, name: '武汉' },
+    xian: { center: [34.27, 108.94], zoom: 8, name: '西安' },
+    chongqing: { center: [29.56, 106.55], zoom: 8, name: '重庆' }
+};
+
+function initQuickLocateSelect() {
+    const select = document.getElementById('quickLocateSelect');
+    if (!select) return;
+
+    select.innerHTML = '';
+
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = '选择城市/区域…';
+    select.appendChild(placeholder);
+
+    const orderedKeys = [
+        'nationwide',
+        'zhangzhou',
+        'beijing',
+        'shanghai',
+        'guangzhou',
+        'shenzhen',
+        'hangzhou',
+        'chengdu',
+        'wuhan',
+        'xian',
+        'chongqing'
+    ];
+
+    orderedKeys.forEach((key) => {
+        const region = MAP_REGIONS[key];
+        if (!region) return;
+        const option = document.createElement('option');
+        option.value = key;
+        option.textContent = region.name;
+        select.appendChild(option);
+    });
+
+    select.value = 'nationwide';
+}
+
+function switchToRegion(regionKey) {
+    const region = MAP_REGIONS[regionKey];
+    if (region && mapManager && mapManager.map) {
+        mapManager.map.setView(region.center, region.zoom);
+        mapManager.setStatus(`已定位到${region.name}地区`);
+
+        const select = document.getElementById('quickLocateSelect');
+        if (select) select.value = regionKey;
+    }
+}
+
+function quickLocateToSelected() {
+    const select = document.getElementById('quickLocateSelect');
+    if (!select) return;
+    const key = select.value;
+    if (!key) return;
+    switchToRegion(key);
 }

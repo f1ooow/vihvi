@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS products (
     cost REAL,
     shelf_life_days INTEGER,
     storage_temp TEXT,
-    origin TEXT DEFAULT '漳州',
+    origin TEXT DEFAULT NULL,
     description TEXT,
     image_url TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,

@@ -30,12 +30,26 @@ class MapManager {
             basePath = basePath.slice(0, -1);
         }
         const tilesPath = basePath + '/tiles/{z}/{x}/{y}.png';
+        const missingTileSvg = encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
+                <rect width="100%" height="100%" fill="#f4f5f7"/>
+                <path d="M0 0 L256 256 M256 0 L0 256" stroke="#d0d7de" stroke-width="2"/>
+                <text x="50%" y="45%" text-anchor="middle" font-family="Microsoft YaHei, Arial" font-size="16" fill="#57606a">离线瓦片缺失</text>
+                <text x="50%" y="58%" text-anchor="middle" font-family="Microsoft YaHei, Arial" font-size="12" fill="#6e7781">请补充下载 tiles</text>
+            </svg>`
+        );
 
-        L.tileLayer(tilesPath, {
+        const tileLayer = L.tileLayer(tilesPath, {
             attribution: '© OpenStreetMap contributors (离线)',
             maxZoom: 8,
-            minZoom: 3
+            minZoom: 3,
+            errorTileUrl: `data:image/svg+xml;charset=UTF-8,${missingTileSvg}`
         }).addTo(this.map);
+
+        // 绝对离线：瓦片缺失时不做在线回退
+        tileLayer.on('tileerror', () => {
+            this.setStatus('检测到离线瓦片缺失：地图可能出现空白，请补充下载 tiles');
+        });
 
         console.log('地图初始化完成（离线模式）');
     }

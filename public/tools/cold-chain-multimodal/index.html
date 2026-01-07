@@ -99,7 +99,10 @@
                     <span class="canvas-info" id="mapInfo">已添加 0 个节点</span>
                 </div>
                 <div class="toolbar-right">
-                    <button class="toolbar-btn" onclick="mapManager.map.setView([27, 112], 7)">重置视图</button>
+                    <span class="toolbar-label">快速定位:</span>
+                    <select id="quickLocateSelect" class="toolbar-select" title="选择要跳转的城市/区域"></select>
+                    <button class="toolbar-btn region-btn" onclick="quickLocateToSelected()">定位</button>
+                    <button class="toolbar-btn" onclick="switchToRegion('nationwide')">重置视图</button>
                 </div>
             </div>
 

@@ -1,0 +1,418 @@
+// 深圳市物流路线规划数据
+// 场景：海吉星农产品批发市场配送至城区各客户
+
+// 深圳配送中心数据
+const shenzhenDepot = {
+    id: 'DC',
+    name: '海吉星农产品物流中心',
+    location: '龙岗区布吉街道',
+    coordinates: { x: 500, y: 150 },
+    geoCoordinates: { lat: 22.62, lon: 114.12 },
+    operatingHours: { start: '03:00', end: '17:00' }
+};
+
+// 深圳客户点数据
+const shenzhenCustomers = [
+    {
+        id: 'A01',
+        name: '盒马鲜生（福田中心店）',
+        type: '新零售超市',
+        address: '福田区福华三路',
+        region: '福田区',
+        coordinates: { x: 380, y: 280 },
+        geoCoordinates: { lat: 22.54, lon: 114.06 },
+        timeWindow: { start: '05:30', end: '07:00' },
+        demand: 22,
+        unitWeight: 2.8,
+        totalWeight: 61.6,
+        cargoType: '蔬菜、水果、海鲜、肉类',
+        serviceTime: 15,
+        priority: '最紧急',
+        specialRequirements: '冷链交接'
+    },
+    {
+        id: 'A02',
+        name: '香格里拉大酒店',
+        type: '星级酒店',
+        address: '罗湖区建设路',
+        region: '罗湖区',
+        coordinates: { x: 420, y: 220 },
+        geoCoordinates: { lat: 22.55, lon: 114.11 },
+        timeWindow: { start: '06:00', end: '08:00' },
+        demand: 16,
+        unitWeight: 5.0,
+        totalWeight: 80.0,
+        cargoType: '高端海鲜、有机蔬菜、进口水果',
+        serviceTime: 15,
+        priority: '紧急',
+        specialRequirements: '走员工通道'
+    },
+    {
+        id: 'A03',
+        name: '润园四季（福田店）',
+        type: '高端餐厅',
+        address: '福田区振兴路',
+        region: '福田区',
+        coordinates: { x: 360, y: 260 },
+        geoCoordinates: { lat: 22.54, lon: 114.05 },
+        timeWindow: { start: '07:00', end: '09:00' },
+        demand: 12,
+        unitWeight: 4.5,
+        totalWeight: 54.0,
+        cargoType: '海鲜、蔬菜、肉类',
+        serviceTime: 15,
+        priority: '紧急',
+        specialRequirements: '需验收签字'
+    },
+    {
+        id: 'B01',
+        name: '永辉超市（南山店）',
+        type: '生鲜超市',
+        address: '南山区南海大道',
+        region: '南山区',
+        coordinates: { x: 240, y: 300 },
+        geoCoordinates: { lat: 22.52, lon: 113.93 },
+        timeWindow: { start: '06:00', end: '08:00' },
+        demand: 20,
+        unitWeight: 3.0,
+        totalWeight: 60.0,
+        cargoType: '蔬菜、水果、肉类、水产',
+        serviceTime: 15,
+        priority: '紧急',
+        specialRequirements: ''
+    },
+    {
+        id: 'B02',
+        name: '华润万家（科技园店）',
+        type: '大型超市',
+        address: '南山区科技园',
+        region: '南山区',
+        coordinates: { x: 200, y: 260 },
+        geoCoordinates: { lat: 22.55, lon: 113.95 },
+        timeWindow: { start: '05:30', end: '07:30' },
+        demand: 25,
+        unitWeight: 3.2,
+        totalWeight: 80.0,
+        cargoType: '蔬菜、水果、肉类',
+        serviceTime: 20,
+        priority: '最紧急',
+        specialRequirements: '地下卸货'
+    },
+    {
+        id: 'B03',
+        name: '深圳大学食堂',
+        type: '高校食堂',
+        address: '南山区南海大道',
+        region: '南山区',
+        coordinates: { x: 220, y: 340 },
+        geoCoordinates: { lat: 22.53, lon: 113.93 },
+        timeWindow: { start: '05:00', end: '06:30' },
+        demand: 32,
+        unitWeight: 4.0,
+        totalWeight: 128.0,
+        cargoType: '蔬菜、肉类、豆制品、米面',
+        serviceTime: 20,
+        priority: '最紧急',
+        specialRequirements: '须最早送达'
+    },
+    {
+        id: 'B04',
+        name: '北大深研院食堂',
+        type: '高校食堂',
+        address: '南山区西丽大学城',
+        region: '南山区',
+        coordinates: { x: 260, y: 180 },
+        geoCoordinates: { lat: 22.59, lon: 113.97 },
+        timeWindow: { start: '05:00', end: '06:30' },
+        demand: 28,
+        unitWeight: 4.0,
+        totalWeight: 112.0,
+        cargoType: '蔬菜、肉类、豆制品、米面',
+        serviceTime: 20,
+        priority: '最紧急',
+        specialRequirements: '须最早送达'
+    },
+    {
+        id: 'C01',
+        name: '朴朴超市（宝安仓）',
+        type: '前置仓',
+        address: '宝安区新安街道',
+        region: '宝安区',
+        coordinates: { x: 180, y: 200 },
+        geoCoordinates: { lat: 22.56, lon: 113.90 },
+        timeWindow: { start: '04:30', end: '06:00' },
+        demand: 35,
+        unitWeight: 2.5,
+        totalWeight: 87.5,
+        cargoType: '蔬菜、水果、肉类、水产',
+        serviceTime: 15,
+        priority: '最紧急',
+        specialRequirements: '须最早送达'
+    },
+    {
+        id: 'C02',
+        name: '海岸城餐饮区',
+        type: '商业综合体',
+        address: '南山区文心五路',
+        region: '南山区',
+        coordinates: { x: 160, y: 320 },
+        geoCoordinates: { lat: 22.52, lon: 113.93 },
+        timeWindow: { start: '08:00', end: '10:00' },
+        demand: 15,
+        unitWeight: 3.5,
+        totalWeight: 52.5,
+        cargoType: '蔬菜、肉类、调料',
+        serviceTime: 15,
+        priority: '一般',
+        specialRequirements: '多店分送'
+    },
+    {
+        id: 'D01',
+        name: '宝安机场员工餐厅',
+        type: '企业食堂',
+        address: '宝安区机场',
+        region: '宝安区',
+        coordinates: { x: 80, y: 180 },
+        geoCoordinates: { lat: 22.64, lon: 113.82 },
+        timeWindow: { start: '04:00', end: '06:00' },
+        demand: 42,
+        unitWeight: 3.5,
+        totalWeight: 147.0,
+        cargoType: '蔬菜、肉类、主食原料',
+        serviceTime: 25,
+        priority: '最紧急',
+        specialRequirements: '须最早送达，需安检'
+    },
+    {
+        id: 'D02',
+        name: '华为坂田基地食堂',
+        type: '企业食堂',
+        address: '龙岗区坂田街道',
+        region: '龙岗区',
+        coordinates: { x: 440, y: 120 },
+        geoCoordinates: { lat: 22.65, lon: 114.05 },
+        timeWindow: { start: '06:00', end: '07:30' },
+        demand: 50,
+        unitWeight: 3.8,
+        totalWeight: 190.0,
+        cargoType: '蔬菜、肉类、豆制品',
+        serviceTime: 25,
+        priority: '紧急',
+        specialRequirements: '需预约入园，多食堂分送'
+    },
+    {
+        id: 'E01',
+        name: '东门老街餐饮',
+        type: '餐饮集群',
+        address: '罗湖区东门',
+        region: '罗湖区',
+        coordinates: { x: 440, y: 260 },
+        geoCoordinates: { lat: 22.55, lon: 114.12 },
+        timeWindow: { start: '09:00', end: '11:00' },
+        demand: 16,
+        unitWeight: 3.0,
+        totalWeight: 48.0,
+        cargoType: '蔬菜、肉类、小吃原料',
+        serviceTime: 15,
+        priority: '一般',
+        specialRequirements: '多点分送'
+    }
+];
+
+// 深圳拥堵区域
+const shenzhenCongestionZones = [
+    {
+        id: 'CZ01',
+        name: '福田CBD',
+        region: {
+            topLeft: { x: 340, y: 240 },
+            bottomRight: { x: 420, y: 320 }
+        },
+        timeSlots: [
+            {
+                period: '早高峰',
+                start: '07:30',
+                end: '09:30',
+                level: '严重拥堵',
+                speedFactor: 0.25,
+                description: 'CBD核心区，车速<10km/h'
+            },
+            {
+                period: '晚高峰',
+                start: '17:30',
+                end: '20:00',
+                level: '严重拥堵',
+                speedFactor: 0.25,
+                description: '下班高峰，车速<10km/h'
+            }
+        ],
+        reason: 'CBD商务区'
+    },
+    {
+        id: 'CZ02',
+        name: '科技园片区',
+        region: {
+            topLeft: { x: 160, y: 240 },
+            bottomRight: { x: 260, y: 320 }
+        },
+        timeSlots: [
+            {
+                period: '早高峰',
+                start: '08:00',
+                end: '10:00',
+                level: '拥堵',
+                speedFactor: 0.5,
+                description: '科技园上班高峰'
+            },
+            {
+                period: '晚高峰',
+                start: '18:00',
+                end: '20:00',
+                level: '严重拥堵',
+                speedFactor: 0.25,
+                description: '下班高峰'
+            }
+        ],
+        reason: '科技园区'
+    },
+    {
+        id: 'CZ03',
+        name: '深南大道',
+        region: {
+            topLeft: { x: 160, y: 260 },
+            bottomRight: { x: 440, y: 300 }
+        },
+        timeSlots: [
+            {
+                period: '早高峰',
+                start: '07:00',
+                end: '09:00',
+                level: '缓行',
+                speedFactor: 0.6,
+                description: '主干道，车速15-25km/h'
+            }
+        ],
+        reason: '城市主干道'
+    },
+    {
+        id: 'CZ04',
+        name: '罗湖商圈',
+        region: {
+            topLeft: { x: 400, y: 200 },
+            bottomRight: { x: 480, y: 280 }
+        },
+        timeSlots: [
+            {
+                period: '全天',
+                start: '10:00',
+                end: '21:00',
+                level: '缓行',
+                speedFactor: 0.6,
+                description: '商业区常态拥堵'
+            }
+        ],
+        reason: '传统商业区'
+    },
+    {
+        id: 'CZ05',
+        name: '北环大道',
+        region: {
+            topLeft: { x: 200, y: 160 },
+            bottomRight: { x: 480, y: 200 }
+        },
+        timeSlots: [
+            {
+                period: '早高峰',
+                start: '07:00',
+                end: '09:00',
+                level: '缓行',
+                speedFactor: 0.75,
+                description: '快速路，车速30-40km/h'
+            }
+        ],
+        reason: '城市快速路'
+    }
+];
+
+// 深圳限行区域
+const shenzhenRestrictedZones = [
+    {
+        id: 'RZ01',
+        name: '原关内货车限行区',
+        region: {
+            topLeft: { x: 140, y: 200 },
+            bottomRight: { x: 480, y: 360 }
+        },
+        timeSlots: ['07:00-22:00'],
+        vehicleType: '外地货车及部分货车',
+        exception: '市区通行证车辆可通行'
+    },
+    {
+        id: 'RZ02',
+        name: '东门步行街区',
+        region: {
+            topLeft: { x: 420, y: 240 },
+            bottomRight: { x: 460, y: 280 }
+        },
+        timeSlots: ['09:00-22:00'],
+        vehicleType: '货车禁行',
+        exception: '早间配送除外'
+    }
+];
+
+// 深圳距离矩阵（单位：公里）
+const shenzhenDistanceMatrix = {
+    'DC': { 'DC': 0, 'A01': 15.0, 'A02': 10.0, 'A03': 16.0, 'B01': 25.0, 'B02': 22.0, 'B03': 28.0, 'B04': 18.0, 'C01': 28.0, 'C02': 30.0, 'D01': 40.0, 'D02': 8.0, 'E01': 12.0 },
+    'A01': { 'DC': 15.0, 'A01': 0, 'A02': 6.0, 'A03': 3.0, 'B01': 12.0, 'B02': 10.0, 'B03': 14.0, 'B04': 15.0, 'C01': 18.0, 'C02': 16.0, 'D01': 30.0, 'D02': 20.0, 'E01': 5.0 },
+    'A02': { 'DC': 10.0, 'A01': 6.0, 'A02': 0, 'A03': 8.0, 'B01': 18.0, 'B02': 15.0, 'B03': 20.0, 'B04': 12.0, 'C01': 22.0, 'C02': 24.0, 'D01': 35.0, 'D02': 15.0, 'E01': 3.0 },
+    'A03': { 'DC': 16.0, 'A01': 3.0, 'A02': 8.0, 'A03': 0, 'B01': 10.0, 'B02': 8.0, 'B03': 12.0, 'B04': 16.0, 'C01': 16.0, 'C02': 14.0, 'D01': 28.0, 'D02': 22.0, 'E01': 7.0 },
+    'B01': { 'DC': 25.0, 'A01': 12.0, 'A02': 18.0, 'A03': 10.0, 'B01': 0, 'B02': 5.0, 'B03': 4.0, 'B04': 18.0, 'C01': 10.0, 'C02': 6.0, 'D01': 20.0, 'D02': 30.0, 'E01': 16.0 },
+    'B02': { 'DC': 22.0, 'A01': 10.0, 'A02': 15.0, 'A03': 8.0, 'B01': 5.0, 'B02': 0, 'B03': 8.0, 'B04': 14.0, 'C01': 12.0, 'C02': 10.0, 'D01': 22.0, 'D02': 28.0, 'E01': 14.0 },
+    'B03': { 'DC': 28.0, 'A01': 14.0, 'A02': 20.0, 'A03': 12.0, 'B01': 4.0, 'B02': 8.0, 'B03': 0, 'B04': 20.0, 'C01': 12.0, 'C02': 3.0, 'D01': 18.0, 'D02': 32.0, 'E01': 18.0 },
+    'B04': { 'DC': 18.0, 'A01': 15.0, 'A02': 12.0, 'A03': 16.0, 'B01': 18.0, 'B02': 14.0, 'B03': 20.0, 'B04': 0, 'C01': 20.0, 'C02': 22.0, 'D01': 28.0, 'D02': 22.0, 'E01': 14.0 },
+    'C01': { 'DC': 28.0, 'A01': 18.0, 'A02': 22.0, 'A03': 16.0, 'B01': 10.0, 'B02': 12.0, 'B03': 12.0, 'B04': 20.0, 'C01': 0, 'C02': 14.0, 'D01': 15.0, 'D02': 35.0, 'E01': 22.0 },
+    'C02': { 'DC': 30.0, 'A01': 16.0, 'A02': 24.0, 'A03': 14.0, 'B01': 6.0, 'B02': 10.0, 'B03': 3.0, 'B04': 22.0, 'C01': 14.0, 'C02': 0, 'D01': 20.0, 'D02': 34.0, 'E01': 20.0 },
+    'D01': { 'DC': 40.0, 'A01': 30.0, 'A02': 35.0, 'A03': 28.0, 'B01': 20.0, 'B02': 22.0, 'B03': 18.0, 'B04': 28.0, 'C01': 15.0, 'C02': 20.0, 'D01': 0, 'D02': 45.0, 'E01': 35.0 },
+    'D02': { 'DC': 8.0, 'A01': 20.0, 'A02': 15.0, 'A03': 22.0, 'B01': 30.0, 'B02': 28.0, 'B03': 32.0, 'B04': 22.0, 'C01': 35.0, 'C02': 34.0, 'D01': 45.0, 'D02': 0, 'E01': 18.0 },
+    'E01': { 'DC': 12.0, 'A01': 5.0, 'A02': 3.0, 'A03': 7.0, 'B01': 16.0, 'B02': 14.0, 'B03': 18.0, 'B04': 14.0, 'C01': 22.0, 'C02': 20.0, 'D01': 35.0, 'D02': 18.0, 'E01': 0 }
+};
+
+// 深圳车辆配置
+const shenzhenVehicleConfig = {
+    type: '新能源冷藏车',
+    capacity: 25,
+    maxWeight: 1500,
+    normalSpeed: 35,
+    availableCount: 10,
+    colors: ['#3498db', '#2ecc71', '#9b59b6', '#e67e22', '#1abc9c', '#e74c3c', '#f39c12', '#16a085', '#8e44ad', '#d35400'],
+    fuelConsumption: 0,
+    electricConsumption: 0.25,
+    costPerKm: 0.6,
+    workStart: '03:00',
+    workEnd: '13:00',
+    maxWorkHours: 10
+};
+
+// 深圳速度配置
+const shenzhenSpeedConfig = {
+    normal: 35,
+    slow: 25,
+    congested: 15,
+    severe: 8
+};
+
+// 导出深圳数据
+window.ShenzhenData = {
+    depot: shenzhenDepot,
+    customers: shenzhenCustomers,
+    congestionZones: shenzhenCongestionZones,
+    restrictedZones: shenzhenRestrictedZones,
+    distanceMatrix: shenzhenDistanceMatrix,
+    vehicleConfig: shenzhenVehicleConfig,
+    speedConfig: shenzhenSpeedConfig,
+    mapConfig: {
+        center: [22.54, 114.06],
+        zoom: 11,
+        name: '深圳市'
+    }
+};

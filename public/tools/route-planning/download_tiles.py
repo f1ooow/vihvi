@@ -1,161 +1,196 @@
 #!/usr/bin/env python3
 """
-离线地图瓦片下载脚本 - 漳州区域（物流路线规划系统）
-下载漳州周边区域的 OpenStreetMap 瓦片用于离线使用
+全国地图瓦片下载脚本
+下载 OpenStreetMap 瓦片覆盖中国大陆区域
 """
 
 import os
 import math
-import time
 import urllib.request
+import time
+import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-# 配置
-TILES_DIR = os.path.join(os.path.dirname(__file__), 'tiles')
-TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+# 瓦片服务器（使用多个镜像轮换）
+TILE_SERVERS = [
+    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png",
+]
 
-# 漳州区域边界（经纬度）- 覆盖漳州市及周边
-ZHANGZHOU_BOUNDS = {
-    'min_lat': 24.3,
-    'max_lat': 24.7,
-    'min_lon': 117.4,
-    'max_lon': 118.0
+# 中国大陆边界框（稍微扩大一点）
+CHINA_BOUNDS = {
+    "min_lon": 73.0,
+    "max_lon": 136.0,
+    "min_lat": 17.0,
+    "max_lat": 54.0,
 }
 
-# 缩放级别范围（城市到街道级别）
-MIN_ZOOM = 10
-MAX_ZOOM = 15
+# 输出目录
+OUTPUT_DIR = os.path.dirname(os.path.abspath(__file__)) + "/tiles"
 
-# 请求头（OSM 要求 User-Agent）
+# 请求头（模拟浏览器）
 HEADERS = {
-    'User-Agent': 'ColdChainLogisticsSimulator/1.0 (Educational Purpose)'
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) TileDownloader/1.0",
+    "Accept": "image/png,image/*",
+    "Referer": "https://www.openstreetmap.org/",
 }
 
 
-def lat_lon_to_tile(lat, lon, zoom):
+def deg2num(lat_deg, lon_deg, zoom):
     """将经纬度转换为瓦片坐标"""
-    n = 2 ** zoom
-    x = int((lon + 180.0) / 360.0 * n)
-    lat_rad = math.radians(lat)
-    y = int((1.0 - math.log(math.tan(lat_rad) + 1.0 / math.cos(lat_rad)) / math.pi) / 2.0 * n)
+    lat_rad = math.radians(lat_deg)
+    n = 2.0 ** zoom
+    x = int((lon_deg + 180.0) / 360.0 * n)
+    y = int((1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n)
     return x, y
 
 
-def get_tile_range(bounds, zoom):
-    """获取指定区域在指定缩放级别下的瓦片范围"""
-    x_min, y_max = lat_lon_to_tile(bounds['min_lat'], bounds['min_lon'], zoom)
-    x_max, y_min = lat_lon_to_tile(bounds['max_lat'], bounds['max_lon'], zoom)
-    return {
-        'x_min': max(0, x_min),
-        'x_max': min(2**zoom - 1, x_max),
-        'y_min': max(0, y_min),
-        'y_max': min(2**zoom - 1, y_max)
-    }
+def get_tile_range(zoom, bounds):
+    """获取指定缩放级别的瓦片范围"""
+    min_x, max_y = deg2num(bounds["min_lat"], bounds["min_lon"], zoom)
+    max_x, min_y = deg2num(bounds["max_lat"], bounds["max_lon"], zoom)
+    return min_x, max_x, min_y, max_y
 
 
-def download_tile(z, x, y):
+def download_tile(z, x, y, server_idx=0):
     """下载单个瓦片"""
-    url = TILE_URL.format(z=z, x=x, y=y)
-    tile_path = os.path.join(TILES_DIR, str(z), str(x), f'{y}.png')
+    output_path = f"{OUTPUT_DIR}/{z}/{x}/{y}.png"
 
-    # 如果文件已存在，跳过
-    if os.path.exists(tile_path):
-        return f"跳过 {z}/{x}/{y} (已存在)"
+    # 如果文件已存在且大小合理，跳过
+    if os.path.exists(output_path) and os.path.getsize(output_path) > 100:
+        return "skip", z, x, y
 
     # 创建目录
-    os.makedirs(os.path.dirname(tile_path), exist_ok=True)
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+
+    # 轮换服务器
+    url = TILE_SERVERS[server_idx % len(TILE_SERVERS)].format(z=z, x=x, y=y)
 
     try:
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=30) as response:
-            with open(tile_path, 'wb') as f:
-                f.write(response.read())
-        return f"下载 {z}/{x}/{y}"
+            data = response.read()
+            with open(output_path, "wb") as f:
+                f.write(data)
+        return "ok", z, x, y
     except Exception as e:
-        return f"失败 {z}/{x}/{y}: {e}"
+        return "error", z, x, y, str(e)
 
 
-def count_tiles():
-    """统计需要下载的瓦片总数"""
+def estimate_tiles(zoom_range, bounds):
+    """估算瓦片数量"""
     total = 0
-    for zoom in range(MIN_ZOOM, MAX_ZOOM + 1):
-        tile_range = get_tile_range(ZHANGZHOU_BOUNDS, zoom)
-        count = (tile_range['x_max'] - tile_range['x_min'] + 1) * \
-                (tile_range['y_max'] - tile_range['y_min'] + 1)
-        print(f"  Zoom {zoom}: {count} 瓦片 "
-              f"(x: {tile_range['x_min']}-{tile_range['x_max']}, "
-              f"y: {tile_range['y_min']}-{tile_range['y_max']})")
+    for z in zoom_range:
+        min_x, max_x, min_y, max_y = get_tile_range(z, bounds)
+        count = (max_x - min_x + 1) * (max_y - min_y + 1)
         total += count
+        print(f"  Zoom {z}: {count:,} tiles (x: {min_x}-{max_x}, y: {min_y}-{max_y})")
     return total
+
+
+def download_zoom_level(z, bounds, max_workers=4):
+    """下载指定缩放级别的所有瓦片"""
+    min_x, max_x, min_y, max_y = get_tile_range(z, bounds)
+    total = (max_x - min_x + 1) * (max_y - min_y + 1)
+
+    print(f"\n[Zoom {z}] 下载 {total:,} 个瓦片...")
+
+    tasks = []
+    for x in range(min_x, max_x + 1):
+        for y in range(min_y, max_y + 1):
+            tasks.append((z, x, y))
+
+    downloaded = 0
+    skipped = 0
+    errors = 0
+
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = {executor.submit(download_tile, z, x, y, i): (z, x, y)
+                   for i, (z, x, y) in enumerate(tasks)}
+
+        for future in as_completed(futures):
+            result = future.result()
+            if result[0] == "ok":
+                downloaded += 1
+            elif result[0] == "skip":
+                skipped += 1
+            else:
+                errors += 1
+
+            done = downloaded + skipped + errors
+            if done % 100 == 0 or done == total:
+                pct = done / total * 100
+                print(f"  进度: {done:,}/{total:,} ({pct:.1f}%) - 下载:{downloaded} 跳过:{skipped} 错误:{errors}", end="\r")
+
+            # 限速：每100个瓦片暂停一下
+            if downloaded > 0 and downloaded % 100 == 0:
+                time.sleep(0.5)
+
+    print(f"\n  完成: 下载 {downloaded}, 跳过 {skipped}, 错误 {errors}")
+    return downloaded, skipped, errors
 
 
 def main():
     print("=" * 50)
-    print("漳州区域离线地图瓦片下载工具")
+    print("全国地图瓦片下载器")
     print("=" * 50)
-    print(f"\n目标目录: {TILES_DIR}")
-    print(f"区域: 漳州 (lat: {ZHANGZHOU_BOUNDS['min_lat']}-{ZHANGZHOU_BOUNDS['max_lat']}, "
-          f"lon: {ZHANGZHOU_BOUNDS['min_lon']}-{ZHANGZHOU_BOUNDS['max_lon']})")
-    print(f"缩放级别: {MIN_ZOOM}-{MAX_ZOOM}")
-    print("\n瓦片统计:")
 
-    total_tiles = count_tiles()
-    print(f"\n总计需下载: {total_tiles} 个瓦片")
-    print(f"预估大小: {total_tiles * 20 / 1024:.1f} MB (按每瓦片20KB估算)")
+    # 默认下载 zoom 3-10
+    zoom_start = 3
+    zoom_end = 10
+    auto_confirm = False
+
+    # 解析参数
+    args = sys.argv[1:]
+    if "-y" in args or "--yes" in args:
+        auto_confirm = True
+        args = [a for a in args if a not in ("-y", "--yes")]
+
+    if len(args) >= 2:
+        zoom_start = int(args[0])
+        zoom_end = int(args[1])
+
+    zoom_range = range(zoom_start, zoom_end + 1)
+
+    print(f"\n下载范围: Zoom {zoom_start}-{zoom_end}")
+    print(f"区域: 中国大陆 ({CHINA_BOUNDS['min_lon']}-{CHINA_BOUNDS['max_lon']}E, "
+          f"{CHINA_BOUNDS['min_lat']}-{CHINA_BOUNDS['max_lat']}N)")
+    print(f"\n瓦片数量估算:")
+
+    total_tiles = estimate_tiles(zoom_range, CHINA_BOUNDS)
+    print(f"\n总计: {total_tiles:,} 个瓦片")
+    print(f"预计大小: ~{total_tiles * 15 / 1024:.0f} MB (按平均 15KB/瓦片估算)")
+
+    if not auto_confirm:
+        confirm = input("\n确认开始下载? (y/n): ")
+        if confirm.lower() != "y":
+            print("已取消")
+            return
+    else:
+        print("\n自动确认模式，开始下载...")
 
     print("\n开始下载...")
-    print("注意: 为遵守 OSM 使用政策，下载速度有限制")
-    print("-" * 50)
+    start_time = time.time()
 
-    # 创建下载任务列表
-    tasks = []
-    for zoom in range(MIN_ZOOM, MAX_ZOOM + 1):
-        tile_range = get_tile_range(ZHANGZHOU_BOUNDS, zoom)
-        for x in range(tile_range['x_min'], tile_range['x_max'] + 1):
-            for y in range(tile_range['y_min'], tile_range['y_max'] + 1):
-                tasks.append((zoom, x, y))
+    total_downloaded = 0
+    total_skipped = 0
+    total_errors = 0
 
-    # 使用线程池下载（限制并发数以遵守 OSM 政策）
-    completed = 0
-    failed = 0
-    skipped = 0
+    for z in zoom_range:
+        d, s, e = download_zoom_level(z, CHINA_BOUNDS, max_workers=4)
+        total_downloaded += d
+        total_skipped += s
+        total_errors += e
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = {executor.submit(download_tile, z, x, y): (z, x, y) for z, x, y in tasks}
-
-        for future in as_completed(futures):
-            result = future.result()
-            completed += 1
-
-            if "失败" in result:
-                failed += 1
-            elif "跳过" in result:
-                skipped += 1
-
-            # 每100个瓦片显示进度
-            if completed % 100 == 0 or completed == len(tasks):
-                print(f"进度: {completed}/{len(tasks)} "
-                      f"({completed/len(tasks)*100:.1f}%) "
-                      f"- 跳过: {skipped}, 失败: {failed}")
-
-            # 添加延迟以遵守 OSM 使用政策
-            time.sleep(0.05)
-
-    print("-" * 50)
+    elapsed = time.time() - start_time
+    print(f"\n{'=' * 50}")
     print(f"下载完成!")
-    print(f"  成功: {completed - failed - skipped}")
-    print(f"  跳过: {skipped}")
-    print(f"  失败: {failed}")
-
-    # 计算实际大小
-    total_size = 0
-    for root, dirs, files in os.walk(TILES_DIR):
-        for file in files:
-            if file.endswith('.png'):
-                total_size += os.path.getsize(os.path.join(root, file))
-
-    print(f"\n实际磁盘占用: {total_size / 1024 / 1024:.1f} MB")
+    print(f"总计: 下载 {total_downloaded:,}, 跳过 {total_skipped:,}, 错误 {total_errors:,}")
+    print(f"耗时: {elapsed / 60:.1f} 分钟")
+    print(f"{'=' * 50}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

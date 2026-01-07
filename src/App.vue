@@ -99,7 +99,7 @@
               <el-menu-item-group title="采购执行">
                 <el-menu-item index="/supplier/demand">采购订单创建</el-menu-item>
                 <el-menu-item index="/supplier/contract">电子合同签约</el-menu-item>
-                <el-menu-item index="/supplier/tracking">协同沟通日志</el-menu-item>
+                <el-menu-item index="/supplier/tracking">跟踪订单履约进度</el-menu-item>
                 <el-menu-item index="/supplier/matching">三单匹配校验</el-menu-item>
               </el-menu-item-group>
               <el-menu-item-group title="供应商绩效管理">

@@ -522,7 +522,7 @@ const showDecision = () => { decisionDialogVisible.value = true }
 // 物资消耗与物流参数 - 数据表5
 const materialPage = ref(1)
 const materialData = ref([
-  { id: 'WL001', name: '纸箱', unit: '个', dailyConsume: 500, safetyStock: 200, warehouseCapacity: 3000, lineCapacity: 1000, leadTime: '3天' },
+  { id: 'WL001', name: '纸箱', unit: '个', dailyConsume: null, safetyStock: null, warehouseCapacity: null, lineCapacity: null, leadTime: '' },
   { id: 'WL002', name: '诏安富硒蛋', unit: '箱', dailyConsume: 380, safetyStock: 610, warehouseCapacity: 2400, lineCapacity: 870, leadTime: '2天' },
   { id: 'WL003', name: '东山虾皮', unit: '千克', dailyConsume: 50, safetyStock: 30, warehouseCapacity: 1350, lineCapacity: 980, leadTime: '5天' },
   { id: 'WL004', name: '头水紫菜', unit: '包', dailyConsume: 560, safetyStock: 270, warehouseCapacity: 6250, lineCapacity: 880, leadTime: '7天' },
@@ -568,15 +568,17 @@ const productionThresholdData = ref([
 
 const showThresholdDialog = (row) => {
   selectedMaterial.value = row
+  // 纸箱(WL001)是工作页练习题，不预填数据
+  const isWorksheetItem = row.id === 'WL001'
   // 根据物料数据初始化表格
   inventoryThresholdData.value = [
-    { indicator: '库存量', limitLabel: '下限(再订货点)', value: String(row.safetyStock), status: '低于下限', action: '触发采购申请' },
-    { indicator: '库存量', limitLabel: '上限(最大库存)', value: String(row.warehouseCapacity), status: '高于上限', action: '暂停生产' }
+    { indicator: '库存量', limitLabel: '下限(再订货点)', value: isWorksheetItem ? '' : String(row.safetyStock ?? ''), status: '低于下限', action: isWorksheetItem ? '' : '触发采购申请' },
+    { indicator: '库存量', limitLabel: '上限(最大库存)', value: isWorksheetItem ? '' : String(row.warehouseCapacity ?? ''), status: '高于上限', action: isWorksheetItem ? '' : '暂停生产' }
   ]
   productionThresholdData.value = [
-    { indicator: '进度偏差率', value: '<5%', status: 'normal', action: '继续执行' },
-    { indicator: '进度偏差率', value: '5%-10%', status: 'warning', action: '启动预警机制' },
-    { indicator: '进度偏差率', value: '>10%', status: 'critical', action: '紧急调整生产计划' }
+    { indicator: '进度偏差率', value: isWorksheetItem ? '' : '<5%', status: 'normal', action: isWorksheetItem ? '' : '继续执行' },
+    { indicator: '进度偏差率', value: isWorksheetItem ? '' : '5%-10%', status: 'warning', action: isWorksheetItem ? '' : '启动预警机制' },
+    { indicator: '进度偏差率', value: isWorksheetItem ? '' : '>10%', status: 'critical', action: isWorksheetItem ? '' : '紧急调整生产计划' }
   ]
   thresholdDialogVisible.value = true
 }

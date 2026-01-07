@@ -167,7 +167,7 @@ const routes = [
     path: '/supplier/tracking',
     name: 'SupplierTracking',
     component: OrderTracking,
-    meta: { title: '协同沟通日志' }
+    meta: { title: '跟踪订单履约进度' }
   },
   {
     path: '/supplier/matching',

@@ -41,7 +41,7 @@ class MapManager {
 
         const tileLayer = L.tileLayer(tilesPath, {
             attribution: '© 高德地图 (离线)',
-            maxZoom: 11,
+            maxZoom: 10,
             minZoom: 3,
             errorTileUrl: `data:image/svg+xml;charset=UTF-8,${missingTileSvg}`
         }).addTo(this.map);
@@ -153,7 +153,7 @@ class MapManager {
             // 调整地图视图以显示所有节点
             if (this.nodes.length > 0) {
                 const bounds = L.latLngBounds(this.nodes.map(n => [n.lat, n.lon]));
-                this.map.fitBounds(bounds, { padding: [50, 50] });
+                this.map.fitBounds(bounds, { padding: [50, 50], maxZoom: 9 });
             }
 
             this.updateStatus();

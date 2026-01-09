@@ -373,13 +373,13 @@ const formatDocId = (prefix, num) => `${prefix}${systemStore.systemYear}${String
 // ========== 常量数据 ==========
 const PRODUCT_CATALOG = [
   { id: 'P1', name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱' },
-  { id: 'P2', name: '有机芥蓝', code: 'YJJL-02', brand: '漳州有机园', model: '1kg/捆', unit: '捆' },
+  { id: 'P2', name: '有机芥蓝', code: 'YJJL-02', brand: '绿源有机园', model: '1kg/捆', unit: '捆' },
   { id: 'P3', name: '东山海产干货', code: 'DSHC-03', brand: '东山海品', model: '礼盒装', unit: '盒' },
   { id: 'P4', name: '云霄枇杷膏', code: 'YXPP-04', brand: '云霄古方', model: '250ml/瓶', unit: '瓶' },
-  { id: 'P5', name: '漳州水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐' }
+  { id: 'P5', name: '名品水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐' }
 ]
 
-const WAREHOUSES = ['漳州龙文分拨仓', '漳州台商中心仓', '集美集散中心', '思明前置仓']
+const WAREHOUSES = ['华南分拨中心', '华东配送中心', '华北集散中心', '华中前置仓']
 const DEPARTMENTS = ['物流部', '仓储部', '采购部', '销售部', '运营部', '质检部']
 const OUTBOUND_TYPES = ['销售换货出库', '采购退货出库', '报损出库', '借出出库', '借出直发出库', '盘亏出库', '库存冻结', '调拨出库', '其他']
 
@@ -817,8 +817,8 @@ const REGION_DATA = {
 
 // ========== 共享库存数据 ==========
 const stockData = reactive({
-  '漳州龙文分拨仓': { 'MYG-01': 8, 'YJJL-02': 500, 'DSHC-03': 85, 'YXPP-04': 400, 'ZZSXC-05': 300 },
-  '漳州台商中心仓': { 'MYG-01': 200, 'YJJL-02': 300, 'DSHC-03': 60, 'YXPP-04': 150, 'ZZSXC-05': 550 }
+  '华南分拨中心': { 'MYG-01': 8, 'YJJL-02': 500, 'DSHC-03': 85, 'YXPP-04': 400, 'ZZSXC-05': 300 },
+  '华东配送中心': { 'MYG-01': 200, 'YJJL-02': 300, 'DSHC-03': 60, 'YXPP-04': 150, 'ZZSXC-05': 550 }
 })
 
 const getStockCount = (wh, code) => stockData[wh]?.[code] || 0
@@ -835,10 +835,10 @@ const initialOutboundOrders = computed(() => [
   {
     id: formatDocId('CK', 1),
     type: '销售换货出库',
-    warehouse: '漳州龙文分拨仓',
-    prov: '福建省',
-    city: '厦门市',
-    dist: '思明区',
+    warehouse: '华南分拨中心',
+    prov: '广东省',
+    city: '广州市',
+    dist: '天河区',
     address: '软件园二期观日路18号',
     items: [
       { name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱', batch: `BT${systemStore.systemYear}0112`, qty: 50, pos: 'A-01-02' }
@@ -852,13 +852,13 @@ const initialOutboundOrders = computed(() => [
   {
     id: formatDocId('CK', 2),
     type: '调拨出库',
-    warehouse: '漳州龙文分拨仓',
-    prov: '福建省',
-    city: '漳州市',
-    dist: '龙海区',
-    address: '石码镇工业园区3号仓',
+    warehouse: '华南分拨中心',
+    prov: '上海市',
+    city: '上海市',
+    dist: '浦东新区',
+    address: '张江高科技园区3号仓',
     items: [
-      { name: '有机芥蓝', code: 'YJJL-02', brand: '漳州有机园', model: '1kg/捆', unit: '捆', batch: `BT${systemStore.systemYear}0115`, qty: 100, pos: 'B-02-01' }
+      { name: '有机芥蓝', code: 'YJJL-02', brand: '绿源有机园', model: '1kg/捆', unit: '捆', batch: `BT${systemStore.systemYear}0115`, qty: 100, pos: 'B-02-01' }
     ],
     totalQty: 100,
     status: '已完成',
@@ -869,11 +869,11 @@ const initialOutboundOrders = computed(() => [
   {
     id: formatDocId('CK', 3),
     type: '销售换货出库',
-    warehouse: '漳州台商中心仓',
-    prov: '福建省',
-    city: '泉州市',
-    dist: '丰泽区',
-    address: '浦西万达广场B座1楼',
+    warehouse: '华东配送中心',
+    prov: '北京市',
+    city: '北京市',
+    dist: '朝阳区',
+    address: '望京万达广场B座1楼',
     items: [
       { name: '东山海产干货', code: 'DSHC-03', brand: '东山海品', model: '礼盒装', unit: '盒', batch: `BT${systemStore.systemYear}0118`, qty: 30, pos: 'C-01-03' }
     ],
@@ -886,11 +886,11 @@ const initialOutboundOrders = computed(() => [
   {
     id: formatDocId('CK', 4),
     type: '采购退货出库',
-    warehouse: '漳州龙文分拨仓',
-    prov: '福建省',
-    city: '漳州市',
-    dist: '芗城区',
-    address: '南昌路88号永辉超市配送中心',
+    warehouse: '华南分拨中心',
+    prov: '浙江省',
+    city: '杭州市',
+    dist: '西湖区',
+    address: '西溪路88号永辉超市配送中心',
     items: [
       { name: '云霄枇杷膏', code: 'YXPP-04', brand: '云霄古方', model: '250ml/瓶', unit: '瓶', batch: `BT${systemStore.systemYear}0105`, qty: 20, pos: 'D-01-02' }
     ],

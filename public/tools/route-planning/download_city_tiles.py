@@ -11,25 +11,26 @@ import time
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-# 瓦片服务器
+# 瓦片服务器（使用 CartoDB 代替 OSM，避免被封锁）
 TILE_SERVERS = [
-    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+    "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+    "https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+    "https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
 ]
 
 # 10个城市配置 (中心点 lat, lon, 名称)
+# radius 已根据实际数据文件中客户点坐标范围调整
 CITIES = {
-    "zhangzhou": {"center": [24.51, 117.65], "name": "漳州", "radius": 0.25},
+    "zhangzhou": {"center": [24.45, 117.65], "name": "漳州", "radius": 0.45},
     "beijing": {"center": [39.9, 116.4], "name": "北京", "radius": 0.4},
-    "shanghai": {"center": [31.23, 121.47], "name": "上海", "radius": 0.35},
-    "guangzhou": {"center": [23.13, 113.26], "name": "广州", "radius": 0.3},
-    "shenzhen": {"center": [22.54, 114.06], "name": "深圳", "radius": 0.25},
-    "hangzhou": {"center": [30.25, 120.16], "name": "杭州", "radius": 0.3},
-    "chengdu": {"center": [30.66, 104.06], "name": "成都", "radius": 0.3},
+    "shanghai": {"center": [31.16, 121.54], "name": "上海", "radius": 0.45},
+    "guangzhou": {"center": [23.10, 113.33], "name": "广州", "radius": 0.45},
+    "shenzhen": {"center": [22.50, 114.10], "name": "深圳", "radius": 0.60},
+    "hangzhou": {"center": [30.22, 120.18], "name": "杭州", "radius": 0.40},
+    "chengdu": {"center": [30.66, 104.06], "name": "成都", "radius": 0.30},
     "wuhan": {"center": [30.59, 114.30], "name": "武汉", "radius": 0.35},
-    "xian": {"center": [34.27, 108.94], "name": "西安", "radius": 0.3},
+    "xian": {"center": [34.27, 108.94], "name": "西安", "radius": 0.35},
     "chongqing": {"center": [29.56, 106.55], "name": "重庆", "radius": 0.35},
 }
 
@@ -70,7 +71,8 @@ def get_tile_range(zoom, bounds):
 def download_tile(z, x, y, server_idx=0):
     output_path = f"{OUTPUT_DIR}/{z}/{x}/{y}.png"
 
-    if os.path.exists(output_path) and os.path.getsize(output_path) > 100:
+    # 检查是否已存在有效瓦片（大于1KB即认为有效，空白区域瓦片也可能很小）
+    if os.path.exists(output_path) and os.path.getsize(output_path) > 1000:
         return "skip", z, x, y
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
@@ -80,6 +82,12 @@ def download_tile(z, x, y, server_idx=0):
         req = urllib.request.Request(url, headers=HEADERS)
         with urllib.request.urlopen(req, timeout=30) as response:
             data = response.read()
+            # 只检查是否包含blocked关键词（错误图片特征）
+            if b"Blocked" in data or b"blocked" in data:
+                return "error", z, x, y, "检测到blocked内容"
+            # 检查是否是有效的PNG文件
+            if not data.startswith(b'\x89PNG'):
+                return "error", z, x, y, "非PNG文件"
             with open(output_path, "wb") as f:
                 f.write(data)
         return "ok", z, x, y

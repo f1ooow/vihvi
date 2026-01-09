@@ -158,7 +158,7 @@ def main() -> None:
     parser.add_argument("--zoom-max", type=int, default=15)
     parser.add_argument("--pad-ratio", type=float, default=0.2, help="按范围比例扩边界框")
     parser.add_argument("--min-pad-deg", type=float, default=0.03, help="最小扩边界框（度）")
-    parser.add_argument("--tiles-dir", default=os.path.join(os.path.dirname(__file__), "tiles"))
+    parser.add_argument("--tiles-dir", default=os.path.join(os.path.dirname(__file__), "map-tiles"))
     parser.add_argument("--sample-limit", type=int, default=3000, help="用于估算平均瓦片大小的采样数量上限")
     parser.add_argument("--check-existing", action="store_true", help="检查现有 tiles 目录缺失比例（会更慢）")
     parser.add_argument("--check-zoom-min", type=int, default=8)

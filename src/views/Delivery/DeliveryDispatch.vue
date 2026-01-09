@@ -391,9 +391,9 @@ const formatOrderId = (suffix) => `ORD-${String(systemStore.systemYear).slice(-2
 
 // 订单数据（使用 computed 实现动态年份响应）
 const initialOrders = computed(() => [
-  { id: formatOrderId('52109'), cargo: '蜜柚干 20箱', customer: '百乐超市', address: '漳州市龙文区步文路2号', time: '当日达', status: '待处理', anomalyReason: '' },
-  { id: formatOrderId('52110'), cargo: '有机芥蓝 15箱', customer: '永辉超市', address: '漳州市芗城区南昌路88号', time: '次日达', status: '待处理', anomalyReason: '' },
-  { id: formatOrderId('52111'), cargo: '东山海产 30箱', customer: '海鲜坊', address: '漳州市芗城区胜利西路56号', time: '当日达', status: '待处理', anomalyReason: '' }
+  { id: formatOrderId('52109'), cargo: '蜜柚干 20箱', customer: '百乐超市', address: '广州市天河区步文路2号', time: '当日达', status: '待处理', anomalyReason: '' },
+  { id: formatOrderId('52110'), cargo: '有机芥蓝 15箱', customer: '永辉超市', address: '上海市浦东新区南昌路88号', time: '次日达', status: '待处理', anomalyReason: '' },
+  { id: formatOrderId('52111'), cargo: '东山海产 30箱', customer: '海鲜坊', address: '北京市朝阳区胜利西路56号', time: '当日达', status: '待处理', anomalyReason: '' }
 ])
 
 // 用户新增的订单

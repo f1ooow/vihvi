@@ -11,12 +11,12 @@ import time
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-# 瓦片服务器（使用多个镜像轮换）
+# 瓦片服务器（使用 CartoDB 代替 OSM，避免被封锁）
 TILE_SERVERS = [
-    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+    "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+    "https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+    "https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
 ]
 
 # 中国大陆边界框（稍微扩大一点）

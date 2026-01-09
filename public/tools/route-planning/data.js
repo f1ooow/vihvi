@@ -10,7 +10,7 @@
 // 最后更新：根据辅助材料3精确校准距离矩阵
 
 // 配送中心数据
-const depot = {
+var depot = {
     id: 'DC',
     name: '绿鲜源物流中心',
     location: '龙文区蓝田工业园区',
@@ -19,7 +19,7 @@ const depot = {
 };
 
 // 客户点数据 - 坐标已优化适配Canvas显示
-const customers = [
+var customers = [
     {
         id: 'A01',
         name: '鲜美生活超市（新华店）',
@@ -343,7 +343,7 @@ const customers = [
 ];
 
 // 拥堵区域数据 - 坐标已优化适配Canvas显示，完整覆盖热力图规范
-const congestionZones = [
+var congestionZones = [
     {
         id: 'CZ01',
         name: '胜利东路拥堵区',
@@ -561,7 +561,7 @@ const congestionZones = [
 ];
 
 // 限行区域数据 - 坐标已优化
-const restrictedZones = [
+var restrictedZones = [
     {
         id: 'RZ01',
         name: '芗城区老城核心区',
@@ -580,7 +580,7 @@ const restrictedZones = [
 // 本矩阵包含配送中心(DC)与所有客户点之间，以及客户点相互之间的精确行驶距离
 // 矩阵特性：对称矩阵，对角线为0
 // 数据精度：已根据实际道路测算，精确到0.1公里
-const distanceMatrix = {
+var distanceMatrix = {
     'DC': { 'DC': 0, 'A01': 8.5, 'A02': 7.2, 'A03': 9.0, 'A04': 8.8, 'A05': 9.5, 'B01': 6.5, 'B02': 7.0, 'B03': 8.0, 'B04': 6.8, 'B05': 5.5, 'B06': 7.5, 'C01': 2.0, 'C02': 3.5, 'C03': 4.0, 'C04': 4.5, 'C05': 3.0, 'D01': 1.5, 'D02': 2.0, 'D03': 5.0, 'D04': 5.5 },
     'A01': { 'DC': 8.5, 'A01': 0, 'A02': 2.5, 'A03': 3.2, 'A04': 2.8, 'A05': 2.0, 'B01': 4.5, 'B02': 5.0, 'B03': 5.5, 'B04': 4.2, 'B05': 4.8, 'B06': 5.2, 'C01': 7.5, 'C02': 6.0, 'C03': 5.5, 'C04': 5.0, 'C05': 6.5, 'D01': 8.0, 'D02': 8.2, 'D03': 5.0, 'D04': 4.5 },
     'A02': { 'DC': 7.2, 'A01': 2.5, 'A02': 0, 'A03': 2.8, 'A04': 3.0, 'A05': 2.2, 'B01': 3.0, 'B02': 3.5, 'B03': 4.0, 'B04': 2.8, 'B05': 3.2, 'B06': 4.0, 'C01': 6.0, 'C02': 4.8, 'C03': 4.5, 'C04': 4.2, 'C05': 5.2, 'D01': 6.5, 'D02': 6.8, 'D03': 4.2, 'D04': 3.8 },
@@ -605,7 +605,7 @@ const distanceMatrix = {
 };
 
 // 车辆配置
-const vehicleConfig = {
+var vehicleConfig = {
     type: '冷藏面包车',
     capacity: 20,           // 单车最大配送件数
     maxWeight: 1000,        // 载重上限：1吨（1000kg）
@@ -623,7 +623,7 @@ const vehicleConfig = {
 };
 
 // 速度配置（基于25km/h平均车速）
-const speedConfig = {
+var speedConfig = {
     normal: 25,      // km/h - 正常速度
     slow: 18.75,     // 缓行 75% (25 * 0.75)
     congested: 12.5, // 拥堵 50% (25 * 0.5)

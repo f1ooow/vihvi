@@ -560,14 +560,14 @@ const formatOrderId = (num) => `ORD${String(systemStore.systemYear).slice(-2)}${
 
 // 订单原始数据
 const ordersRaw = [
-  { num: 1, name: '张大龙', phone: '13800001234', addr: '福建省厦门市思明区软件园二期', channel: 'APP' },
-  { num: 2, name: '张大龙', phone: '13800001234', addr: '福建省厦门市思明区软件园二期', channel: '小程序' },
-  { num: 3, name: '李美玲', phone: '13911223344', addr: '福建省漳州市龙文区步文镇', channel: '网页' },
-  { num: 4, name: '王志伟', phone: '13766778899', addr: '福建省泉州市丰泽区浦西万达', channel: 'APP' },
-  { num: 5, name: '赵敏', phone: '15044556677', addr: '福建省福州市鼓楼区五一广场', channel: '小程序' },
-  { num: 6, name: '孙悟空', phone: '18899887766', addr: '福建省莆田市涵江区高新区', channel: '网页' },
-  { num: 7, name: '陈平安', phone: '13344556677', addr: '福建省宁德市蕉城区万达广场', channel: 'APP' },
-  { num: 8, name: '周芷若', phone: '13111222333', addr: '福建省南平市延平区商业街', channel: '小程序' }
+  { num: 1, name: '张大龙', phone: '13800001234', addr: '广东省广州市天河区软件园二期', channel: 'APP' },
+  { num: 2, name: '张大龙', phone: '13800001234', addr: '广东省广州市天河区软件园二期', channel: '小程序' },
+  { num: 3, name: '李美玲', phone: '13911223344', addr: '上海市浦东新区张江镇', channel: '网页' },
+  { num: 4, name: '王志伟', phone: '13766778899', addr: '北京市朝阳区望京万达', channel: 'APP' },
+  { num: 5, name: '赵晓敏', phone: '15044556677', addr: '浙江省杭州市西湖区五一广场', channel: '小程序' },
+  { num: 6, name: '孙建国', phone: '18899887766', addr: '江苏省南京市江宁区高新区', channel: '网页' },
+  { num: 7, name: '陈文华', phone: '13344556677', addr: '四川省成都市武侯区万达广场', channel: 'APP' },
+  { num: 8, name: '周雪梅', phone: '13111222333', addr: '湖北省武汉市洪山区商业街', channel: '小程序' }
 ]
 
 // 订单数据（使用 ref 存储可变状态，支持状态修改）
@@ -589,9 +589,9 @@ watch(() => systemStore.systemYear, () => {
 
 // 仓库数据
 const warehouses = ref([
-  { name: '漳州龙文分拨仓', stock: 1240 },
-  { name: '漳州台商中心仓', stock: 450 },
-  { name: '厦门湖里配送仓', stock: 320 }
+  { name: '华南分拨中心', stock: 1240 },
+  { name: '华东配送中心', stock: 450 },
+  { name: '华北集散中心', stock: 320 }
 ])
 
 // 订单商品明细
@@ -626,7 +626,7 @@ const childOrders = ref([])
 const selectedMergeId = ref(null)
 
 // 库存分配
-const selectedWarehouse = ref('漳州龙文分拨仓')
+const selectedWarehouse = ref('华南分拨中心')
 
 // 异常处理
 const showExceptionDialog = ref(false)
@@ -697,7 +697,7 @@ const openProcess = (order) => {
   currentStep.value = 1
   operationMode.value = 'none'
   childOrders.value = []
-  selectedWarehouse.value = '漳州龙文分拨仓'
+  selectedWarehouse.value = '华南分拨中心'
   auditItems.value.forEach(item => item.result = null)
   auditItems.value[0].desc = order.addr
   showProcessDrawer.value = true

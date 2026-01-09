@@ -498,13 +498,13 @@ const generatedOrderNo = computed(() => {
 
 // 产品选项
 const productOptions = [
-  { code: 'Ct95221', name: '漳州风味·农家优选礼盒', unit: '盒' },
+  { code: 'Ct95221', name: '经典风味·农家优选礼盒', unit: '盒' },
   { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', unit: '件' },
   { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', unit: '箱' },
   { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', unit: '套' },
   { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', unit: '盒' },
   { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', unit: '套' },
-  { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', unit: '盒' },
+  { code: 'Ct95227', name: '蜜香红柚·红红火火礼盒', unit: '盒' },
   { code: 'Ct95228', name: '半成品净菜组合', unit: '箱' },
   { code: 'Ct95229', name: '农家粗粮杂粮大礼包', unit: '套' },
   { code: 'Ct95230', name: '野生干货菌菇礼包', unit: '盒' }

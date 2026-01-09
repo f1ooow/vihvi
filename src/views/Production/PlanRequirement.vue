@@ -336,13 +336,13 @@ const generatedProductNo = computed(() => {
 
 // 产品选项（10种产品）
 const productOptions = [
-  { code: 'Ct95221', name: '漳州风味·农家优选礼盒', attr: '礼盒装', spec: '标准装', unit: '盒' },
+  { code: 'Ct95221', name: '经典风味·农家优选礼盒', attr: '礼盒装', spec: '标准装', unit: '盒' },
   { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', attr: '分享装', spec: '2kg/件', unit: '件' },
   { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', attr: '进口', spec: 'JJ级/2斤', unit: '箱' },
   { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', attr: '组合装', spec: '标准套装', unit: '套' },
   { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', attr: '礼盒装', spec: '大礼包', unit: '盒' },
   { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', attr: '有机', spec: '8种蔬菜', unit: '套' },
-  { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', attr: '礼盒装', spec: '4个/盒', unit: '盒' },
+  { code: 'Ct95227', name: '蜜香红柚·红红火火礼盒', attr: '礼盒装', spec: '4个/盒', unit: '盒' },
   { code: 'Ct95228', name: '半成品净菜组合', attr: '净菜', spec: '组合装', unit: '箱' },
   { code: 'Ct95229', name: '农家粗粮杂粮大礼包', attr: '礼盒装', spec: '大礼包', unit: '套' },
   { code: 'Ct95230', name: '野生干货菌菇礼包', attr: '干货', spec: '礼盒装', unit: '盒' }
@@ -381,13 +381,13 @@ const activeTab = ref('forecast')
 const forecastSearch = ref({ code: '', name: '' })
 
 const forecastData = [
-  { code: 'Ct95221', name: '漳州风味·农家优选礼盒', unit: '盒', t1: 1850, t2: 2135, t3: 2500, t4: 2625, t5: 1888 },
+  { code: 'Ct95221', name: '经典风味·农家优选礼盒', unit: '盒', t1: 1850, t2: 2135, t3: 2500, t4: 2625, t5: 1888 },
   { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', unit: '件', t1: 1256, t2: 1525, t3: 1875, t4: 2353, t5: 1920 },
   { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', unit: '箱', t1: 510, t2: 708, t3: 912, t4: 905, t5: 1140 },
   { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', unit: '套', t1: 1920, t2: 1850, t3: 1672, t4: 1515, t5: 1623 },
   { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', unit: '盒', t1: 2125, t2: 2434, t3: 2155, t4: 2063, t5: 2224 },
   { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', unit: '套', t1: 705, t2: 1125, t3: 952, t4: 1050, t5: 1125 },
-  { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', unit: '盒', t1: 850, t2: 1155, t3: 1210, t4: 1250, t5: 950 },
+  { code: 'Ct95227', name: '蜜香红柚·红红火火礼盒', unit: '盒', t1: 850, t2: 1155, t3: 1210, t4: 1250, t5: 950 },
   { code: 'Ct95228', name: '半成品净菜组合', unit: '箱', t1: 3262, t2: 3325, t3: 2922, t4: 2500, t5: 1955 },
   { code: 'Ct95229', name: '农家粗粮杂粮大礼包', unit: '套', t1: 1288, t2: 1344, t3: 1524, t4: 1620, t5: 1700 },
   { code: 'Ct95230', name: '野生干货菌菇礼包', unit: '盒', t1: 82, t2: 152, t3: 200, t4: 150, t5: 140 }
@@ -409,41 +409,41 @@ const distributionSearch = ref({ code: '', destination: '', coldChain: '' })
 const distributionPage = ref(1)
 
 const distributionData = [
-  { code: 'Ct95221', name: '漳州风味·农家优选礼盒', destination: '福州中心仓', weight: '50%', stock: '200 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95221', name: '漳州风味·农家优选礼盒', destination: '厦门分仓', weight: '30%', stock: '100 盒', time: '1.0 天', cold: '否' },
-  { code: 'Ct95221', name: '漳州风味·农家优选礼盒', destination: '泉州分仓', weight: '20%', stock: '50 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', destination: '福州中心仓', weight: '35%', stock: '400 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', destination: '厦门分仓', weight: '25%', stock: '280 盒', time: '1.0 天', cold: '否' },
-  { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', destination: '泉州分仓', weight: '20%', stock: '200 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', destination: '漳州分仓', weight: '20%', stock: '180 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', destination: '福州中心仓', weight: '45%', stock: '120 盒', time: '0.5 天', cold: '是' },
-  { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', destination: '厦门分仓', weight: '35%', stock: '80 盒', time: '1.0 天', cold: '是' },
-  { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', destination: '泉州分仓', weight: '20%', stock: '50 盒', time: '0.5 天', cold: '是' },
-  { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', destination: '福州中心仓', weight: '30%', stock: '150 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', destination: '龙岩分仓', weight: '30%', stock: '120 盒', time: '1.5 天', cold: '否' },
-  { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', destination: '厦门分仓', weight: '20%', stock: '80 盒', time: '1.0 天', cold: '否' },
-  { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', destination: '三明分仓', weight: '20%', stock: '60 盒', time: '1.5 天', cold: '否' },
-  { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', destination: '福州中心仓', weight: '40%', stock: '100 盒', time: '0.5 天', cold: '是' },
-  { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', destination: '厦门分仓', weight: '30%', stock: '80 盒', time: '1.0 天', cold: '是' },
-  { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', destination: '泉州分仓', weight: '30%', stock: '60 盒', time: '0.5 天', cold: '是' },
-  { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', destination: '厦门分仓', weight: '40%', stock: '80 盒', time: '1.0 天', cold: '是' },
-  { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', destination: '福州中心仓', weight: '30%', stock: '60 盒', time: '0.5 天', cold: '是' },
-  { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', destination: '泉州分仓', weight: '15%', stock: '30 盒', time: '0.5 天', cold: '是' },
-  { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', destination: '莆田分仓', weight: '15%', stock: '30 盒', time: '0.8 天', cold: '是' },
-  { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', destination: '漳州分仓', weight: '40%', stock: '300 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', destination: '厦门分仓', weight: '30%', stock: '200 盒', time: '0.8 天', cold: '否' },
-  { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', destination: '福州中心仓', weight: '30%', stock: '150 盒', time: '1.0 天', cold: '否' },
-  { code: 'Ct95228', name: '半成品净菜组合', destination: '福州中心仓', weight: '50%', stock: '50 盒', time: '0.5 天', cold: '是' },
-  { code: 'Ct95228', name: '半成品净菜组合', destination: '厦门分仓', weight: '25%', stock: '30 盒', time: '1.0 天', cold: '是' },
-  { code: 'Ct95228', name: '半成品净菜组合', destination: '泉州分仓', weight: '25%', stock: '20 盒', time: '0.5 天', cold: '是' },
-  { code: 'Ct95229', name: '农家粗粮杂粮大礼包', destination: '龙岩分仓', weight: '30%', stock: '200 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95229', name: '农家粗粮杂粮大礼包', destination: '福州中心仓', weight: '30%', stock: '150 盒', time: '1.5 天', cold: '否' },
-  { code: 'Ct95229', name: '农家粗粮杂粮大礼包', destination: '厦门分仓', weight: '20%', stock: '100 盒', time: '1.0 天', cold: '否' },
-  { code: 'Ct95229', name: '农家粗粮杂粮大礼包', destination: '南平分仓', weight: '20%', stock: '80 盒', time: '2.0 天', cold: '否' },
-  { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '福州中心仓', weight: '40%', stock: '180 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '厦门分仓', weight: '20%', stock: '100 盒', time: '1.0 天', cold: '否' },
-  { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '泉州分仓', weight: '20%', stock: '80 盒', time: '0.5 天', cold: '否' },
-  { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '宁德分仓', weight: '20%', stock: '60 盒', time: '1.0 天', cold: '否' }
+  { code: 'Ct95221', name: '经典风味·农家优选礼盒', destination: '广州中心仓', weight: '50%', stock: '200 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95221', name: '经典风味·农家优选礼盒', destination: '深圳分仓', weight: '30%', stock: '100 盒', time: '1.0 天', cold: '否' },
+  { code: 'Ct95221', name: '经典风味·农家优选礼盒', destination: '上海分仓', weight: '20%', stock: '50 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', destination: '广州中心仓', weight: '35%', stock: '400 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', destination: '深圳分仓', weight: '25%', stock: '280 盒', time: '1.0 天', cold: '否' },
+  { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', destination: '上海分仓', weight: '20%', stock: '200 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', destination: '北京分仓', weight: '20%', stock: '180 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', destination: '广州中心仓', weight: '45%', stock: '120 盒', time: '0.5 天', cold: '是' },
+  { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', destination: '深圳分仓', weight: '35%', stock: '80 盒', time: '1.0 天', cold: '是' },
+  { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', destination: '上海分仓', weight: '20%', stock: '50 盒', time: '0.5 天', cold: '是' },
+  { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', destination: '广州中心仓', weight: '30%', stock: '150 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', destination: '杭州分仓', weight: '30%', stock: '120 盒', time: '1.5 天', cold: '否' },
+  { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', destination: '深圳分仓', weight: '20%', stock: '80 盒', time: '1.0 天', cold: '否' },
+  { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', destination: '成都分仓', weight: '20%', stock: '60 盒', time: '1.5 天', cold: '否' },
+  { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', destination: '广州中心仓', weight: '40%', stock: '100 盒', time: '0.5 天', cold: '是' },
+  { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', destination: '深圳分仓', weight: '30%', stock: '80 盒', time: '1.0 天', cold: '是' },
+  { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', destination: '上海分仓', weight: '30%', stock: '60 盒', time: '0.5 天', cold: '是' },
+  { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', destination: '深圳分仓', weight: '40%', stock: '80 盒', time: '1.0 天', cold: '是' },
+  { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', destination: '广州中心仓', weight: '30%', stock: '60 盒', time: '0.5 天', cold: '是' },
+  { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', destination: '上海分仓', weight: '15%', stock: '30 盒', time: '0.5 天', cold: '是' },
+  { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', destination: '武汉分仓', weight: '15%', stock: '30 盒', time: '0.8 天', cold: '是' },
+  { code: 'Ct95227', name: '蜜香红柚·红红火火礼盒', destination: '北京分仓', weight: '40%', stock: '300 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95227', name: '蜜香红柚·红红火火礼盒', destination: '深圳分仓', weight: '30%', stock: '200 盒', time: '0.8 天', cold: '否' },
+  { code: 'Ct95227', name: '蜜香红柚·红红火火礼盒', destination: '广州中心仓', weight: '30%', stock: '150 盒', time: '1.0 天', cold: '否' },
+  { code: 'Ct95228', name: '半成品净菜组合', destination: '广州中心仓', weight: '50%', stock: '50 盒', time: '0.5 天', cold: '是' },
+  { code: 'Ct95228', name: '半成品净菜组合', destination: '深圳分仓', weight: '25%', stock: '30 盒', time: '1.0 天', cold: '是' },
+  { code: 'Ct95228', name: '半成品净菜组合', destination: '上海分仓', weight: '25%', stock: '20 盒', time: '0.5 天', cold: '是' },
+  { code: 'Ct95229', name: '农家粗粮杂粮大礼包', destination: '杭州分仓', weight: '30%', stock: '200 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95229', name: '农家粗粮杂粮大礼包', destination: '广州中心仓', weight: '30%', stock: '150 盒', time: '1.5 天', cold: '否' },
+  { code: 'Ct95229', name: '农家粗粮杂粮大礼包', destination: '深圳分仓', weight: '20%', stock: '100 盒', time: '1.0 天', cold: '否' },
+  { code: 'Ct95229', name: '农家粗粮杂粮大礼包', destination: '西安分仓', weight: '20%', stock: '80 盒', time: '2.0 天', cold: '否' },
+  { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '广州中心仓', weight: '40%', stock: '180 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '深圳分仓', weight: '20%', stock: '100 盒', time: '1.0 天', cold: '否' },
+  { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '上海分仓', weight: '20%', stock: '80 盒', time: '0.5 天', cold: '否' },
+  { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '南京分仓', weight: '20%', stock: '60 盒', time: '1.0 天', cold: '否' }
 ]
 
 const filteredDistributionData = computed(() => {
@@ -471,25 +471,25 @@ const selectedTime = ref('T7')
 
 const demandDataByTime = {
   'T1': [
-    { code: 'Ct95221', name: '漳州风味·农家优选礼盒', demand: 1850, unit: '盒', capacity: '2000套/天', speed: '250套/小时' },
+    { code: 'Ct95221', name: '经典风味·农家优选礼盒', demand: 1850, unit: '盒', capacity: '2000套/天', speed: '250套/小时' },
     { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', demand: 1256, unit: '件', capacity: '3000件/天', speed: '375件/小时' },
     { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', demand: 510, unit: '箱', capacity: '1600箱/天', speed: '200箱/小时' },
     { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', demand: 1920, unit: '套', capacity: '3640套/天', speed: '455套/小时' },
     { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', demand: 2125, unit: '盒', capacity: '3504盒/天', speed: '438盒/小时' },
     { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', demand: 705, unit: '套', capacity: '1600套/天', speed: '200套/小时' },
-    { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', demand: 850, unit: '盒', capacity: '960盒/天', speed: '120盒/小时' },
+    { code: 'Ct95227', name: '蜜香红柚·红红火火礼盒', demand: 850, unit: '盒', capacity: '960盒/天', speed: '120盒/小时' },
     { code: 'Ct95228', name: '半成品净菜组合', demand: 3262, unit: '箱', capacity: '2400箱/天', speed: '300箱/小时' },
     { code: 'Ct95229', name: '农家粗粮杂粮大礼包', demand: 1288, unit: '套', capacity: '1200套/天', speed: '150套/小时' },
     { code: 'Ct95230', name: '野生干货菌菇礼包', demand: 82, unit: '盒', capacity: '800盒/天', speed: '100盒/小时' }
   ],
   'T7': [
-    { code: 'Ct95221', name: '漳州风味·农家优选礼盒', demand: 2500, unit: '盒', capacity: '2000套/天', speed: '250套/小时' },
+    { code: 'Ct95221', name: '经典风味·农家优选礼盒', demand: 2500, unit: '盒', capacity: '2000套/天', speed: '250套/小时' },
     { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', demand: 1875, unit: '件', capacity: '3000件/天', speed: '375件/小时' },
     { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', demand: 912, unit: '箱', capacity: '1600箱/天', speed: '200箱/小时' },
     { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合', demand: 1672, unit: '套', capacity: '3640套/天', speed: '455套/小时' },
     { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包', demand: 2155, unit: '盒', capacity: '3504盒/天', speed: '438盒/小时' },
     { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)', demand: 952, unit: '套', capacity: '1600套/天', speed: '200套/小时' },
-    { code: 'Ct95227', name: '闽南红柚·红红火火礼盒', demand: 1210, unit: '盒', capacity: '960盒/天', speed: '120盒/小时' },
+    { code: 'Ct95227', name: '蜜香红柚·红红火火礼盒', demand: 1210, unit: '盒', capacity: '960盒/天', speed: '120盒/小时' },
     { code: 'Ct95228', name: '半成品净菜组合', demand: 2922, unit: '箱', capacity: '2400箱/天', speed: '300箱/小时' },
     { code: 'Ct95229', name: '农家粗粮杂粮大礼包', demand: 1524, unit: '套', capacity: '1200套/天', speed: '150套/小时' },
     { code: 'Ct95230', name: '野生干货菌菇礼包', demand: 200, unit: '盒', capacity: '800盒/天', speed: '100盒/小时' }
@@ -572,7 +572,7 @@ const bomDataMap = {
   ],
   'Ct95227': [
     { no: 1, name: '定制礼盒(包材)', spec: '1个', usage: '1个', price: '2.5元/个', capacity: '2000个' },
-    { no: 2, name: '闽南红柚', spec: '1.5kg/个', usage: '4个', price: '15元/个', capacity: '8000个' },
+    { no: 2, name: '蜜香红柚', spec: '1.5kg/个', usage: '4个', price: '15元/个', capacity: '8000个' },
     { no: 3, name: '防震网套', spec: '1个', usage: '4个', price: '0.5元/个', capacity: '15000个' }
   ],
   'Ct95228': [
@@ -658,7 +658,7 @@ const inventoryDataMap = {
   ],
   'Ct95227': [
     { no: 1, name: '定制礼盒', current: '350个', inTransit: '250个', safety: '120个', leadTime: '3天' },
-    { no: 2, name: '闽南红柚', current: '1500个', inTransit: '1200个', safety: '600个', leadTime: '2天' },
+    { no: 2, name: '蜜香红柚', current: '1500个', inTransit: '1200个', safety: '600个', leadTime: '2天' },
     { no: 3, name: '防震网套', current: '2500个', inTransit: '2000个', safety: '1000个', leadTime: '2天' },
     { no: 4, name: '红红火火礼盒(成品)', current: '0盒', inTransit: '0盒', safety: '0盒', leadTime: '1天(组装周期)' }
   ],

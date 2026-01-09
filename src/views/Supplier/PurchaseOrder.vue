@@ -212,13 +212,13 @@
               <div class="doc-info">
                 <strong>名称：</strong> {{ currentOrder?.supplierName }}<br>
                 <strong>联系人：</strong> {{ currentOrder?.contact || '李经理' }} ({{ currentOrder?.phone || '13905961234' }})<br>
-                <strong>地址：</strong> {{ currentOrder?.address || '福建省漳州市漳浦县长桥镇' }}
+                <strong>地址：</strong> {{ currentOrder?.address || '广东省广州市天河区农业园' }}
               </div>
             </div>
             <div class="doc-block">
               <h4>Ship To (送货地址)</h4>
               <div class="doc-info">
-                仓库：绿鲜源厦门1号冷链仓<br>
+                仓库：绿鲜源1号冷链仓<br>
                 收货人：仓储部-王强<br>
                 电话：0592-7654321
               </div>
@@ -337,7 +337,7 @@ function buildOrderList() {
       deliveryTerm: 'DDP 我方仓库',
       contact: '陈经理',
       phone: '13905968888',
-      address: '福建省厦门市集美区杏林工业园'
+      address: '辽宁省大连市金州区工业园'
     }
   ]
 }
@@ -470,7 +470,7 @@ function submitOrder() {
     items: validItems.map(i => ({ ...i })),
     contact: supplier?.contact || '李经理',
     phone: supplier?.phone || '13905961234',
-    address: supplier?.address || '福建省漳州市',
+    address: supplier?.address || '全国',
     isNew: true
   }
 
@@ -532,11 +532,11 @@ function printOrder() {
 
 // 默认供应商数据
 const defaultSuppliers = [
-  { id: 1, name: '阳光生态农场', contact: '李场长', phone: '13905961234', address: '福建省漳州市漳浦县长桥镇' },
-  { id: 2, name: '优质农产品合作社', contact: '张经理', phone: '13905962345', address: '福建省泉州市安溪县' },
-  { id: 3, name: '绿野家庭农场', contact: '王经理', phone: '13905963456', address: '福建省龙岩市上杭县' },
-  { id: 4, name: '丰收农业发展有限公司', contact: '刘经理', phone: '13905964567', address: '福建省南平市建阳区' },
-  { id: 5, name: '厦门宏发包装厂', contact: '陈经理', phone: '13905968888', address: '福建省厦门市集美区杏林工业园' }
+  { id: 1, name: '阳光生态农场', contact: '李场长', phone: '13905961234', address: '广东省广州市天河区农业园' },
+  { id: 2, name: '优质农产品合作社', contact: '张经理', phone: '13905962345', address: '广东省深圳市宝安区' },
+  { id: 3, name: '绿野家庭农场', contact: '王经理', phone: '13905963456', address: '上海市浦东新区惠南镇' },
+  { id: 4, name: '丰收农业发展有限公司', contact: '刘经理', phone: '13905964567', address: '北京市顺义区杨镇' },
+  { id: 5, name: '厦门宏发包装厂', contact: '陈经理', phone: '13905968888', address: '辽宁省大连市金州区工业园' }
 ]
 
 // 加载已核准供应商
@@ -551,7 +551,7 @@ async function loadApprovedSuppliers() {
         name: s.name,
         contact: s.legal_rep || '负责人',
         phone: s.contact_phone || '13900000000',
-        address: s.address || s.region || '福建省漳州市'
+        address: s.address || s.region || '全国'
       }))
     } else {
       // API返回空数据，使用默认数据

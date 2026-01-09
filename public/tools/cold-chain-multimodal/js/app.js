@@ -14,6 +14,9 @@ document.addEventListener('DOMContentLoaded', function() {
     // 初始化快速定位下拉框
     initQuickLocateSelect();
 
+    // 默认定位到广州
+    switchToRegion('guangzhou');
+
     // 初始化汇总信息
     updateSummary();
 
@@ -1104,16 +1107,16 @@ function showSuccessToast(message, duration = 3000) {
 
 const MAP_REGIONS = {
     nationwide: { center: [27, 112], zoom: 7, name: '全国' },
-    zhangzhou: { center: [24.51, 117.65], zoom: 8, name: '福建漳州' },
+    guangzhou: { center: [23.13, 113.26], zoom: 8, name: '广州' },
     beijing: { center: [39.9, 116.4], zoom: 8, name: '北京' },
     shanghai: { center: [31.23, 121.47], zoom: 8, name: '上海' },
-    guangzhou: { center: [23.13, 113.26], zoom: 8, name: '广州' },
     shenzhen: { center: [22.54, 114.06], zoom: 8, name: '深圳' },
     hangzhou: { center: [30.25, 120.16], zoom: 8, name: '杭州' },
     chengdu: { center: [30.66, 104.06], zoom: 8, name: '成都' },
     wuhan: { center: [30.59, 114.30], zoom: 8, name: '武汉' },
     xian: { center: [34.27, 108.94], zoom: 8, name: '西安' },
-    chongqing: { center: [29.56, 106.55], zoom: 8, name: '重庆' }
+    chongqing: { center: [29.56, 106.55], zoom: 8, name: '重庆' },
+    zhangzhou: { center: [24.51, 117.65], zoom: 8, name: '漳州' }
 };
 
 function initQuickLocateSelect() {
@@ -1129,16 +1132,16 @@ function initQuickLocateSelect() {
 
     const orderedKeys = [
         'nationwide',
-        'zhangzhou',
+        'guangzhou',
         'beijing',
         'shanghai',
-        'guangzhou',
         'shenzhen',
         'hangzhou',
         'chengdu',
         'wuhan',
         'xian',
-        'chongqing'
+        'chongqing',
+        'zhangzhou'
     ];
 
     orderedKeys.forEach((key) => {
@@ -1150,7 +1153,7 @@ function initQuickLocateSelect() {
         select.appendChild(option);
     });
 
-    select.value = 'nationwide';
+    select.value = 'guangzhou';
 }
 
 function switchToRegion(regionKey) {

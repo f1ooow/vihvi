@@ -249,7 +249,7 @@ const initialEvents = computed(() => [
     type: 'alert',
     icon: 'alert',
     source: '气象预警中心',
-    content: '<strong>暴雨红色预警：</strong>未来24小时供应地（漳州及周边地区）将持续强降雨，局部特大暴雨，道路积水风险高，预计影响物流运输时效 12-24 小时。'
+    content: '<strong>暴雨红色预警：</strong>未来24小时供应地区将持续强降雨，局部特大暴雨，道路积水风险高，预计影响物流运输时效 12-24 小时。'
   },
   {
     time: '15:05',

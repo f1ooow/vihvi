@@ -340,20 +340,20 @@ const formatDocId = (prefix, num) => `${prefix}${systemStore.systemYear}${String
 // ========== 常量数据 ==========
 const PRODUCT_CATALOG = [
   { id: 'P1', name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱' },
-  { id: 'P2', name: '有机芥蓝', code: 'YJJL-02', brand: '漳州有机园', model: '1kg/捆', unit: '捆' },
+  { id: 'P2', name: '有机芥蓝', code: 'YJJL-02', brand: '绿源有机园', model: '1kg/捆', unit: '捆' },
   { id: 'P3', name: '东山海产干货', code: 'DSHC-03', brand: '东山海品', model: '礼盒装', unit: '盒' },
   { id: 'P4', name: '云霄枇杷膏', code: 'YXPP-04', brand: '云霄古方', model: '250ml/瓶', unit: '瓶' },
-  { id: 'P5', name: '漳州水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐' }
+  { id: 'P5', name: '名品水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐' }
 ]
 
-const WAREHOUSES = ['漳州龙文分拨仓', '漳州台商中心仓', '集美集散中心', '思明前置仓']
+const WAREHOUSES = ['华南分拨中心', '华东配送中心', '华北集散中心', '华中前置仓']
 const DEPARTMENTS = ['物流部', '仓储部', '采购部', '销售部', '运营部', '质检部']
 const INBOUND_TYPES = ['采购入库', '销售退货入库', '销售换货入库', '报溢入库', '借入入库', '期初入库', '盘盈入库', '调拨入库', '其他']
 
 // ========== 共享库存数据（用于跨模块同步） ==========
 const stockData = reactive({
-  '漳州龙文分拨仓': { 'MYG-01': 8, 'YJJL-02': 500, 'DSHC-03': 85, 'YXPP-04': 400, 'ZZSXC-05': 300 },
-  '漳州台商中心仓': { 'MYG-01': 200, 'YJJL-02': 300, 'DSHC-03': 60, 'YXPP-04': 150, 'ZZSXC-05': 550 }
+  '华南分拨中心': { 'MYG-01': 8, 'YJJL-02': 500, 'DSHC-03': 85, 'YXPP-04': 400, 'ZZSXC-05': 300 },
+  '华东配送中心': { 'MYG-01': 200, 'YJJL-02': 300, 'DSHC-03': 60, 'YXPP-04': 150, 'ZZSXC-05': 550 }
 })
 
 const getStockCount = (wh, code) => stockData[wh]?.[code] || 0
@@ -371,7 +371,7 @@ const initialInboundOrders = computed(() => [
     id: formatDocId('RK', 1),
     purchaseOrderId: formatDocId('CG', 101),
     supplierName: '平和农产合作社',
-    warehouse: '漳州龙文分拨仓',
+    warehouse: '华南分拨中心',
     type: '采购入库',
     items: [
       { name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱', batch: `BT${systemStore.systemYear}0115`, qty: 200, pos: 'A-01-02' }
@@ -385,11 +385,11 @@ const initialInboundOrders = computed(() => [
   {
     id: formatDocId('RK', 2),
     purchaseOrderId: formatDocId('CG', 102),
-    supplierName: '漳州有机园',
-    warehouse: '漳州龙文分拨仓',
+    supplierName: '绿源有机园',
+    warehouse: '华南分拨中心',
     type: '采购入库',
     items: [
-      { name: '有机芥蓝', code: 'YJJL-02', brand: '漳州有机园', model: '1kg/捆', unit: '捆', batch: `BT${systemStore.systemYear}0118`, qty: 500, pos: 'B-02-01' }
+      { name: '有机芥蓝', code: 'YJJL-02', brand: '绿源有机园', model: '1kg/捆', unit: '捆', batch: `BT${systemStore.systemYear}0118`, qty: 500, pos: 'B-02-01' }
     ],
     totalQty: 500,
     status: '已入库',
@@ -401,7 +401,7 @@ const initialInboundOrders = computed(() => [
     id: formatDocId('RK', 3),
     purchaseOrderId: formatDocId('CG', 103),
     supplierName: '东山海品公司',
-    warehouse: '漳州台商中心仓',
+    warehouse: '华东配送中心',
     type: '采购入库',
     items: [
       { name: '东山海产干货', code: 'DSHC-03', brand: '东山海品', model: '礼盒装', unit: '盒', batch: `BT${systemStore.systemYear}0120`, qty: 80, pos: 'C-01-03' }
@@ -416,7 +416,7 @@ const initialInboundOrders = computed(() => [
     id: formatDocId('RK', 4),
     purchaseOrderId: '',
     supplierName: '云霄古方药业',
-    warehouse: '漳州龙文分拨仓',
+    warehouse: '华南分拨中心',
     type: '销售退货入库',
     items: [
       { name: '云霄枇杷膏', code: 'YXPP-04', brand: '云霄古方', model: '250ml/瓶', unit: '瓶', batch: `BT${systemStore.systemYear}0108`, qty: 50, pos: 'D-01-02' }

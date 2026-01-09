@@ -443,7 +443,7 @@ watch(() => systemStore.systemYear, async () => {
 // 构建明细数据
 function buildDetailData(year) {
   return [
-    { planNo: `SCP${year}01220001`, productCode: 'Ct95221', productName: '漳州风味·农家优选礼盒', planQty: 2500, actualQty: 2100, rate: 84, startDate: `${year}-01-18`, endDate: `${year}-01-22`, status: '进行中' },
+    { planNo: `SCP${year}01220001`, productCode: 'Ct95221', productName: '经典风味·农家优选礼盒', planQty: 2500, actualQty: 2100, rate: 84, startDate: `${year}-01-18`, endDate: `${year}-01-22`, status: '进行中' },
     { planNo: `SCP${year}01220002`, productCode: 'Ct95222', productName: '黄金砂糖橘·如意分享装', planQty: 1875, actualQty: 1875, rate: 100, startDate: `${year}-01-18`, endDate: `${year}-01-21`, status: '已完成' },
     { planNo: `SCP${year}01220003`, productCode: 'Ct95223', productName: '智利进口车厘子 (双J双斤装)', planQty: 912, actualQty: 750, rate: 82, startDate: `${year}-01-19`, endDate: `${year}-01-23`, status: '进行中' },
     { planNo: `SCP${year}01220004`, productCode: 'Ct95225', productName: '团圆福气全家欢蔬菜大礼包', planQty: 2155, actualQty: 2155, rate: 100, startDate: `${year}-01-17`, endDate: `${year}-01-20`, status: '已完成' },
@@ -474,13 +474,13 @@ const getStatusType = (status) => {
 
 // 监控数据 - 数据表1
 const monitorData = ref([
-  { productCode: 'Ct95221', productName: '漳州风味·农家优选礼盒', planDemand: 2000, actualDemand: '+15%', unit: '套', demandIncreased: '是', lineStatus: '异常', materialStatus: '异常', emergencyPlan: '查看' },
+  { productCode: 'Ct95221', productName: '经典风味·农家优选礼盒', planDemand: 2000, actualDemand: '+15%', unit: '套', demandIncreased: '是', lineStatus: '异常', materialStatus: '异常', emergencyPlan: '查看' },
   { productCode: 'Ct95222', productName: '黄金砂糖橘·如意分享装', planDemand: 1788, actualDemand: '-1.5%', unit: '件', demandIncreased: '否', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
   { productCode: 'Ct95223', productName: '智利进口车厘子 (双J双斤装)', planDemand: 1820, actualDemand: '-2%', unit: '箱', demandIncreased: '否', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
   { productCode: 'Ct95224', productName: '农家土鸡蛋·五谷杂粮组合', planDemand: 940, actualDemand: '+5.2%', unit: '套', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
   { productCode: 'Ct95225', productName: '团圆福气全家欢蔬菜大礼包', planDemand: 1523, actualDemand: '+7%', unit: '盒', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
   { productCode: 'Ct95226', productName: '精选有机时令蔬菜篮 (8味)', planDemand: 1524, actualDemand: '+3.4%', unit: '套', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
-  { productCode: 'Ct95227', productName: '闽南红柚·红红火火礼盒', planDemand: 925, actualDemand: '-2.6%', unit: '盒', demandIncreased: '否', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
+  { productCode: 'Ct95227', productName: '蜜香红柚·红红火火礼盒', planDemand: 925, actualDemand: '-2.6%', unit: '盒', demandIncreased: '否', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
   { productCode: 'Ct95228', productName: '半成品净菜组合', planDemand: 850, actualDemand: '-8.8%', unit: '箱', demandIncreased: '否', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
   { productCode: 'Ct95229', productName: '农家粗粮杂粮大礼包', planDemand: 1955, actualDemand: '+9.5%', unit: '套', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' },
   { productCode: 'Ct95230', productName: '野生干货菌菇礼包', planDemand: 140, actualDemand: '+6.3%', unit: '盒', demandIncreased: '是', lineStatus: '正常', materialStatus: '正常', emergencyPlan: '无' }

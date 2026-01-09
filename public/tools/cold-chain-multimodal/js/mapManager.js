@@ -19,7 +19,7 @@ class MapManager {
 
     initMap() {
         // 初始化地图，中心点设在湖南（避免显示台湾）
-        this.map = L.map('map').setView([27, 112], 7);
+        this.map = L.map('map', { attributionControl: false }).setView([27, 112], 7);
 
         // 使用本地离线瓦片
         // 获取当前页面的基础路径（兼容有无 index.html 的情况）
@@ -40,8 +40,8 @@ class MapManager {
         );
 
         const tileLayer = L.tileLayer(tilesPath, {
-            attribution: '© OpenStreetMap contributors (离线)',
-            maxZoom: 8,
+            attribution: '© 高德地图 (离线)',
+            maxZoom: 11,
             minZoom: 3,
             errorTileUrl: `data:image/svg+xml;charset=UTF-8,${missingTileSvg}`
         }).addTo(this.map);

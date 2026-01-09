@@ -13,6 +13,21 @@
         <div class="header-left">
             <h1>物流路线规划仿真</h1>
             <span class="mode-tag">学生实操模式</span>
+            <div class="city-selector">
+                <label>城市:</label>
+                <select id="citySelect">
+                    <option value="guangzhou" selected>广州市</option>
+                    <option value="beijing">北京市</option>
+                    <option value="shanghai">上海市</option>
+                    <option value="shenzhen">深圳市</option>
+                    <option value="hangzhou">杭州市</option>
+                    <option value="chengdu">成都市</option>
+                    <option value="wuhan">武汉市</option>
+                    <option value="xian">西安市</option>
+                    <option value="chongqing">重庆市</option>
+                    <option value="zhangzhou">漳州市</option>
+                </select>
+            </div>
         </div>
         <div class="header-center">
             <div class="time-control">
@@ -24,7 +39,7 @@
                     <option value="normal">非高峰时段</option>
                 </select>
                 <div class="time-slider-container">
-                    <input type="range" id="timeSlider" min="360" max="1080" value="360" step="10">
+                    <input type="range" id="timeSlider" min="360" max="1200" value="360" step="10">
                     <span class="time-display" id="sliderTimeDisplay">06:00</span>
                 </div>
             </div>
@@ -533,7 +548,17 @@
     </div>
 
     <script src="lib/leaflet.js"></script>
+    <!-- 城市数据文件 -->
     <script src="data.js"></script>
+    <script src="data-beijing.js"></script>
+    <script src="data-shanghai.js"></script>
+    <script src="data-guangzhou.js"></script>
+    <script src="data-shenzhen.js"></script>
+    <script src="data-hangzhou.js"></script>
+    <script src="data-chengdu.js"></script>
+    <script src="data-wuhan.js"></script>
+    <script src="data-xian.js"></script>
+    <script src="data-chongqing.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

@@ -38,7 +38,7 @@
           </el-table-column>
           <el-table-column prop="location" label="注册地" min-width="120">
             <template #default="{ row }">
-              福建省 {{ row.location }}
+              {{ row.location }}
             </template>
           </el-table-column>
           <el-table-column prop="applyDate" label="申请日期" min-width="110" />
@@ -93,7 +93,7 @@
             </div>
             <div class="info-row">
               <span class="label">注册地址：</span>
-              <span class="value">福建省 {{ currentSupplier?.location }} 现代农业示范园88号</span>
+              <span class="value">{{ currentSupplier?.location }} 现代农业示范园88号</span>
             </div>
             <div class="info-row">
               <span class="label">拟供品类：</span>
@@ -192,7 +192,7 @@
               </div>
               <div class="lic-row">
                 <span class="lic-label">住 所</span>
-                <span class="lic-val">福建省 {{ currentSupplier?.location }} 现代农业示范园88号</span>
+                <span class="lic-val">{{ currentSupplier?.location }} 现代农业示范园88号</span>
               </div>
               <div class="lic-row scope-row">
                 <span class="lic-label">经营范围</span>
@@ -227,7 +227,7 @@
                 </div>
                 <div class="cert-row">
                   <span class="cert-label">注册地址：</span>
-                  <span class="cert-val">福建省 {{ currentSupplier?.location }}</span>
+                  <span class="cert-val">{{ currentSupplier?.location }}</span>
                 </div>
                 <div class="cert-row">
                   <span class="cert-label">认证依据：</span>
@@ -295,16 +295,16 @@ const systemStore = useSystemStore()
 
 // 供应商数据（含陷阱）
 const suppliers = ref([
-  { id: 1, name: "阳光生态农场", location: "厦门同安", owner: "王大阳", type: "normal" },
-  { id: 2, name: "优质农产品合作社", location: "泉州安溪", owner: "林建国", type: "normal" },
-  { id: 3, name: "绿野家庭农场", location: "龙岩上杭", owner: "陈绿野", type: "normal" },
-  { id: 4, name: "丰收农业发展有限公司", location: "南平建阳", owner: "张丰收", type: "trap_expired" },
-  { id: 5, name: "鲜美农庄", location: "福州闽侯", owner: "刘鲜美", type: "normal" },
-  { id: 6, name: "大地之子农业科技", location: "漳州芗城", owner: "赵大地", type: "normal" },
-  { id: 7, name: "田园乐生态农业有限公司", location: "漳州龙海", owner: "李四", type: "trap_scope", reason: "经营范围无蔬菜种植" },
-  { id: 8, name: "四季青农场", location: "三明永安", owner: "孙四季", type: "normal" },
-  { id: 9, name: "绿谷有机合作社", location: "宁德福安", owner: "周绿谷", type: "normal" },
-  { id: 10, name: "新希望种植基地", location: "莆田仙游", owner: "吴希望", type: "normal" }
+  { id: 1, name: "阳光生态农场", location: "广州天河", owner: "王大阳", type: "normal" },
+  { id: 2, name: "优质农产品合作社", location: "深圳宝安", owner: "林建国", type: "normal" },
+  { id: 3, name: "绿野家庭农场", location: "上海浦东", owner: "陈绿野", type: "normal" },
+  { id: 4, name: "丰收农业发展有限公司", location: "北京顺义", owner: "张丰收", type: "trap_expired" },
+  { id: 5, name: "鲜美农庄", location: "杭州余杭", owner: "刘鲜美", type: "normal" },
+  { id: 6, name: "大地之子农业科技", location: "南京江宁", owner: "赵大地", type: "normal" },
+  { id: 7, name: "田园乐生态农业有限公司", location: "成都郫都", owner: "李四", type: "trap_scope", reason: "经营范围无蔬菜种植" },
+  { id: 8, name: "四季青农场", location: "武汉东西湖", owner: "孙四季", type: "normal" },
+  { id: 9, name: "绿谷有机合作社", location: "西安长安", owner: "周绿谷", type: "normal" },
+  { id: 10, name: "新希望种植基地", location: "青岛即墨", owner: "吴希望", type: "normal" }
 ])
 
 // 状态管理

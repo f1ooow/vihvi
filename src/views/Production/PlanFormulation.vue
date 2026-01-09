@@ -272,13 +272,13 @@ const generatedPlanNo = computed(() => {
 
 // 产品选项
 const productOptions = [
-  { code: 'Ct95221', name: '漳州风味·农家优选礼盒' },
+  { code: 'Ct95221', name: '经典风味·农家优选礼盒' },
   { code: 'Ct95222', name: '黄金砂糖橘·如意分享装' },
   { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)' },
   { code: 'Ct95224', name: '农家土鸡蛋·五谷杂粮组合' },
   { code: 'Ct95225', name: '团圆福气全家欢蔬菜大礼包' },
   { code: 'Ct95226', name: '精选有机时令蔬菜篮 (8味)' },
-  { code: 'Ct95227', name: '闽南红柚·红红火火礼盒' },
+  { code: 'Ct95227', name: '蜜香红柚·红红火火礼盒' },
   { code: 'Ct95228', name: '半成品净菜组合' },
   { code: 'Ct95229', name: '农家粗粮杂粮大礼包' },
   { code: 'Ct95230', name: '野生干货菌菇礼包' }
@@ -286,9 +286,9 @@ const productOptions = [
 
 // 物料分组
 const materialGroups = [
-  { label: '成品', options: ['漳州风味·农家优选礼盒', '黄金砂糖橘·如意分享装', '智利进口车厘子 (双J双斤装)', '农家土鸡蛋·五谷杂粮组合', '团圆福气全家欢蔬菜大礼包', '精选有机时令蔬菜篮 (8味)', '闽南红柚·红红火火礼盒', '半成品净菜组合', '农家粗粮杂粮大礼包', '野生干货菌菇礼包'] },
+  { label: '成品', options: ['经典风味·农家优选礼盒', '黄金砂糖橘·如意分享装', '智利进口车厘子 (双J双斤装)', '农家土鸡蛋·五谷杂粮组合', '团圆福气全家欢蔬菜大礼包', '精选有机时令蔬菜篮 (8味)', '蜜香红柚·红红火火礼盒', '半成品净菜组合', '农家粗粮杂粮大礼包', '野生干货菌菇礼包'] },
   { label: '包材', options: ['定制礼盒(包材)', '定制包装盒(包材)', '泡沫保温箱', '环保纸箱(包材)', '竹编菜篮(包材)', '气调保鲜盒(包材)', '保鲜袋', '冰袋', '防震垫', '冷链保鲜袋', '防震网套', '冷链保温袋', '蛋托'] },
-  { label: '水果类', options: ['黄金砂糖橘', '智利车厘子JJ级', '闽南红柚'] },
+  { label: '水果类', options: ['黄金砂糖橘', '智利车厘子JJ级', '蜜香红柚'] },
   { label: '海鲜干货类', options: ['东山虾皮', '头水紫菜', '野生黑木耳', '野生香菇', '松茸干', '羊肚菌'] },
   { label: '蛋类', options: ['诏安富硒蛋', '农家土鸡蛋'] },
   { label: '蔬菜类', options: ['有机白菜', '有机萝卜', '有机青菜', '有机西红柿', '有机生菜', '有机菠菜', '有机芹菜', '有机小白菜', '有机油菜', '净菜土豆丝', '净菜芹菜段', '净菜胡萝卜片', '净菜青椒丝'] },
@@ -296,7 +296,7 @@ const materialGroups = [
 ]
 
 // 区域选项
-const areaOptions = ['福州中心仓', '厦门分仓', '泉州分仓', '漳州分仓', '龙岩分仓', '三明分仓', '莆田分仓', '南平分仓', '宁德分仓']
+const areaOptions = ['广州中心仓', '深圳分仓', '上海分仓', '北京分仓', '杭州分仓', '成都分仓', '武汉分仓', '西安分仓', '南京分仓']
 
 // 基本信息表单
 const basicForm = ref({
@@ -385,9 +385,9 @@ const removeDistributionRow = (index) => {
 const importSampleDistributionData = () => {
   const year = systemStore.systemYear
   distributionData.value = [
-    { targetArea: '福州中心仓', allocQty: 1250, shipTime: new Date(`${year}-01-12T08:00`), transportMode: '4.2米冷链专车' },
-    { targetArea: '厦门分仓', allocQty: 750, shipTime: new Date(`${year}-01-12T10:00`), transportMode: '4.2米冷链专车' },
-    { targetArea: '泉州分仓', allocQty: 500, shipTime: new Date(`${year}-01-12T14:00`), transportMode: '普通货运' }
+    { targetArea: '广州中心仓', allocQty: 1250, shipTime: new Date(`${year}-01-12T08:00`), transportMode: '4.2米冷链专车' },
+    { targetArea: '深圳分仓', allocQty: 750, shipTime: new Date(`${year}-01-12T10:00`), transportMode: '4.2米冷链专车' },
+    { targetArea: '上海分仓', allocQty: 500, shipTime: new Date(`${year}-01-12T14:00`), transportMode: '普通货运' }
   ]
   ElMessage.success('库存与发运计划示例数据已导入')
 }

@@ -7,7 +7,7 @@
           <div class="card-header">
             <span class="title">订单履约监控中心 (Live)</span>
             <div class="stats">
-              收货地：<strong>福建·漳州总仓</strong> |
+              收货地：<strong>物流总仓</strong> |
               运输中：<span class="normal">{{ normalCount }}</span> |
               异常：<span class="error">{{ errorCount }}</span>
             </div>
@@ -326,11 +326,11 @@ const year = computed(() => systemStore.systemYear)
 const orders = ref([
   // 异常1：生菜 - 设备故障
   {
-    id: `PO-${year.value}-0125`, supplier: '阳光生态农场', origin: '厦门同安', dest: '漳州总仓', item: '有机生菜',
+    id: `PO-${year.value}-0125`, supplier: '阳光生态农场', origin: '广州天河', dest: '物流总仓', item: '有机生菜',
     time: '01-20 09:30', status: 'error_critical', progress: 85, pathType: 'flat',
     track: [
-      { time: '01-20 09:30', content: '同安基地发货，温度3.5℃。' },
-      { time: '01-20 23:45', content: '途经龙海，制冷机组故障停机！', isError: true },
+      { time: '01-20 09:30', content: '天河基地发货，温度3.5℃。' },
+      { time: '01-20 23:45', content: '途经中途站点，制冷机组故障停机！', isError: true },
       { time: '01-21 08:00', content: '到货验收：生菜全部腐烂，拒收。', isError: true }
     ],
     correct: { type: 'quality', resp: 'breach' }, desc: '冷链设备故障',
@@ -338,11 +338,11 @@ const orders = ref([
   },
   // 异常2：鸡蛋 - 山路颠簸
   {
-    id: `PO-${year.value}-0130`, supplier: '快乐牧场', origin: '龙岩上杭', dest: '漳州总仓', item: '鲜鸡蛋',
+    id: `PO-${year.value}-0130`, supplier: '快乐牧场', origin: '上海浦东', dest: '物流总仓', item: '鲜鸡蛋',
     time: '01-20 07:30', status: 'error_mild', progress: 60, pathType: 'curve-up',
     track: [
-      { time: '01-20 07:30', content: '上杭农场发货。' },
-      { time: '01-20 13:00', content: '途经南靖山路，路面严重颠簸。' },
+      { time: '01-20 07:30', content: '浦东农场发货。' },
+      { time: '01-20 13:00', content: '途经山区公路，路面严重颠簸。' },
       { time: '01-21 09:00', content: '司机报备：震荡导致约10%破损。', isError: true }
     ],
     correct: { type: 'quality', resp: 'breach' }, desc: '路面颠簸破损',
@@ -350,24 +350,24 @@ const orders = ref([
   },
   // 异常3：草莓 - 暴雨
   {
-    id: `PO-${year.value}-0127`, supplier: '丰收果园', origin: '南平建阳', dest: '漳州总仓', item: '红颜草莓',
+    id: `PO-${year.value}-0127`, supplier: '丰收果园', origin: '北京顺义', dest: '物流总仓', item: '红颜草莓',
     time: '01-20 10:00', status: 'error_force', progress: 30, pathType: 's-curve',
     track: [
-      { time: '01-20 10:00', content: '建阳基地发货。' },
-      { time: '01-20 16:00', content: '三明段突发暴雨，高速封路。', isError: true },
+      { time: '01-20 10:00', content: '顺义基地发货。' },
+      { time: '01-20 16:00', content: '途中突发暴雨，高速封路。', isError: true },
       { time: '01-21 14:00', content: '车辆滞留服务区，预计延误。', isError: true }
     ],
     correct: { type: 'delivery', resp: 'force' }, desc: '暴雨封路',
     completed: false
   },
   // 正常订单
-  { id: 'PO-0126', supplier: '绿野农业', origin: '泉州安溪', dest: '漳州总仓', item: '有机西兰花', time: '01-20 08:00', status: 'normal', progress: 90, pathType: 'flat', driver: '张师傅', plate: '闽C-L8832', temp: '4.2℃', loc: '距仓库 10km' },
-  { id: 'PO-0128', supplier: '山野土特产', origin: '宁德古田', dest: '漳州总仓', item: '干香菇', time: '01-19 14:00', status: 'normal', progress: 95, pathType: 'curve-down', driver: '王师傅', plate: '闽J-9921', temp: '常温', loc: '即将到达' },
-  { id: 'PO-0129', supplier: '优质农产品', origin: '泉州晋江', dest: '漳州总仓', item: '有机胡萝卜', time: '01-20 10:00', status: 'normal', progress: 45, pathType: 'flat', driver: '李师傅', plate: '闽C-3301', temp: '5.0℃', loc: '沈海高速' },
-  { id: 'PO-0131', supplier: '草原乳业', origin: '南平延平', dest: '漳州总仓', item: '鲜牛奶', time: '01-20 11:00', status: 'normal', progress: 70, pathType: 's-curve', driver: '赵师傅', plate: '闽H-552X', temp: '2.1℃', loc: '福银高速' },
-  { id: 'PO-0132', supplier: '金谷粮油', origin: '江西赣州', dest: '漳州总仓', item: '丝苗米', time: '01-18 09:00', status: 'normal', progress: 98, pathType: 'curve-up', driver: '刘师傅', plate: '赣B-8821', temp: '常温', loc: '正在卸货' },
-  { id: 'PO-0133', supplier: '四季蔬菜', origin: '漳州长泰', dest: '漳州总仓', item: '紫甘蓝', time: '01-20 12:00', status: 'normal', progress: 15, pathType: 'flat', driver: '陈师傅', plate: '闽E-1102', temp: '6.5℃', loc: '刚发货' },
-  { id: 'PO-0134', supplier: '深海渔场', origin: '漳州东山', dest: '漳州总仓', item: '冷冻对虾', time: '01-19 16:00', status: 'normal', progress: 80, pathType: 'curve-down', driver: '吴师傅', plate: '闽E-7729', temp: '-18℃', loc: '距离 30km' }
+  { id: 'PO-0126', supplier: '绿野农业', origin: '深圳宝安', dest: '物流总仓', item: '有机西兰花', time: '01-20 08:00', status: 'normal', progress: 90, pathType: 'flat', driver: '张师傅', plate: '粤B-L8832', temp: '4.2℃', loc: '距仓库 10km' },
+  { id: 'PO-0128', supplier: '山野土特产', origin: '西安长安', dest: '物流总仓', item: '干香菇', time: '01-19 14:00', status: 'normal', progress: 95, pathType: 'curve-down', driver: '王师傅', plate: '陕A-9921', temp: '常温', loc: '即将到达' },
+  { id: 'PO-0129', supplier: '优质农产品', origin: '杭州余杭', dest: '物流总仓', item: '有机胡萝卜', time: '01-20 10:00', status: 'normal', progress: 45, pathType: 'flat', driver: '李师傅', plate: '浙A-3301', temp: '5.0℃', loc: '沪杭高速' },
+  { id: 'PO-0131', supplier: '草原乳业', origin: '南京江宁', dest: '物流总仓', item: '鲜牛奶', time: '01-20 11:00', status: 'normal', progress: 70, pathType: 's-curve', driver: '赵师傅', plate: '苏A-552X', temp: '2.1℃', loc: '沪宁高速' },
+  { id: 'PO-0132', supplier: '金谷粮油', origin: '江西南昌', dest: '物流总仓', item: '丝苗米', time: '01-18 09:00', status: 'normal', progress: 98, pathType: 'curve-up', driver: '刘师傅', plate: '赣A-8821', temp: '常温', loc: '正在卸货' },
+  { id: 'PO-0133', supplier: '四季蔬菜', origin: '成都郫都', dest: '物流总仓', item: '紫甘蓝', time: '01-20 12:00', status: 'normal', progress: 15, pathType: 'flat', driver: '陈师傅', plate: '川A-1102', temp: '6.5℃', loc: '刚发货' },
+  { id: 'PO-0134', supplier: '深海渔场', origin: '青岛即墨', dest: '物流总仓', item: '冷冻对虾', time: '01-19 16:00', status: 'normal', progress: 80, pathType: 'curve-down', driver: '吴师傅', plate: '鲁B-7729', temp: '-18℃', loc: '距离 30km' }
 ])
 
 // 视图状态

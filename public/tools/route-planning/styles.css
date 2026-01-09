@@ -74,6 +74,45 @@ body {
     color: white;
 }
 
+/* 城市选择器 */
+.city-selector {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 16px;
+    padding-left: 16px;
+    border-left: 1px solid var(--panel-border);
+}
+
+.city-selector label {
+    font-size: 13px;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.city-selector select {
+    padding: 6px 12px;
+    border: 1px solid rgba(52, 152, 219, 0.3);
+    border-radius: 6px;
+    background: white;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    min-width: 120px;
+    transition: all 0.2s;
+}
+
+.city-selector select:hover {
+    border-color: var(--accent-color);
+}
+
+.city-selector select:focus {
+    outline: none;
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+
 /* 时间控制 */
 .header-center {
     flex: 1;

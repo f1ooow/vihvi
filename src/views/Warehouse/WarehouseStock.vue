@@ -348,19 +348,19 @@ const formatDocId = (prefix, num) => `${prefix}${systemStore.systemYear}${String
 // ========== 常量数据 ==========
 const PRODUCT_CATALOG = [
   { id: 'P1', name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱' },
-  { id: 'P2', name: '有机芥蓝', code: 'YJJL-02', brand: '漳州有机园', model: '1kg/捆', unit: '捆' },
+  { id: 'P2', name: '有机芥蓝', code: 'YJJL-02', brand: '绿源有机园', model: '1kg/捆', unit: '捆' },
   { id: 'P3', name: '东山海产干货', code: 'DSHC-03', brand: '东山海品', model: '礼盒装', unit: '盒' },
   { id: 'P4', name: '云霄枇杷膏', code: 'YXPP-04', brand: '云霄古方', model: '250ml/瓶', unit: '瓶' },
-  { id: 'P5', name: '漳州水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐' }
+  { id: 'P5', name: '名品水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐' }
 ]
 
-const WAREHOUSES = ['漳州龙文分拨仓', '漳州台商中心仓', '集美集散中心', '思明前置仓']
+const WAREHOUSES = ['华南分拨中心', '华东配送中心', '华北集散中心', '华中前置仓']
 const DEPARTMENTS = ['物流部', '仓储部', '采购部', '销售部', '运营部', '质检部']
 
 // ========== 共享库存数据 ==========
 const stockData = reactive({
-  '漳州龙文分拨仓': { 'MYG-01': 8, 'YJJL-02': 500, 'DSHC-03': 85, 'YXPP-04': 400, 'ZZSXC-05': 300 },
-  '漳州台商中心仓': { 'MYG-01': 200, 'YJJL-02': 300, 'DSHC-03': 60, 'YXPP-04': 150, 'ZZSXC-05': 550 }
+  '华南分拨中心': { 'MYG-01': 8, 'YJJL-02': 500, 'DSHC-03': 85, 'YXPP-04': 400, 'ZZSXC-05': 300 },
+  '华东配送中心': { 'MYG-01': 200, 'YJJL-02': 300, 'DSHC-03': 60, 'YXPP-04': 150, 'ZZSXC-05': 550 }
 })
 
 const getStockCount = (wh, code) => stockData[wh]?.[code] || 0
@@ -381,8 +381,8 @@ const initialTransferOrders = computed(() => [
     expectDate: systemStore.offsetDate('2024-01-19'),
     applicant: '张三',
     dept: '仓储部',
-    fromWh: '漳州台商中心仓',
-    toWh: '漳州龙文分拨仓',
+    fromWh: '华东配送中心',
+    toWh: '华南分拨中心',
     items: [
       { name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱', batch: `BT${systemStore.systemYear}0110`, qty: 100 }
     ],
@@ -396,10 +396,10 @@ const initialTransferOrders = computed(() => [
     expectDate: systemStore.offsetDate('2024-01-21'),
     applicant: '李四',
     dept: '仓储部',
-    fromWh: '漳州龙文分拨仓',
-    toWh: '漳州台商中心仓',
+    fromWh: '华南分拨中心',
+    toWh: '华东配送中心',
     items: [
-      { name: '有机芥蓝', code: 'YJJL-02', brand: '漳州有机园', model: '1kg/捆', unit: '捆', batch: `BT${systemStore.systemYear}0115`, qty: 200 }
+      { name: '有机芥蓝', code: 'YJJL-02', brand: '绿源有机园', model: '1kg/捆', unit: '捆', batch: `BT${systemStore.systemYear}0115`, qty: 200 }
     ],
     totalQty: 200,
     status: '调拨完成'
@@ -411,10 +411,10 @@ const initialTransferOrders = computed(() => [
     expectDate: systemStore.offsetDate('2024-01-23'),
     applicant: '王五',
     dept: '运营部',
-    fromWh: '漳州龙文分拨仓',
-    toWh: '集美集散中心',
+    fromWh: '华南分拨中心',
+    toWh: '华北集散中心',
     items: [
-      { name: '漳州水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐', batch: `BT${systemStore.systemYear}0118`, qty: 150 }
+      { name: '名品水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐', batch: `BT${systemStore.systemYear}0118`, qty: 150 }
     ],
     totalQty: 150,
     status: '待调拨'

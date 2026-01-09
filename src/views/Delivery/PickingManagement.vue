@@ -77,30 +77,9 @@
               </button>
             </div>
           </div>
-
-          <!-- 凭证上传面板 -->
-          <div class="upload-panel" :class="{ active: isCompleted }">
-            <h4 class="upload-title">上传证据 (Pick-to-Done)</h4>
-            <div class="upload-grid">
-              <div class="upload-box" @click="handleUpload('progress')">
-                <el-icon :size="28" color="#94a3b8"><Camera /></el-icon>
-                <span>进度截图</span>
-                <div v-if="vouchers.progress" class="upload-done">
-                  <el-icon color="#22c55e"><CircleCheckFilled /></el-icon>
-                </div>
-              </div>
-              <div class="upload-box" @click="handleUpload('cart')">
-                <el-icon :size="28" color="#94a3b8"><ShoppingCart /></el-icon>
-                <span>小车实物状态</span>
-                <div v-if="vouchers.cart" class="upload-done">
-                  <el-icon color="#22c55e"><CircleCheckFilled /></el-icon>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
 
-        <!-- 右侧：路径规划 -->
+        <!-- 右侧：路径规划 + 凭证上传 -->
         <div class="right-panel">
           <div class="route-card">
             <div class="route-header">
@@ -153,6 +132,27 @@
                 <!-- 终点指示箭头 -->
                 <polygon points="135,165 135,175 125,170" fill="#3b82f6" />
               </svg>
+            </div>
+          </div>
+
+          <!-- 凭证上传面板 -->
+          <div class="upload-panel" :class="{ active: isCompleted }">
+            <h4 class="upload-title">上传证据 (Pick-to-Done)</h4>
+            <div class="upload-grid">
+              <div class="upload-box" @click="handleUpload('progress')">
+                <el-icon :size="28" color="#94a3b8"><Camera /></el-icon>
+                <span>进度截图</span>
+                <div v-if="vouchers.progress" class="upload-done">
+                  <el-icon color="#22c55e"><CircleCheckFilled /></el-icon>
+                </div>
+              </div>
+              <div class="upload-box" @click="handleUpload('cart')">
+                <el-icon :size="28" color="#94a3b8"><ShoppingCart /></el-icon>
+                <span>小车实物状态</span>
+                <div v-if="vouchers.cart" class="upload-done">
+                  <el-icon color="#22c55e"><CircleCheckFilled /></el-icon>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -296,10 +296,11 @@ onUnmounted(() => {
 
 <style scoped>
 .picking-page {
-  min-height: 100vh;
+  height: 100vh;
   background: #f8fafc;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* 顶部栏 */
@@ -312,6 +313,7 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 0 32px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  flex-shrink: 0;
 }
 
 .header-left {
@@ -354,15 +356,19 @@ onUnmounted(() => {
 /* 主内容 */
 .main-content {
   flex: 1;
-  padding: 24px;
-  overflow-y: auto;
+  padding: 16px 20px;
+  overflow: hidden;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .task-header {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
+  flex-shrink: 0;
 }
 
 .status-tag {
@@ -398,22 +404,29 @@ onUnmounted(() => {
 .content-grid {
   display: grid;
   grid-template-columns: 5fr 7fr;
-  gap: 32px;
+  gap: 20px;
+  flex: 1;
+  min-height: 0;
 }
 
 /* 左侧面板 */
 .left-panel {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .info-card {
   background: white;
-  padding: 32px;
+  padding: 24px;
   border-radius: 16px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .section-title {
@@ -428,15 +441,16 @@ onUnmounted(() => {
 .info-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  flex: 1;
+  justify-content: space-evenly;
 }
 
 .info-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #f8fafc;
+  padding: 12px 0;
+  border-bottom: 1px solid #f1f5f9;
 }
 
 .info-row .label {
@@ -552,7 +566,8 @@ onUnmounted(() => {
 
 /* 按钮 */
 .action-buttons {
-  margin-top: 32px;
+  margin-top: auto;
+  padding-top: 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -610,12 +625,13 @@ onUnmounted(() => {
 /* 上传面板 */
 .upload-panel {
   background: white;
-  padding: 24px;
+  padding: 16px;
   border-radius: 16px;
   border: 1px solid #e2e8f0;
   opacity: 0.3;
   pointer-events: none;
   transition: all 0.3s;
+  flex-shrink: 0;
 }
 
 .upload-panel.active {
@@ -626,10 +642,10 @@ onUnmounted(() => {
 }
 
 .upload-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: #334155;
-  margin: 0 0 16px 0;
+  margin: 0 0 12px 0;
 }
 
 .upload-grid {
@@ -641,13 +657,13 @@ onUnmounted(() => {
 .upload-box {
   border: 2px dashed #cbd5e1;
   border-radius: 12px;
-  padding: 20px;
+  padding: 14px 12px;
   background: #f8fafc;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   cursor: pointer;
   transition: all 0.2s;
   position: relative;
@@ -672,19 +688,23 @@ onUnmounted(() => {
 
 /* 右侧面板 */
 .right-panel {
-  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .route-card {
   background: white;
-  padding: 24px;
+  padding: 20px;
   border-radius: 16px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  min-height: 500px;
 }
 
 .route-header {
@@ -721,6 +741,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  min-height: 200px;
 }
 
 .route-svg {
@@ -756,10 +777,6 @@ onUnmounted(() => {
 @media (max-width: 1024px) {
   .content-grid {
     grid-template-columns: 1fr;
-  }
-
-  .route-card {
-    min-height: 400px;
   }
 }
 </style>

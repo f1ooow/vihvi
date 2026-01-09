@@ -98,7 +98,7 @@
           <div class="c-title">有机蔬菜采购合同</div>
           <div class="c-meta">
             <span>合同编号：{{ currentContract?.contractNo }}</span>
-            <span>签署地：福建·厦门 (电子签)</span>
+            <span>签署地：线上签署 (电子签)</span>
           </div>
 
           <div class="c-parties">

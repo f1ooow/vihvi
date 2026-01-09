@@ -1,12 +1,116 @@
 // 物流路线规划仿真系统 - 主应用逻辑 (优化版)
 
+// 保存漳州原始数据的备份（防止城市切换时全局变量被覆盖）
+const ZHANGZHOU_ORIGINAL_DATA = {
+    depot: JSON.parse(JSON.stringify(depot)),
+    customers: JSON.parse(JSON.stringify(customers)),
+    congestionZones: JSON.parse(JSON.stringify(congestionZones)),
+    restrictedZones: JSON.parse(JSON.stringify(restrictedZones)),
+    distanceMatrix: JSON.parse(JSON.stringify(distanceMatrix)),
+    vehicleConfig: JSON.parse(JSON.stringify(vehicleConfig)),
+    speedConfig: JSON.parse(JSON.stringify(speedConfig))
+};
+
+// 城市配置映射（广州为默认）
+const CITY_DATA_MAP = {
+    guangzhou: {
+        name: '广州市',
+        getData: () => window.GuangzhouData,
+        mapConfig: { center: [23.13, 113.26], zoom: 10 },
+        regions: ['天河区', '越秀区', '海珠区', '白云区', '番禺区', '荔湾区']
+    },
+    beijing: {
+        name: '北京市',
+        getData: () => window.BeijingData,
+        mapConfig: { center: [39.9, 116.4], zoom: 10 },
+        regions: ['东城区', '西城区', '朝阳区', '海淀区', '丰台区', '顺义区']
+    },
+    shanghai: {
+        name: '上海市',
+        getData: () => window.ShanghaiData,
+        mapConfig: { center: [31.23, 121.47], zoom: 10 },
+        regions: ['浦东新区', '黄浦区', '静安区', '徐汇区', '长宁区', '闵行区']
+    },
+    shenzhen: {
+        name: '深圳市',
+        getData: () => window.ShenzhenData,
+        mapConfig: { center: [22.54, 114.06], zoom: 10 },
+        regions: ['福田区', '南山区', '罗湖区', '宝安区', '龙岗区', '龙华区']
+    },
+    hangzhou: {
+        name: '杭州市',
+        getData: () => window.HangzhouData,
+        mapConfig: { center: [30.25, 120.16], zoom: 10 },
+        regions: ['西湖区', '上城区', '拱墅区', '滨江区', '萧山区', '余杭区']
+    },
+    chengdu: {
+        name: '成都市',
+        getData: () => window.ChengduData,
+        mapConfig: { center: [30.66, 104.06], zoom: 10 },
+        regions: ['锦江区', '青羊区', '武侯区', '成华区', '金牛区', '高新区']
+    },
+    wuhan: {
+        name: '武汉市',
+        getData: () => window.WuhanData,
+        mapConfig: { center: [30.59, 114.30], zoom: 10 },
+        regions: ['武昌区', '洪山区', '江汉区', '汉阳区', '硚口区', '江夏区']
+    },
+    xian: {
+        name: '西安市',
+        getData: () => window.XianData,
+        mapConfig: { center: [34.27, 108.94], zoom: 10 },
+        regions: ['雁塔区', '碑林区', '新城区', '莲湖区', '未央区', '高新区']
+    },
+    chongqing: {
+        name: '重庆市',
+        getData: () => window.ChongqingData,
+        mapConfig: { center: [29.56, 106.55], zoom: 10 },
+        regions: ['渝中区', '江北区', '南岸区', '沙坪坝区', '九龙坡区', '渝北区']
+    },
+    zhangzhou: {
+        name: '漳州市',
+        getData: () => ZHANGZHOU_ORIGINAL_DATA,
+        mapConfig: { center: [24.51, 117.65], zoom: 10 },
+        regions: ['芗城北', '芗城南', '龙文西', '龙文东']
+    }
+};
+
 class LogisticsSimulation {
     constructor() {
+        // 当前城市（默认广州）
+        this.currentCity = 'guangzhou';
+        this.cityData = CITY_DATA_MAP[this.currentCity].getData();
+
+        // 更新全局变量以兼容现有代码（与switchCity保持一致）
+        if (this.cityData && this.cityData.depot) {
+            window.depot = this.cityData.depot;
+            window.customers = this.cityData.customers;
+            window.congestionZones = this.cityData.congestionZones;
+            window.restrictedZones = this.cityData.restrictedZones;
+            window.distanceMatrix = this.cityData.distanceMatrix;
+            window.vehicleConfig = this.cityData.vehicleConfig;
+            window.speedConfig = this.cityData.speedConfig;
+
+            // 更新区域筛选器为当前城市的区域
+            const cityConfig = CITY_DATA_MAP[this.currentCity];
+            const regionSelect = document.getElementById('regionFilter');
+            if (regionSelect && cityConfig.regions) {
+                regionSelect.innerHTML = '<option value="all">全部区域</option>';
+                cityConfig.regions.forEach(region => {
+                    const option = document.createElement('option');
+                    option.value = region;
+                    option.textContent = region;
+                    regionSelect.appendChild(option);
+                });
+            }
+        }
+
         // Leaflet地图相关
         this.mapContainer = document.getElementById('mapContainer');
 
-        // 初始化Leaflet地图，中心点设在漳州
-        this.map = L.map('mapContainer').setView([24.51, 117.65], 12);
+        // 初始化Leaflet地图，使用当前城市配置
+        const initConfig = CITY_DATA_MAP[this.currentCity].mapConfig;
+        this.map = L.map('mapContainer', { attributionControl: false }).setView(initConfig.center, initConfig.zoom);
 
         // 使用本地离线瓦片
         // 获取当前页面的基础路径（兼容有无 index.html 的情况）
@@ -16,9 +120,19 @@ class LogisticsSimulation {
         } else if (basePath.endsWith('/')) {
             basePath = basePath.slice(0, -1);
         }
-        L.tileLayer(basePath + '/tiles/{z}/{x}/{y}.png', {
-            maxZoom: 15,
-            minZoom: 3
+        // 本地离线瓦片（与冷链多式联运保持一致）
+        const tilesPath = basePath + '/tiles/{z}/{x}/{y}.png';
+        const missingTileSvg = encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
+                <rect width="100%" height="100%" fill="#f4f5f7"/>
+                <path d="M0 0 L256 256 M256 0 L0 256" stroke="#d0d7de" stroke-width="2"/>
+                <text x="50%" y="50%" text-anchor="middle" font-family="Arial" font-size="12" fill="#6e7781">离线瓦片缺失</text>
+            </svg>`
+        );
+        L.tileLayer(tilesPath, {
+            maxZoom: 11,
+            minZoom: 3,
+            errorTileUrl: `data:image/svg+xml;charset=UTF-8,${missingTileSvg}`
         }).addTo(this.map);
 
         // 创建自定义图层面板，控制z-index层级
@@ -89,7 +203,7 @@ class LogisticsSimulation {
             selectedCustomer: null,
             hoveredCustomer: null,
             hoveredSegment: null,
-            viewTime: 360, // 查看时段（分钟）
+            viewTime: 360, // 查看时段（分钟），默认6:00非高峰
             simulationTime: 360,
             simulationSpeed: 1,
             isPaused: false,
@@ -154,12 +268,30 @@ class LogisticsSimulation {
 
         // 时间视图控制
         document.getElementById('timeViewSelect').addEventListener('change', (e) => this.setTimeView(e.target.value));
-        document.getElementById('timeSlider').addEventListener('input', (e) => {
+
+        // 滑动条事件：同时监听 input（拖动）和 change（点击轨道）
+        const timeSlider = document.getElementById('timeSlider');
+        const handleTimeSliderChange = (e) => {
             this.state.viewTime = parseInt(e.target.value);
             document.getElementById('sliderTimeDisplay').textContent = this.minutesToTime(this.state.viewTime);
+
+            // 同步更新时段选择框
+            const viewTime = this.state.viewTime;
+            if (viewTime >= 420 && viewTime <= 540) {
+                document.getElementById('timeViewSelect').value = 'morning';
+            } else if (viewTime >= 1020 && viewTime <= 1140) {
+                document.getElementById('timeViewSelect').value = 'evening';
+            } else if (viewTime >= 600 && viewTime <= 960) {
+                document.getElementById('timeViewSelect').value = 'normal';
+            } else {
+                document.getElementById('timeViewSelect').value = 'current';
+            }
+
             this.renderMapMarkers(); // 更新热力图
             this.render();
-        });
+        };
+        timeSlider.addEventListener('input', handleTimeSliderChange);
+        timeSlider.addEventListener('change', handleTimeSliderChange);
 
         // 车辆数量设置
         document.getElementById('vehicleCountSelect').addEventListener('change', (e) => {
@@ -187,6 +319,9 @@ class LogisticsSimulation {
         // 筛选和排序
         document.getElementById('regionFilter').addEventListener('change', () => this.renderOrderList());
         document.getElementById('sortBy').addEventListener('change', () => this.renderOrderList());
+
+        // 城市切换
+        document.getElementById('citySelect').addEventListener('change', (e) => this.switchCity(e.target.value));
 
         // 仿真控制
         document.getElementById('pauseBtn').addEventListener('click', () => this.pauseSimulation());
@@ -413,16 +548,30 @@ class LogisticsSimulation {
     // 调整地图边界以显示所有标记
     fitMapToMarkers() {
         const bounds = [];
+        const cityConfig = CITY_DATA_MAP[this.currentCity];
+        const mapCenter = cityConfig.mapConfig.center;
 
-        // 添加配送中心（使用坐标转换公式）
-        const depotLat = 24.51 + (depot.coordinates.y - 300) * 0.001;
-        const depotLng = 117.65 + (depot.coordinates.x - 400) * 0.001;
+        // 添加配送中心
+        let depotLat, depotLng;
+        if (depot.geoCoordinates) {
+            depotLat = depot.geoCoordinates.lat;
+            depotLng = depot.geoCoordinates.lon;
+        } else {
+            depotLat = mapCenter[0] + (depot.coordinates.y - 300) * 0.001;
+            depotLng = mapCenter[1] + (depot.coordinates.x - 400) * 0.001;
+        }
         bounds.push([depotLat, depotLng]);
 
         // 添加所有客户点
         customers.forEach(customer => {
-            const lat = 24.51 + (customer.coordinates.y - 300) * 0.001;
-            const lng = 117.65 + (customer.coordinates.x - 400) * 0.001;
+            let lat, lng;
+            if (customer.geoCoordinates) {
+                lat = customer.geoCoordinates.lat;
+                lng = customer.geoCoordinates.lon;
+            } else {
+                lat = mapCenter[0] + (customer.coordinates.y - 300) * 0.001;
+                lng = mapCenter[1] + (customer.coordinates.x - 400) * 0.001;
+            }
             bounds.push([lat, lng]);
         });
 
@@ -430,7 +579,7 @@ class LogisticsSimulation {
         if (bounds.length > 0) {
             this.map.fitBounds(bounds, {
                 padding: [50, 50],
-                maxZoom: 13
+                maxZoom: 11
             });
         }
     }
@@ -444,10 +593,20 @@ class LogisticsSimulation {
         this.layers.congestionZones.clearLayers();
         this.layers.restrictedZones.clearLayers();
 
+        // 获取当前城市的地图配置
+        const cityConfig = CITY_DATA_MAP[this.currentCity];
+        const mapCenter = cityConfig.mapConfig.center;
+
         // 添加配送中心标记
-        // 将配送中心的Canvas坐标转换为经纬度
-        const depotLat = 24.51 + (depot.coordinates.y - 300) * 0.001;
-        const depotLng = 117.65 + (depot.coordinates.x - 400) * 0.001;
+        // 优先使用 geoCoordinates，否则使用坐标转换
+        let depotLat, depotLng;
+        if (depot.geoCoordinates) {
+            depotLat = depot.geoCoordinates.lat;
+            depotLng = depot.geoCoordinates.lon;
+        } else {
+            depotLat = mapCenter[0] + (depot.coordinates.y - 300) * 0.001;
+            depotLng = mapCenter[1] + (depot.coordinates.x - 400) * 0.001;
+        }
 
         const depotIcon = L.divIcon({
             className: 'custom-div-icon',
@@ -482,10 +641,15 @@ class LogisticsSimulation {
 
         // 添加客户点标记
         customers.forEach(customer => {
-            // 将Canvas坐标转换为经纬度（简单映射）
-            // 这里使用一个基本的映射，实际应根据真实地理位置调整
-            const lat = 24.51 + (customer.coordinates.y - 300) * 0.001;
-            const lng = 117.65 + (customer.coordinates.x - 400) * 0.001;
+            // 优先使用 geoCoordinates，否则使用坐标转换
+            let lat, lng;
+            if (customer.geoCoordinates) {
+                lat = customer.geoCoordinates.lat;
+                lng = customer.geoCoordinates.lon;
+            } else {
+                lat = mapCenter[0] + (customer.coordinates.y - 300) * 0.001;
+                lng = mapCenter[1] + (customer.coordinates.x - 400) * 0.001;
+            }
 
             const isAssigned = this.state.assignedCustomers.has(customer.id);
             const isHighlighted = this.state.highlightedCustomers.has(customer.id);
@@ -562,17 +726,16 @@ class LogisticsSimulation {
                 }
             }
 
+            // 畅通时不显示热力图
+            if (!isActive) {
+                return;
+            }
+
             // 根据速度因子确定渐变颜色（光晕效果）
             let centerColor, midColor, edgeColor;
             let opacity = 0.7;
 
-            if (!isActive) {
-                // 畅通 - 绿色光晕
-                centerColor = 'rgba(46, 204, 113, 0.6)';
-                midColor = 'rgba(46, 204, 113, 0.3)';
-                edgeColor = 'rgba(46, 204, 113, 0)';
-                opacity = 0.4;
-            } else if (speedFactor >= 0.75) {
+            if (speedFactor >= 0.75) {
                 // 缓行 - 黄色光晕 (20-30km/h)
                 centerColor = 'rgba(241, 196, 15, 0.8)';
                 midColor = 'rgba(243, 156, 18, 0.5)';
@@ -592,17 +755,24 @@ class LogisticsSimulation {
                 opacity = 0.8;
             }
 
-            // 计算区域中心点和半径
-            const centerLat = 24.51 + ((zone.region.topLeft.y + zone.region.bottomRight.y) / 2 - 300) * 0.001;
-            const centerLng = 117.65 + ((zone.region.topLeft.x + zone.region.bottomRight.x) / 2 - 400) * 0.001;
+            // 计算区域中心点
+            let centerLat, centerLng;
+            if (zone.geoCoordinates) {
+                // 使用真实经纬度
+                centerLat = (zone.geoCoordinates.topLeft.lat + zone.geoCoordinates.bottomRight.lat) / 2;
+                centerLng = (zone.geoCoordinates.topLeft.lon + zone.geoCoordinates.bottomRight.lon) / 2;
+            } else {
+                // 原始逻辑：使用 Canvas 坐标转换
+                centerLat = mapCenter[0] + ((zone.region.topLeft.y + zone.region.bottomRight.y) / 2 - 300) * 0.001;
+                centerLng = mapCenter[1] + ((zone.region.topLeft.x + zone.region.bottomRight.x) / 2 - 400) * 0.001;
+            }
 
-            // 计算半径（取宽高的较大值）
+            // 计算半径（取宽高的较大值）- 完全按照漳州原版实现
             const width = Math.abs(zone.region.bottomRight.x - zone.region.topLeft.x);
             const height = Math.abs(zone.region.bottomRight.y - zone.region.topLeft.y);
             const radiusPixels = Math.max(width, height) / 2;
-            const radiusMeters = radiusPixels * 10; // 粗略转换为米
 
-            // 创建SVG径向渐变的光晕圆圈
+            // 创建SVG径向渐变的光晕圆圈 - 原版实现
             const svgGradientId = `gradient-${zone.id}`;
             const svgContent = `
                 <svg width="${radiusPixels * 2}" height="${radiusPixels * 2}" xmlns="http://www.w3.org/2000/svg">
@@ -645,14 +815,22 @@ class LogisticsSimulation {
 
         // 添加限行区域
         restrictedZones.forEach(zone => {
-            const topLeft = [
-                24.51 + (zone.region.topLeft.y - 300) * 0.001,
-                117.65 + (zone.region.topLeft.x - 400) * 0.001
-            ];
-            const bottomRight = [
-                24.51 + (zone.region.bottomRight.y - 300) * 0.001,
-                117.65 + (zone.region.bottomRight.x - 400) * 0.001
-            ];
+            let topLeft, bottomRight;
+            if (zone.geoCoordinates) {
+                // 优先使用真实经纬度
+                topLeft = [zone.geoCoordinates.topLeft.lat, zone.geoCoordinates.topLeft.lon];
+                bottomRight = [zone.geoCoordinates.bottomRight.lat, zone.geoCoordinates.bottomRight.lon];
+            } else {
+                // 向后兼容：使用 Canvas 坐标转换
+                topLeft = [
+                    mapCenter[0] + (zone.region.topLeft.y - 300) * 0.001,
+                    mapCenter[1] + (zone.region.topLeft.x - 400) * 0.001
+                ];
+                bottomRight = [
+                    mapCenter[0] + (zone.region.bottomRight.y - 300) * 0.001,
+                    mapCenter[1] + (zone.region.bottomRight.x - 400) * 0.001
+                ];
+            }
 
             const rectangle = L.rectangle([topLeft, bottomRight], {
                 color: 'rgba(255, 107, 107, 0.6)',
@@ -1575,7 +1753,111 @@ class LogisticsSimulation {
         this.showToast('已清空当前车辆路线', 'info');
     }
 
-    // 重置所有数据
+    // 切换城市
+    switchCity(cityKey) {
+        if (cityKey === this.currentCity) return;
+
+        const cityConfig = CITY_DATA_MAP[cityKey];
+        if (!cityConfig) {
+            this.showToast('城市数据不存在', 'error');
+            return;
+        }
+
+        // 检查城市数据是否已加载
+        const cityData = cityConfig.getData();
+        if (!cityData || !cityData.depot) {
+            this.showToast(`${cityConfig.name}数据加载失败`, 'error');
+            document.getElementById('citySelect').value = this.currentCity;
+            return;
+        }
+
+        // 更新当前城市
+        this.currentCity = cityKey;
+        this.cityData = cityData;
+
+        // 更新全局变量以兼容现有代码
+        window.depot = cityData.depot;
+        window.customers = cityData.customers;
+        window.congestionZones = cityData.congestionZones;
+        window.restrictedZones = cityData.restrictedZones;
+        window.distanceMatrix = cityData.distanceMatrix;
+        window.vehicleConfig = cityData.vehicleConfig;
+        window.speedConfig = cityData.speedConfig;
+
+        // 更新地图视图
+        const mapConfig = cityConfig.mapConfig;
+        this.map.setView(mapConfig.center, mapConfig.zoom);
+
+        // 更新区域筛选器
+        this.updateRegionFilter(cityConfig.regions);
+
+        // 重置状态（保留 viewTime，继承用户选择的时段）
+        this.state.mode = 'planning';
+        this.state.currentVehicle = 0;
+        this.state.assignedCustomers.clear();
+        this.state.selectedCustomer = null;
+        this.state.hoveredCustomer = null;
+        this.state.simulationTime = 360;
+        // viewTime 保持不变，继承用户当前选择的时段
+        this.state.isPaused = false;
+        this.state.operationHistory = [];
+        this.state.routeCalculated = false;
+
+        // 重新初始化车辆
+        this.initVehiclesWithData(cityData);
+
+        // 重新渲染
+        document.getElementById('simControlSection').style.display = 'none';
+        document.getElementById('calculateRouteBtn').disabled = false;
+        document.getElementById('confirmRouteBtn').disabled = false;
+        document.getElementById('startSimBtn').disabled = false;
+
+        this.initUI();
+        this.render();
+
+        this.showToast(`已切换到${cityConfig.name}`, 'success');
+    }
+
+    // 更新区域筛选器
+    updateRegionFilter(regions) {
+        const select = document.getElementById('regionFilter');
+        select.innerHTML = '<option value="all">全部区域</option>';
+        regions.forEach(region => {
+            const option = document.createElement('option');
+            option.value = region;
+            option.textContent = region;
+            select.appendChild(option);
+        });
+    }
+
+    // 使用指定城市数据初始化车辆
+    initVehiclesWithData(cityData) {
+        const vConfig = cityData.vehicleConfig || vehicleConfig;
+        this.state.vehicles = [];
+        for (let i = 0; i < this.state.vehicleCount; i++) {
+            this.state.vehicles.push({
+                id: i,
+                name: `车辆${i + 1}`,
+                color: vConfig.colors[i % vConfig.colors.length],
+                route: [],
+                customers: [],
+                departureTime: '06:00',
+                currentLoad: 0,
+                totalDistance: 0,
+                estimatedDuration: 0,
+                status: 'idle',
+                etaList: [],
+                simPosition: { ...cityData.depot.coordinates },
+                simProgress: 0,
+                simCurrentSegment: 0,
+                simArrivalTimes: [],
+                simDeliveries: [],
+                simCurrentTime: undefined,
+                simSegmentStartTime: undefined
+            });
+        }
+    }
+
     resetAll() {
         this.state.mode = 'planning';
         this.state.currentVehicle = 0;
@@ -2141,14 +2423,14 @@ class LogisticsSimulation {
                 }
             }
 
+            // 畅通时不显示热力图
+            if (!isActive) {
+                continue;
+            }
+
             // 根据速度因子确定颜色（完全符合热力图规范）
             let fillColor, borderColor, labelColor;
-            if (!isActive) {
-                // 畅通 - 绿色
-                fillColor = 'rgba(46, 204, 113, 0.2)';
-                borderColor = 'rgba(46, 204, 113, 0.4)';
-                labelColor = 'rgba(46, 204, 113, 0.9)';
-            } else if (speedFactor >= 0.75) {
+            if (speedFactor >= 0.75) {
                 // 缓行 - 黄色 (20-30km/h)
                 fillColor = 'rgba(241, 196, 15, 0.4)';
                 borderColor = 'rgba(241, 196, 15, 0.7)';
@@ -2422,6 +2704,8 @@ class LogisticsSimulation {
     // 绘制车辆
     drawVehicles() {
         const ctx = this.ctx;
+        const cityConfig = CITY_DATA_MAP[this.currentCity];
+        const mapCenter = cityConfig.mapConfig.center;
 
         for (const vehicle of this.state.vehicles) {
             if (vehicle.customers.length === 0) continue;
@@ -2437,9 +2721,9 @@ class LogisticsSimulation {
                 continue; // 如果simPosition未定义，跳过绘制
             }
 
-            // 将Canvas坐标转换为Leaflet经纬度
-            const lat = 24.51 + (canvasY - 300) * 0.001;
-            const lng = 117.65 + (canvasX - 400) * 0.001;
+            // 将Canvas坐标转换为Leaflet经纬度（使用当前城市配置）
+            const lat = mapCenter[0] + (canvasY - 300) * 0.001;
+            const lng = mapCenter[1] + (canvasX - 400) * 0.001;
 
             // 将经纬度转换为屏幕像素坐标
             const point = this.map.latLngToContainerPoint([lat, lng]);

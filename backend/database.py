@@ -24,6 +24,7 @@ else:
     DB_PATH = DB_DIR / "simulation.db"
 
 SCHEMA_PATH = DB_DIR / "schema.sql"
+SIM_SCHEMA_PATH = DB_DIR / "sim_schema.sql"
 
 def get_db_connection():
     """获取数据库连接"""
@@ -36,9 +37,11 @@ def init_db():
     # 确保目录存在
     DB_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 如果数据库已存在且非空，跳过初始化
+    # 如果数据库已存在且非空，确保 sim_schema 也被执行
     if DB_PATH.exists() and DB_PATH.stat().st_size > 0:
         print(f"数据库已存在: {DB_PATH}")
+        # 确保 sim_schema 表存在（CREATE IF NOT EXISTS 安全重复执行）
+        ensure_sim_schema()
         return
     elif DB_PATH.exists():
         print(f"检测到空数据库文件，重新初始化: {DB_PATH}")
@@ -55,11 +58,30 @@ def init_db():
         conn.close()
         print("Schema创建完成")
 
+    # 执行模拟数据表结构
+    if SIM_SCHEMA_PATH.exists():
+        conn = get_db_connection()
+        with open(SIM_SCHEMA_PATH, 'r', encoding='utf-8') as f:
+            conn.executescript(f.read())
+        conn.commit()
+        conn.close()
+        print("Sim Schema创建完成")
+
     # 导入初始数据
     from init_data import init_all_data
     init_all_data()
 
     print("数据库初始化完成")
+
+def ensure_sim_schema():
+    """确保模拟数据表存在（用于已有数据库升级）"""
+    if SIM_SCHEMA_PATH.exists():
+        conn = get_db_connection()
+        with open(SIM_SCHEMA_PATH, 'r', encoding='utf-8') as f:
+            conn.executescript(f.read())
+        conn.commit()
+        conn.close()
+        print("Sim Schema 检查完成")
 
 def reset_db():
     """重置数据库（删除并重新创建）"""
@@ -73,7 +95,7 @@ def execute_query(query, params=None, fetch_one=False, fetch_all=True):
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    if params:
+    if params is not None:
         cursor.execute(query, params)
     else:
         cursor.execute(query)
@@ -101,7 +123,7 @@ def execute_insert(query, params=None):
     """执行插入并返回新记录ID"""
     conn = get_db_connection()
     cursor = conn.cursor()
-    if params:
+    if params is not None:
         cursor.execute(query, params)
     else:
         cursor.execute(query)
@@ -114,7 +136,7 @@ def execute_update(query, params=None):
     """执行更新并返回影响行数"""
     conn = get_db_connection()
     cursor = conn.cursor()
-    if params:
+    if params is not None:
         cursor.execute(query, params)
     else:
         cursor.execute(query)
@@ -127,7 +149,7 @@ def execute_delete(query, params=None):
     """执行删除并返回影响行数"""
     conn = get_db_connection()
     cursor = conn.cursor()
-    if params:
+    if params is not None:
         cursor.execute(query, params)
     else:
         cursor.execute(query)

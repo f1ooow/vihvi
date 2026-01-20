@@ -6,6 +6,7 @@ const Database = require('better-sqlite3')
 const path = require('path')
 const fs = require('fs')
 const { app } = require('electron')
+const { EXPORT_TABLES, getDeleteOrder, getTableDef, getVisibleColumns } = require('./excel-meta')
 
 let db = null
 
@@ -1822,6 +1823,1115 @@ function executeQuery(sql, params = []) {
   }
 }
 
+// ============ 数据管理 API（导出/导入/备份）============
+
+/**
+ * 获取系统统计信息
+ * 返回各主要表的记录数量
+ */
+function getSystemStats() {
+  const db = getDb()
+  const stats = {}
+
+  // 核心业务表统计
+  const tables = [
+    { key: 'products', label: '产品' },
+    { key: 'suppliers', label: '供应商' },
+    { key: 'customers', label: '客户' },
+    { key: 'warehouses', label: '仓库' },
+    { key: 'sales_orders', label: '销售订单' },
+    { key: 'purchase_orders', label: '采购订单' },
+    { key: 'inventory', label: '库存记录' },
+    { key: 'deliveries', label: '配送记录' },
+    { key: 'expenses', label: '费用记录' }
+  ]
+
+  for (const t of tables) {
+    try {
+      const result = db.prepare(`SELECT COUNT(*) as count FROM ${t.key}`).get()
+      stats[t.key] = { count: result.count, label: t.label }
+    } catch (e) {
+      stats[t.key] = { count: 0, label: t.label, error: e.message }
+    }
+  }
+
+  // 计算总记录数
+  stats.total = Object.values(stats).reduce((sum, v) => sum + (v.count || 0), 0)
+
+  return stats
+}
+
+/**
+ * 导出所有表数据
+ * 按照 EXPORT_TABLES 顺序导出
+ * @returns {Object} { tableName: [rows], ... }
+ */
+function exportAllTables() {
+  const db = getDb()
+  const result = {}
+
+  for (const tableName of EXPORT_TABLES) {
+    try {
+      // 检查表是否存在
+      const tableExists = db.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name=?"
+      ).get(tableName)
+
+      if (!tableExists) {
+        console.log(`[DB Export] 表 ${tableName} 不存在，跳过`)
+        continue
+      }
+
+      // 导出全部列（包括 hidden 的 id 列，保证外键关系完整）
+      const rows = db.prepare(`SELECT * FROM ${tableName}`).all()
+      result[tableName] = rows
+
+      console.log(`[DB Export] ${tableName}: ${result[tableName].length} 条`)
+    } catch (e) {
+      console.error(`[DB Export] 导出 ${tableName} 失败:`, e.message)
+      result[tableName] = []
+    }
+  }
+
+  return result
+}
+
+/**
+ * 批量导入所有表数据（事务）
+ * 先按逆序删除所有数据，再按正序插入
+ * @param {Object} data - { tableName: [rows], ... }
+ * @returns {Object} { success: boolean, total: number, details: {...} }
+ */
+function importAllTables(data) {
+  const db = getDb()
+  const deleteOrder = getDeleteOrder()
+  const details = {}
+  let totalImported = 0
+
+  // 禁用外键约束
+  db.pragma('foreign_keys = OFF')
+
+  const transaction = db.transaction(() => {
+    // 第一步：按逆序删除所有表数据
+    console.log('[DB Import] 开始清空表...')
+    for (const tableName of deleteOrder) {
+      try {
+        const tableExists = db.prepare(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name=?"
+        ).get(tableName)
+
+        if (tableExists) {
+          db.prepare(`DELETE FROM ${tableName}`).run()
+          console.log(`[DB Import] 已清空 ${tableName}`)
+        }
+      } catch (e) {
+        console.error(`[DB Import] 清空 ${tableName} 失败:`, e.message)
+      }
+    }
+
+    // 重置所有表的 autoincrement 序列
+    console.log('[DB Import] 重置序列...')
+    try {
+      db.prepare('DELETE FROM sqlite_sequence').run()
+      console.log('[DB Import] 已重置 sqlite_sequence')
+    } catch (e) {
+      // sqlite_sequence 可能不存在（没有 AUTOINCREMENT 列时）
+      console.log('[DB Import] sqlite_sequence 不存在或无需重置')
+    }
+
+    // 第二步：按正序插入数据
+    console.log('[DB Import] 开始导入数据...')
+    for (const tableName of EXPORT_TABLES) {
+      const rows = data[tableName]
+      if (!rows || rows.length === 0) {
+        details[tableName] = { imported: 0, skipped: true }
+        continue
+      }
+
+      try {
+        // 获取表的列信息
+        const tableInfo = db.prepare(`PRAGMA table_info(${tableName})`).all()
+        const columnNames = tableInfo.map(col => col.name)
+
+        // 过滤出有效列
+        const firstRow = rows[0]
+        const validColumns = Object.keys(firstRow).filter(k => columnNames.includes(k))
+
+        if (validColumns.length === 0) {
+          details[tableName] = { imported: 0, error: '无匹配列' }
+          continue
+        }
+
+        // 构建插入语句
+        const placeholders = validColumns.map(() => '?').join(', ')
+        const insertSql = `INSERT INTO ${tableName} (${validColumns.join(', ')}) VALUES (${placeholders})`
+        const insertStmt = db.prepare(insertSql)
+
+        // 批量插入
+        let importedCount = 0
+        for (const row of rows) {
+          const values = validColumns.map(col => row[col] !== undefined ? row[col] : null)
+          try {
+            insertStmt.run(...values)
+            importedCount++
+          } catch (e) {
+            console.warn(`[DB Import] 插入 ${tableName} 行失败:`, e.message)
+          }
+        }
+
+        details[tableName] = { imported: importedCount, total: rows.length }
+        totalImported += importedCount
+        console.log(`[DB Import] ${tableName}: ${importedCount}/${rows.length} 条`)
+      } catch (e) {
+        console.error(`[DB Import] 导入 ${tableName} 失败:`, e.message)
+        details[tableName] = { imported: 0, error: e.message }
+      }
+    }
+  })
+
+  try {
+    transaction()
+    // 恢复外键约束
+    db.pragma('foreign_keys = ON')
+    return { success: true, total: totalImported, details }
+  } catch (e) {
+    // 恢复外键约束
+    db.pragma('foreign_keys = ON')
+    console.error('[DB Import] 事务失败:', e.message)
+    return { success: false, total: 0, error: e.message, details }
+  }
+}
+
+/**
+ * 获取备份目录路径
+ */
+function getBackupDir() {
+  if (app.isPackaged) {
+    return path.join(app.getPath('userData'), 'backups')
+  } else {
+    return path.join(__dirname, '..', 'database', 'backups')
+  }
+}
+
+/**
+ * 获取备份列表
+ * @returns {Array} [{ id, name, size, createdAt }, ...]
+ */
+function getBackupList() {
+  const backupDir = getBackupDir()
+
+  // 确保目录存在
+  if (!fs.existsSync(backupDir)) {
+    fs.mkdirSync(backupDir, { recursive: true })
+    return []
+  }
+
+  const files = fs.readdirSync(backupDir)
+  const backups = files
+    .filter(f => f.endsWith('.db'))
+    .map(f => {
+      const filePath = path.join(backupDir, f)
+      const stats = fs.statSync(filePath)
+      return {
+        id: f.replace('.db', ''),
+        name: f,
+        size: stats.size,
+        sizeText: formatFileSize(stats.size),
+        createdAt: stats.mtime.toISOString()
+      }
+    })
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+
+  return backups
+}
+
+/**
+ * 格式化文件大小
+ */
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+/**
+ * 创建备份
+ * @param {string} [customName] - 自定义备份名称
+ * @returns {Object} { success, backup }
+ */
+function createBackup(customName) {
+  const dbPath = getDbPath()
+  const backupDir = getBackupDir()
+
+  // 确保备份目录存在
+  if (!fs.existsSync(backupDir)) {
+    fs.mkdirSync(backupDir, { recursive: true })
+  }
+
+  // 生成备份文件名
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+  const backupName = customName
+    ? `${customName}_${timestamp}.db`
+    : `backup_${timestamp}.db`
+  const backupPath = path.join(backupDir, backupName)
+
+  try {
+    // 关闭 WAL 模式的检查点，确保数据完整
+    const currentDb = getDb()
+    currentDb.pragma('wal_checkpoint(TRUNCATE)')
+
+    // 复制数据库文件
+    fs.copyFileSync(dbPath, backupPath)
+
+    const stats = fs.statSync(backupPath)
+    return {
+      success: true,
+      backup: {
+        id: backupName.replace('.db', ''),
+        name: backupName,
+        size: stats.size,
+        sizeText: formatFileSize(stats.size),
+        createdAt: stats.mtime.toISOString()
+      }
+    }
+  } catch (e) {
+    console.error('[DB Backup] 创建备份失败:', e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 恢复备份
+ * @param {string} backupId - 备份ID（不含.db后缀）
+ * @returns {Object} { success, message }
+ */
+function restoreBackup(backupId) {
+  const dbPath = getDbPath()
+  const backupDir = getBackupDir()
+  const backupPath = path.join(backupDir, `${backupId}.db`)
+
+  // 检查备份文件是否存在
+  if (!fs.existsSync(backupPath)) {
+    return { success: false, error: '备份文件不存在' }
+  }
+
+  try {
+    // 关闭当前数据库连接
+    closeDb()
+
+    // 用备份文件覆盖当前数据库
+    fs.copyFileSync(backupPath, dbPath)
+
+    // 重新初始化数据库连接
+    initDb()
+
+    return { success: true, message: '备份恢复成功' }
+  } catch (e) {
+    console.error('[DB Restore] 恢复备份失败:', e.message)
+    // 尝试重新连接数据库
+    try { initDb() } catch (_) {}
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 删除备份
+ * @param {string} backupId - 备份ID（不含.db后缀）
+ * @returns {Object} { success, message }
+ */
+function deleteBackup(backupId) {
+  const backupDir = getBackupDir()
+  const backupPath = path.join(backupDir, `${backupId}.db`)
+
+  // 检查备份文件是否存在
+  if (!fs.existsSync(backupPath)) {
+    return { success: false, error: '备份文件不存在' }
+  }
+
+  try {
+    fs.unlinkSync(backupPath)
+    return { success: true, message: '备份删除成功' }
+  } catch (e) {
+    console.error('[DB Delete Backup] 删除备份失败:', e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 重置数据库（恢复初始数据）
+ * 仅打包后可用，从 resources 目录复制原始数据库
+ * @returns {Object} { success, message }
+ */
+function resetDatabase() {
+  if (!app.isPackaged) {
+    return { success: false, error: '开发模式下不支持重置，请手动运行 init_data.py' }
+  }
+
+  const dbPath = getDbPath()
+  const sourceDbPath = getSourceDbPath()
+
+  if (!fs.existsSync(sourceDbPath)) {
+    return { success: false, error: '源数据库文件不存在' }
+  }
+
+  try {
+    // 先创建备份
+    const backupResult = createBackup('reset_before')
+    if (!backupResult.success) {
+      console.warn('[DB Reset] 创建备份失败，继续重置')
+    }
+
+    // 关闭当前数据库连接
+    closeDb()
+
+    // 用源文件覆盖当前数据库
+    fs.copyFileSync(sourceDbPath, dbPath)
+
+    // 重新初始化数据库连接
+    initDb()
+
+    return { success: true, message: '数据库已重置为初始状态' }
+  } catch (e) {
+    console.error('[DB Reset] 重置数据库失败:', e.message)
+    // 尝试重新连接数据库
+    try { initDb() } catch (_) {}
+    return { success: false, error: e.message }
+  }
+}
+
+// ============ 配送管理模块 Sim API ============
+
+/**
+ * 获取配送订单列表
+ * @param {Object} params - { status, order_type, channel }
+ */
+function getSimDeliveryOrders(params = {}) {
+  const db = getDb()
+  let query = 'SELECT * FROM sim_delivery_orders WHERE 1=1'
+  const queryParams = {}
+
+  if (params.status) {
+    query += ' AND status = @status'
+    queryParams.status = params.status
+  }
+  if (params.order_type) {
+    query += ' AND order_type = @order_type'
+    queryParams.order_type = params.order_type
+  }
+  if (params.channel) {
+    query += ' AND channel = @channel'
+    queryParams.channel = params.channel
+  }
+
+  query += ' ORDER BY id'
+
+  try {
+    return db.prepare(query).all(queryParams)
+  } catch (e) {
+    console.error('[DB] getSimDeliveryOrders error:', e.message)
+    return []
+  }
+}
+
+/**
+ * 更新配送订单
+ * @param {number} id - 订单ID
+ * @param {Object} data - 更新数据
+ */
+function updateSimDeliveryOrder(id, data) {
+  const db = getDb()
+
+  // 构建动态更新语句
+  const fields = []
+  const params = { id }
+
+  if (data.status !== undefined) {
+    fields.push('status = @status')
+    params.status = data.status
+  }
+  if (data.warehouse_id !== undefined) {
+    fields.push('warehouse_id = @warehouse_id')
+    params.warehouse_id = data.warehouse_id
+  }
+  if (data.priority !== undefined) {
+    fields.push('priority = @priority')
+    params.priority = data.priority
+  }
+  if (data.assigned_picker !== undefined) {
+    fields.push('assigned_picker = @assigned_picker')
+    params.assigned_picker = data.assigned_picker
+  }
+
+  if (fields.length === 0) {
+    return { success: false, error: '无更新字段' }
+  }
+
+  const sql = `UPDATE sim_delivery_orders SET ${fields.join(', ')} WHERE id = @id`
+
+  try {
+    db.prepare(sql).run(params)
+    return { success: true }
+  } catch (e) {
+    console.error('[DB] updateSimDeliveryOrder error:', e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 获取仓库列表
+ */
+function getSimWarehouses() {
+  const db = getDb()
+  try {
+    return db.prepare('SELECT * FROM warehouses ORDER BY id').all()
+  } catch (e) {
+    console.error('[DB] getSimWarehouses error:', e.message)
+    return []
+  }
+}
+
+/**
+ * 获取拣货任务列表
+ * @param {Object} params - { status, warehouse_id }
+ */
+function getSimPickingTasks(params = {}) {
+  const db = getDb()
+  let query = 'SELECT * FROM sim_picking_tasks WHERE 1=1'
+  const queryParams = {}
+
+  if (params.status) {
+    query += ' AND status = @status'
+    queryParams.status = params.status
+  }
+  if (params.warehouse_id) {
+    query += ' AND warehouse_id = @warehouse_id'
+    queryParams.warehouse_id = params.warehouse_id
+  }
+
+  query += ' ORDER BY id'
+
+  try {
+    return db.prepare(query).all(queryParams)
+  } catch (e) {
+    console.error('[DB] getSimPickingTasks error:', e.message)
+    return []
+  }
+}
+
+/**
+ * 创建拣货任务
+ * @param {Object} data - 任务数据
+ */
+function createSimPickingTask(data) {
+  const db = getDb()
+
+  const sql = `
+    INSERT INTO sim_picking_tasks (
+      order_id, order_no, warehouse_id, picker, status,
+      items_json, start_time, end_time, notes
+    ) VALUES (
+      @order_id, @order_no, @warehouse_id, @picker, @status,
+      @items_json, @start_time, @end_time, @notes
+    )
+  `
+
+  try {
+    const result = db.prepare(sql).run({
+      order_id: data.order_id || null,
+      order_no: data.order_no || '',
+      warehouse_id: data.warehouse_id || 1,
+      picker: data.picker || '',
+      status: data.status || '待拣货',
+      items_json: data.items_json || '[]',
+      start_time: data.start_time || null,
+      end_time: data.end_time || null,
+      notes: data.notes || ''
+    })
+    return { success: true, id: result.lastInsertRowid }
+  } catch (e) {
+    console.error('[DB] createSimPickingTask error:', e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 更新拣货任务
+ * @param {number} id - 任务ID
+ * @param {Object} data - 更新数据
+ */
+function updateSimPickingTask(id, data) {
+  const db = getDb()
+
+  const fields = []
+  const params = { id }
+
+  if (data.status !== undefined) {
+    fields.push('status = @status')
+    params.status = data.status
+  }
+  if (data.picker !== undefined) {
+    fields.push('picker = @picker')
+    params.picker = data.picker
+  }
+  if (data.start_time !== undefined) {
+    fields.push('start_time = @start_time')
+    params.start_time = data.start_time
+  }
+  if (data.end_time !== undefined) {
+    fields.push('end_time = @end_time')
+    params.end_time = data.end_time
+  }
+  if (data.items_json !== undefined) {
+    fields.push('items_json = @items_json')
+    params.items_json = data.items_json
+  }
+  if (data.notes !== undefined) {
+    fields.push('notes = @notes')
+    params.notes = data.notes
+  }
+
+  if (fields.length === 0) {
+    return { success: false, error: '无更新字段' }
+  }
+
+  const sql = `UPDATE sim_picking_tasks SET ${fields.join(', ')} WHERE id = @id`
+
+  try {
+    db.prepare(sql).run(params)
+    return { success: true }
+  } catch (e) {
+    console.error('[DB] updateSimPickingTask error:', e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 获取配送调度订单列表
+ * @param {Object} params - { status }
+ */
+function getSimDispatchOrders(params = {}) {
+  const db = getDb()
+  let query = 'SELECT * FROM sim_dispatch_orders WHERE 1=1'
+  const queryParams = {}
+
+  if (params.status) {
+    query += ' AND status = @status'
+    queryParams.status = params.status
+  }
+
+  query += ' ORDER BY id'
+
+  try {
+    return db.prepare(query).all(queryParams)
+  } catch (e) {
+    console.error('[DB] getSimDispatchOrders error:', e.message)
+    return []
+  }
+}
+
+/**
+ * 获取配送调度订单详情
+ */
+function getSimDispatchOrderDetail(id) {
+  const db = getDb()
+  try {
+    return db.prepare('SELECT * FROM sim_dispatch_orders WHERE id = ?').get(id)
+  } catch (e) {
+    console.error('[DB] getSimDispatchOrderDetail error:', e.message)
+    return null
+  }
+}
+
+/**
+ * 创建配送调度订单
+ * @param {Object} data - 订单数据
+ */
+function createSimDispatchOrder(data) {
+  const db = getDb()
+  const keys = Object.keys(data).filter(k => data[k] !== undefined)
+  const values = keys.map(k => `@${k}`)
+  const sql = `INSERT INTO sim_dispatch_orders (${keys.join(', ')}) VALUES (${values.join(', ')})`
+
+  try {
+    const params = {}
+    keys.forEach(k => { params[k] = data[k] })
+    const result = db.prepare(sql).run(params)
+    return { success: true, id: result.lastInsertRowid }
+  } catch (e) {
+    console.error('[DB] createSimDispatchOrder error:', e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 更新配送调度订单
+ * @param {number} id - 订单ID
+ * @param {Object} data - 更新数据
+ */
+function updateSimDispatchOrder(id, data) {
+  const db = getDb()
+  const fields = []
+  const params = { id }
+
+  Object.entries(data).forEach(([key, value]) => {
+    if (value !== undefined) {
+      fields.push(`${key} = @${key}`)
+      params[key] = value
+    }
+  })
+
+  if (fields.length === 0) {
+    return { success: false, error: '无更新字段' }
+  }
+
+  const sql = `UPDATE sim_dispatch_orders SET ${fields.join(', ')} WHERE id = @id`
+
+  try {
+    db.prepare(sql).run(params)
+    return { success: true }
+  } catch (e) {
+    console.error('[DB] updateSimDispatchOrder error:', e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 删除配送调度订单
+ */
+function deleteSimDispatchOrder(id) {
+  const db = getDb()
+  try {
+    db.prepare('DELETE FROM sim_dispatch_orders WHERE id = ?').run(id)
+    return { success: true }
+  } catch (e) {
+    console.error('[DB] deleteSimDispatchOrder error:', e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+// ============ 通用 Sim API 辅助函数 ============
+
+/**
+ * 通用列表查询
+ * 注意：忽略分页参数（page, page_size），它们不是表字段
+ */
+function _getSimList(tableName, params = {}, orderBy = 'id') {
+  const db = getDb()
+  let query = `SELECT * FROM ${tableName} WHERE 1=1`
+  const queryParams = {}
+
+  // 忽略分页参数，它们不是表字段
+  const ignoredKeys = ['page', 'page_size', 'pageSize', 'limit', 'offset']
+
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '' && !ignoredKeys.includes(key)) {
+      query += ` AND ${key} = @${key}`
+      queryParams[key] = value
+    }
+  })
+
+  query += ` ORDER BY ${orderBy}`
+
+  try {
+    return db.prepare(query).all(queryParams)
+  } catch (e) {
+    console.error(`[DB] _getSimList(${tableName}) error:`, e.message)
+    return []
+  }
+}
+
+/**
+ * 通用详情查询
+ */
+function _getSimDetail(tableName, id) {
+  const db = getDb()
+  try {
+    return db.prepare(`SELECT * FROM ${tableName} WHERE id = ?`).get(id)
+  } catch (e) {
+    console.error(`[DB] _getSimDetail(${tableName}) error:`, e.message)
+    return null
+  }
+}
+
+/**
+ * 通用创建
+ */
+function _createSimRecord(tableName, data) {
+  const db = getDb()
+  const keys = Object.keys(data).filter(k => data[k] !== undefined)
+  if (keys.length === 0) {
+    return { success: false, error: '无数据' }
+  }
+  const values = keys.map(k => `@${k}`)
+  const sql = `INSERT INTO ${tableName} (${keys.join(', ')}) VALUES (${values.join(', ')})`
+
+  try {
+    const params = {}
+    keys.forEach(k => { params[k] = data[k] })
+    const result = db.prepare(sql).run(params)
+    return { success: true, id: result.lastInsertRowid }
+  } catch (e) {
+    console.error(`[DB] _createSimRecord(${tableName}) error:`, e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 通用更新
+ */
+function _updateSimRecord(tableName, id, data) {
+  const db = getDb()
+  const fields = []
+  const params = { id }
+
+  Object.entries(data).forEach(([key, value]) => {
+    if (value !== undefined) {
+      fields.push(`${key} = @${key}`)
+      params[key] = value
+    }
+  })
+
+  if (fields.length === 0) {
+    return { success: false, error: '无更新字段' }
+  }
+
+  const sql = `UPDATE ${tableName} SET ${fields.join(', ')} WHERE id = @id`
+
+  try {
+    db.prepare(sql).run(params)
+    return { success: true }
+  } catch (e) {
+    console.error(`[DB] _updateSimRecord(${tableName}) error:`, e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 通用删除
+ */
+function _deleteSimRecord(tableName, id) {
+  const db = getDb()
+  try {
+    db.prepare(`DELETE FROM ${tableName} WHERE id = ?`).run(id)
+    return { success: true }
+  } catch (e) {
+    console.error(`[DB] _deleteSimRecord(${tableName}) error:`, e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+/**
+ * 通用批量创建
+ */
+function _batchCreateSimRecords(tableName, dataArray) {
+  const db = getDb()
+  if (!dataArray || dataArray.length === 0) {
+    return { success: true, count: 0 }
+  }
+
+  const keys = Object.keys(dataArray[0]).filter(k => dataArray[0][k] !== undefined)
+  const values = keys.map(k => `@${k}`)
+  const sql = `INSERT INTO ${tableName} (${keys.join(', ')}) VALUES (${values.join(', ')})`
+
+  const stmt = db.prepare(sql)
+  let count = 0
+
+  try {
+    const transaction = db.transaction((items) => {
+      for (const item of items) {
+        const params = {}
+        keys.forEach(k => { params[k] = item[k] })
+        stmt.run(params)
+        count++
+      }
+    })
+    transaction(dataArray)
+    return { success: true, count }
+  } catch (e) {
+    console.error(`[DB] _batchCreateSimRecords(${tableName}) error:`, e.message)
+    return { success: false, error: e.message }
+  }
+}
+
+// ============ 供应商管理模块 Sim API ============
+
+// 供应商准入审核
+function getSimAuditList(params = {}) { return _getSimList('sim_supplier_audit', params) }
+function getSimAuditDetail(id) { return _getSimDetail('sim_supplier_audit', id) }
+function createSimAudit(data) { return _createSimRecord('sim_supplier_audit', data) }
+function updateSimAudit(id, data) { return _updateSimRecord('sim_supplier_audit', id, data) }
+function updateSimAuditItem(itemId, data) { return _updateSimRecord('sim_supplier_audit_items', itemId, data) }
+
+// AVL名录
+function getSimAvlList(params = {}) { return _getSimList('sim_supplier_avl', params) }
+function getSimAvlDetail(id) { return _getSimDetail('sim_supplier_avl', id) }
+function createSimAvl(data) { return _createSimRecord('sim_supplier_avl', data) }
+function updateSimAvl(id, data) { return _updateSimRecord('sim_supplier_avl', id, data) }
+function deleteSimAvl(id) { return _deleteSimRecord('sim_supplier_avl', id) }
+
+// RFI信息邀请
+function getSimRfiList(params = {}) { return _getSimList('sim_rfi', params) }
+function getSimRfiDetail(id) { return _getSimDetail('sim_rfi', id) }
+function createSimRfi(data) { return _createSimRecord('sim_rfi', data) }
+function updateSimRfi(id, data) { return _updateSimRecord('sim_rfi', id, data) }
+
+// 供应商评分
+function getSimRatingList() { return _getSimList('sim_supplier_rating', {}) }
+function createSimRating(data) { return _createSimRecord('sim_supplier_rating', data) }
+function updateSimRating(id, data) { return _updateSimRecord('sim_supplier_rating', id, data) }
+
+// 采购订单
+function getSimPurchaseOrders(params = {}) { return _getSimList('sim_purchase_orders', params) }
+function getSimPurchaseOrderDetail(id) { return _getSimDetail('sim_purchase_orders', id) }
+function createSimPurchaseOrder(data) { return _createSimRecord('sim_purchase_orders', data) }
+function updateSimPurchaseOrder(id, data) { return _updateSimRecord('sim_purchase_orders', id, data) }
+
+// 电子合同
+function getSimContracts(params = {}) { return _getSimList('sim_contracts', params) }
+function getSimContractDetail(id) { return _getSimDetail('sim_contracts', id) }
+function createSimContract(data) { return _createSimRecord('sim_contracts', data) }
+function updateSimContract(id, data) { return _updateSimRecord('sim_contracts', id, data) }
+
+// 订单跟踪
+function getSimOrderTracking() { return _getSimList('sim_order_tracking', {}) }
+function getSimOrderTrackingDetail(id) { return _getSimDetail('sim_order_tracking', id) }
+function createSimOrderTracking(data) { return _createSimRecord('sim_order_tracking', data) }
+
+// 三单匹配
+function getSimThreeWayMatch(params = {}) { return _getSimList('sim_three_way_match', params) }
+function getSimThreeWayMatchDetail(id) { return _getSimDetail('sim_three_way_match', id) }
+function createSimThreeWayMatch(data) { return _createSimRecord('sim_three_way_match', data) }
+function updateSimThreeWayMatch(id, data) { return _updateSimRecord('sim_three_way_match', id, data) }
+
+// 供应商绩效
+function getSimPerformance() { return _getSimList('sim_supplier_performance', {}) }
+function getSimPerformanceDetail(id) { return _getSimDetail('sim_supplier_performance', id) }
+function createSimPerformance(data) { return _createSimRecord('sim_supplier_performance', data) }
+
+// 配额任务
+function getSimQuotaTasks() { return _getSimList('sim_supplier_quota_tasks', {}) }
+function getSimQuotaTaskDetail(id) { return _getSimDetail('sim_supplier_quota_tasks', id) }
+function createSimQuotaTask(data) { return _createSimRecord('sim_supplier_quota_tasks', data) }
+function updateSimQuotaProfile(taskId, profileId, data) { return _updateSimRecord('sim_supplier_quota_profiles', profileId, data) }
+
+// 履约异常
+function getSimLiabilityOrders() { return _getSimList('sim_liability_orders', {}) }
+function getSimLiabilityOrderDetail(id) { return _getSimDetail('sim_liability_orders', id) }
+function createSimLiabilityOrder(data) { return _createSimRecord('sim_liability_orders', data) }
+function updateSimLiabilityOrder(id, data) { return _updateSimRecord('sim_liability_orders', id, data) }
+
+// 商业索赔
+function getSimClaims() { return _getSimList('sim_claims', {}) }
+function getSimClaimDetail(id) { return _getSimDetail('sim_claims', id) }
+function createSimClaim(data) { return _createSimRecord('sim_claims', data) }
+function updateSimClaim(id, data) { return _updateSimRecord('sim_claims', id, data) }
+
+// ============ 生产计划模块 Sim API ============
+
+// 生产计划
+function getSimPlans(params = {}) {
+  const db = getDb()
+  const query = `
+    SELECT id, plan_no, plan_name, product_name, manager, status, created_at as create_time
+    FROM sim_production_plan ORDER BY id DESC
+  `
+  const STATUS_MAP = {
+    'draft': '待审核',
+    'confirmed': '已确认',
+    'in_progress': '执行中',
+    'completed': '已完成'
+  }
+  const rows = db.prepare(query).all()
+  const items = rows.map(row => ({
+    ...row,
+    status: STATUS_MAP[row.status] || row.status
+  }))
+  return { items, total: items.length }
+}
+function getSimPlanDetail(id) { return _getSimDetail('sim_production_plan', id) }
+function createSimPlan(data) { return _createSimRecord('sim_production_plan', data) }
+function updateSimPlan(id, data) { return _updateSimRecord('sim_production_plan', id, data) }
+function deleteSimPlan(id) { return _deleteSimRecord('sim_production_plan', id) }
+
+// 工单
+function getSimWorkOrders(params = {}) {
+  const db = getDb()
+  const query = `
+    SELECT
+      wo.id,
+      wo.work_order_no as order_no,
+      p.plan_no,
+      wo.product_code,
+      wo.product_name,
+      wo.plan_qty as quantity,
+      wo.actual_qty as completed,
+      wo.start_date,
+      wo.end_date,
+      wo.work_center as team,
+      wo.status as raw_status,
+      wo.created_at as create_time
+    FROM sim_work_orders wo
+    LEFT JOIN sim_production_plan p ON wo.plan_id = p.id
+    ORDER BY wo.id DESC
+  `
+  const STATUS_MAP = {
+    'draft': '待派工',
+    'pending': '待派工',
+    'dispatched': '已派工',
+    'in_progress': '生产中',
+    'confirmed': '已确认',
+    'completed': '已完结',
+    'cancelled': '已取消'
+  }
+  const rows = db.prepare(query).all()
+  const items = rows.map(row => ({
+    ...row,
+    status: STATUS_MAP[row.raw_status] || row.raw_status
+  }))
+  items.forEach(i => delete i.raw_status)
+  console.log('[DB] getSimWorkOrders [v3-JS转换] 返回:', JSON.stringify(items[0], null, 2))
+  return { items, total: items.length }
+}
+function getSimWorkOrderDetail(id) { return _getSimDetail('sim_work_orders', id) }
+function createSimWorkOrder(data) { return _createSimRecord('sim_work_orders', data) }
+function updateSimWorkOrder(id, data) { return _updateSimRecord('sim_work_orders', id, data) }
+function deleteSimWorkOrder(id) { return _deleteSimRecord('sim_work_orders', id) }
+function updateSimWorkOrderProcess(processId, data) { return _updateSimRecord('sim_work_order_processes', processId, data) }
+
+// 基础数据
+function getSimMaterials() { return _getSimList('materials', {}) }
+function getSimForecast() { return _getSimList('product_forecasts', {}) }
+function getSimPlanProducts() { return _getSimList('sim_plan_products', {}) }
+function getSimPlanForecast() { return _getSimList('sim_plan_forecast', {}) }
+function getSimPlanDistribution() { return _getSimList('sim_plan_distribution', {}) }
+function getSimPlanDemand() { return _getSimList('sim_plan_demand', {}) }
+function getSimPlanBom() { return _getSimList('sim_plan_bom', {}) }
+function getSimInventoryParams() { return _getSimList('sim_plan_inventory', {}) }
+function getSimMaterialGroups() { return _getSimList('sim_material_groups', {}) }
+function getSimWorkCenters() { return _getSimList('sim_work_centers', {}) }
+function getSimProcesses() { return _getSimList('sim_processes', {}) }
+
+// 看板数据
+function getSimDashboardStats() { return _getSimList('sim_dashboard_stats', {}) }
+function getSimDashboardDetail() { return _getSimList('sim_dashboard_detail', {}) }
+function getSimDashboardMonitor() { return _getSimList('sim_dashboard_monitor', {}) }
+function getSimDashboardLineStatus() { return _getSimList('sim_dashboard_line_status', {}) }
+function getSimDashboardMaterialStatus() { return _getSimList('sim_dashboard_material_status', {}) }
+function getSimDashboardDecision() { return _getSimList('sim_dashboard_decision', {}) }
+function getSimDashboardMaterial() { return _getSimList('sim_dashboard_material', {}) }
+function getSimDashboardTrend() { return _getSimList('sim_dashboard_trend', {}) }
+
+// ============ 仓储管理模块 Sim API ============
+
+// 产品目录
+function getSimWarehouseProducts(params = {}) { return _getSimList('sim_warehouse_products', params) }
+function createSimWarehouseProduct(data) { return _createSimRecord('sim_warehouse_products', data) }
+function batchCreateSimWarehouseProducts(data) { return _batchCreateSimRecords('sim_warehouse_products', data) }
+
+// 仓库列表（使用 sim_warehouses 表）
+function getSimWarehousesList() { return _getSimList('sim_warehouses', {}) }
+function createSimWarehouse(data) { return _createSimRecord('sim_warehouses', data) }
+function batchCreateSimWarehouses(data) { return _batchCreateSimRecords('sim_warehouses', data) }
+
+// 入库单
+function getSimInboundList(params = {}) { return _getSimList('sim_warehouse_inbound', params) }
+function getSimInboundDetail(id) { return _getSimDetail('sim_warehouse_inbound', id) }
+function createSimInbound(data) { return _createSimRecord('sim_warehouse_inbound', data) }
+function updateSimInbound(id, data) { return _updateSimRecord('sim_warehouse_inbound', id, data) }
+function deleteSimInbound(id) { return _deleteSimRecord('sim_warehouse_inbound', id) }
+
+// 库存
+function getSimStock(params = {}) { return _getSimList('sim_warehouse_stock', params) }
+function createSimStock(data) { return _createSimRecord('sim_warehouse_stock', data) }
+function updateSimStock(id, data) { return _updateSimRecord('sim_warehouse_stock', id, data) }
+function deleteSimStock(id) { return _deleteSimRecord('sim_warehouse_stock', id) }
+function batchCreateSimStock(data) { return _batchCreateSimRecords('sim_warehouse_stock', data) }
+
+// 调拨单
+function getSimTransferList(params = {}) { return _getSimList('sim_warehouse_transfer', params) }
+function getSimTransferDetail(id) { return _getSimDetail('sim_warehouse_transfer', id) }
+function createSimTransfer(data) { return _createSimRecord('sim_warehouse_transfer', data) }
+function updateSimTransfer(id, data) { return _updateSimRecord('sim_warehouse_transfer', id, data) }
+function deleteSimTransfer(id) { return _deleteSimRecord('sim_warehouse_transfer', id) }
+
+// 出库单
+function getSimOutboundList(params = {}) { return _getSimList('sim_warehouse_outbound', params) }
+function getSimOutboundDetail(id) { return _getSimDetail('sim_warehouse_outbound', id) }
+function createSimOutbound(data) { return _createSimRecord('sim_warehouse_outbound', data) }
+function updateSimOutbound(id, data) { return _updateSimRecord('sim_warehouse_outbound', id, data) }
+function deleteSimOutbound(id) { return _deleteSimRecord('sim_warehouse_outbound', id) }
+
+// 省市区
+function getSimRegions() { return _getSimList('sim_regions', {}) }
+function getSimCities(province) {
+  const db = getDb()
+  try {
+    return db.prepare('SELECT DISTINCT city FROM sim_regions WHERE province = ?').all(province)
+  } catch (e) {
+    console.error('[DB] getSimCities error:', e.message)
+    return []
+  }
+}
+function getSimDistricts(province, city) {
+  const db = getDb()
+  try {
+    return db.prepare('SELECT DISTINCT district FROM sim_regions WHERE province = ? AND city = ?').all(province, city)
+  } catch (e) {
+    console.error('[DB] getSimDistricts error:', e.message)
+    return []
+  }
+}
+function batchCreateSimRegions(data) { return _batchCreateSimRecords('sim_regions', data) }
+
+// 出入库类型
+function getSimInboundOutboundTypes(direction) {
+  const db = getDb()
+  try {
+    if (direction) {
+      return db.prepare('SELECT * FROM sim_inbound_outbound_types WHERE direction = ?').all(direction)
+    }
+    return db.prepare('SELECT * FROM sim_inbound_outbound_types').all()
+  } catch (e) {
+    console.error('[DB] getSimInboundOutboundTypes error:', e.message)
+    return []
+  }
+}
+function batchCreateSimInboundOutboundTypes(data) { return _batchCreateSimRecords('sim_inbound_outbound_types', data) }
+
+// 部门
+function getSimDepartments() { return _getSimList('sim_departments', {}) }
+function batchCreateSimDepartments(data) { return _batchCreateSimRecords('sim_departments', data) }
+
+// ============ 配送管理模块补充 ============
+
+// 配送订单补充
+function getSimDeliveryOrderDetail(id) { return _getSimDetail('sim_delivery_orders', id) }
+function createSimDeliveryOrder(data) { return _createSimRecord('sim_delivery_orders', data) }
+function deleteSimDeliveryOrder(id) { return _deleteSimRecord('sim_delivery_orders', id) }
+function batchCreateSimDeliveryOrders(data) { return _batchCreateSimRecords('sim_delivery_orders', data) }
+
+// 拣货任务补充
+function getSimPickingTaskDetail(id) { return _getSimDetail('sim_picking_tasks', id) }
+function deleteSimPickingTask(id) { return _deleteSimRecord('sim_picking_tasks', id) }
+function batchCreateSimPickingTasks(data) { return _batchCreateSimRecords('sim_picking_tasks', data) }
+
+// 配送调度补充
+function batchCreateSimDispatchOrders(data) { return _batchCreateSimRecords('sim_dispatch_orders', data) }
+
+// 配送环节更新
+function updateSimDispatchLoading(id, data) {
+  return _updateSimRecord('sim_dispatch_orders', id, { ...data, loading_done: 1 })
+}
+function updateSimDispatchDelivering(id) {
+  return _updateSimRecord('sim_dispatch_orders', id, { delivering_done: 1, status: 'delivering' })
+}
+function updateSimDispatchSigned(id, data) {
+  return _updateSimRecord('sim_dispatch_orders', id, { ...data, signed_done: 1, status: 'signed' })
+}
+function updateSimDispatchException(id, data) {
+  return _updateSimRecord('sim_dispatch_orders', id, { ...data, status: 'exception' })
+}
+
 // ============ 导出 ============
 module.exports = {
   initDb,
@@ -1893,6 +3003,154 @@ module.exports = {
   getInventoryExportData,
   getExpenseExportData,
   getPurchaseTotalAmount,
+  // 数据管理（导出/导入/备份）
+  getSystemStats,
+  exportAllTables,
+  importAllTables,
+  getBackupDir,
+  getBackupList,
+  createBackup,
+  restoreBackup,
+  deleteBackup,
+  resetDatabase,
+  // 配送管理模块 Sim API
+  getSimDeliveryOrders,
+  getSimDeliveryOrderDetail,
+  createSimDeliveryOrder,
+  updateSimDeliveryOrder,
+  deleteSimDeliveryOrder,
+  batchCreateSimDeliveryOrders,
+  getSimWarehouses,
+  getSimPickingTasks,
+  getSimPickingTaskDetail,
+  createSimPickingTask,
+  updateSimPickingTask,
+  deleteSimPickingTask,
+  batchCreateSimPickingTasks,
+  getSimDispatchOrders,
+  getSimDispatchOrderDetail,
+  createSimDispatchOrder,
+  updateSimDispatchOrder,
+  deleteSimDispatchOrder,
+  batchCreateSimDispatchOrders,
+  updateSimDispatchLoading,
+  updateSimDispatchDelivering,
+  updateSimDispatchSigned,
+  updateSimDispatchException,
+  // 供应商管理模块 Sim API
+  getSimAuditList,
+  getSimAuditDetail,
+  createSimAudit,
+  updateSimAudit,
+  updateSimAuditItem,
+  getSimAvlList,
+  getSimAvlDetail,
+  createSimAvl,
+  updateSimAvl,
+  deleteSimAvl,
+  getSimRfiList,
+  getSimRfiDetail,
+  createSimRfi,
+  updateSimRfi,
+  getSimRatingList,
+  createSimRating,
+  updateSimRating,
+  getSimPurchaseOrders,
+  getSimPurchaseOrderDetail,
+  createSimPurchaseOrder,
+  updateSimPurchaseOrder,
+  getSimContracts,
+  getSimContractDetail,
+  createSimContract,
+  updateSimContract,
+  getSimOrderTracking,
+  getSimOrderTrackingDetail,
+  createSimOrderTracking,
+  getSimThreeWayMatch,
+  getSimThreeWayMatchDetail,
+  createSimThreeWayMatch,
+  updateSimThreeWayMatch,
+  getSimPerformance,
+  getSimPerformanceDetail,
+  createSimPerformance,
+  getSimQuotaTasks,
+  getSimQuotaTaskDetail,
+  createSimQuotaTask,
+  updateSimQuotaProfile,
+  getSimLiabilityOrders,
+  getSimLiabilityOrderDetail,
+  createSimLiabilityOrder,
+  updateSimLiabilityOrder,
+  getSimClaims,
+  getSimClaimDetail,
+  createSimClaim,
+  updateSimClaim,
+  // 生产计划模块 Sim API
+  getSimPlans,
+  getSimPlanDetail,
+  createSimPlan,
+  updateSimPlan,
+  deleteSimPlan,
+  getSimWorkOrders,
+  getSimWorkOrderDetail,
+  createSimWorkOrder,
+  updateSimWorkOrder,
+  deleteSimWorkOrder,
+  updateSimWorkOrderProcess,
+  getSimMaterials,
+  getSimForecast,
+  getSimPlanProducts,
+  getSimPlanForecast,
+  getSimPlanDistribution,
+  getSimPlanDemand,
+  getSimPlanBom,
+  getSimInventoryParams,
+  getSimMaterialGroups,
+  getSimWorkCenters,
+  getSimProcesses,
+  getSimDashboardStats,
+  getSimDashboardDetail,
+  getSimDashboardMonitor,
+  getSimDashboardLineStatus,
+  getSimDashboardMaterialStatus,
+  getSimDashboardDecision,
+  getSimDashboardMaterial,
+  getSimDashboardTrend,
+  // 仓储管理模块 Sim API
+  getSimWarehouseProducts,
+  createSimWarehouseProduct,
+  batchCreateSimWarehouseProducts,
+  getSimWarehousesList,
+  createSimWarehouse,
+  batchCreateSimWarehouses,
+  getSimInboundList,
+  getSimInboundDetail,
+  createSimInbound,
+  updateSimInbound,
+  deleteSimInbound,
+  getSimStock,
+  createSimStock,
+  updateSimStock,
+  deleteSimStock,
+  batchCreateSimStock,
+  getSimTransferList,
+  getSimTransferDetail,
+  createSimTransfer,
+  updateSimTransfer,
+  deleteSimTransfer,
+  getSimOutboundList,
+  getSimOutboundDetail,
+  createSimOutbound,
+  updateSimOutbound,
+  deleteSimOutbound,
+  getSimRegions,
+  getSimCities,
+  getSimDistricts,
+  batchCreateSimRegions,
+  getSimInboundOutboundTypes,
+  batchCreateSimInboundOutboundTypes,
+  getSimDepartments,
+  batchCreateSimDepartments,
   // Generic
   executeQuery
 }

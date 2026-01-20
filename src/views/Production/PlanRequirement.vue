@@ -301,11 +301,13 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Search, RefreshLeft, View, Plus, Delete, Document } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
+const loading = ref(false)
 
 // 默认日期（动态年份）
 const defaultDate = computed(() => systemStore.systemDate)
@@ -334,8 +336,8 @@ const generatedProductNo = computed(() => {
   return `FG${year}${month}${day}0001`
 })
 
-// 产品选项（10种产品）
-const productOptions = [
+// 产品选项（从 API 加载）
+const productOptions = ref([
   { code: 'Ct95221', name: '经典风味·农家优选礼盒', attr: '礼盒装', spec: '标准装', unit: '盒' },
   { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', attr: '分享装', spec: '2kg/件', unit: '件' },
   { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', attr: '进口', spec: 'JJ级/2斤', unit: '箱' },
@@ -346,7 +348,7 @@ const productOptions = [
   { code: 'Ct95228', name: '半成品净菜组合', attr: '净菜', spec: '组合装', unit: '箱' },
   { code: 'Ct95229', name: '农家粗粮杂粮大礼包', attr: '礼盒装', spec: '大礼包', unit: '套' },
   { code: 'Ct95230', name: '野生干货菌菇礼包', attr: '干货', spec: '礼盒装', unit: '盒' }
-]
+])
 
 // 生产计划明细
 const planDetails = ref([
@@ -364,7 +366,7 @@ const removeProductRow = (index) => {
 }
 
 const handleProductSelect = (row) => {
-  const product = productOptions.find(p => p.code === row.productId)
+  const product = productOptions.value.find(p => p.code === row.productId)
   if (product) {
     row.name = product.name
     row.code = product.code
@@ -380,7 +382,7 @@ const activeTab = ref('forecast')
 // ==================== 年货节市场预测表 ====================
 const forecastSearch = ref({ code: '', name: '' })
 
-const forecastData = [
+const forecastData = ref([
   { code: 'Ct95221', name: '经典风味·农家优选礼盒', unit: '盒', t1: 1850, t2: 2135, t3: 2500, t4: 2625, t5: 1888 },
   { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', unit: '件', t1: 1256, t2: 1525, t3: 1875, t4: 2353, t5: 1920 },
   { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', unit: '箱', t1: 510, t2: 708, t3: 912, t4: 905, t5: 1140 },
@@ -391,10 +393,10 @@ const forecastData = [
   { code: 'Ct95228', name: '半成品净菜组合', unit: '箱', t1: 3262, t2: 3325, t3: 2922, t4: 2500, t5: 1955 },
   { code: 'Ct95229', name: '农家粗粮杂粮大礼包', unit: '套', t1: 1288, t2: 1344, t3: 1524, t4: 1620, t5: 1700 },
   { code: 'Ct95230', name: '野生干货菌菇礼包', unit: '盒', t1: 82, t2: 152, t3: 200, t4: 150, t5: 140 }
-]
+])
 
 const filteredForecastData = computed(() => {
-  return forecastData.filter(item => {
+  return forecastData.value.filter(item => {
     const codeMatch = !forecastSearch.value.code || item.code.toLowerCase().includes(forecastSearch.value.code.toLowerCase())
     const nameMatch = !forecastSearch.value.name || item.name.toLowerCase().includes(forecastSearch.value.name.toLowerCase())
     return codeMatch && nameMatch
@@ -408,7 +410,7 @@ const resetForecastSearch = () => { forecastSearch.value = { code: '', name: '' 
 const distributionSearch = ref({ code: '', destination: '', coldChain: '' })
 const distributionPage = ref(1)
 
-const distributionData = [
+const distributionData = ref([
   { code: 'Ct95221', name: '经典风味·农家优选礼盒', destination: '广州中心仓', weight: '50%', stock: '200 盒', time: '0.5 天', cold: '否' },
   { code: 'Ct95221', name: '经典风味·农家优选礼盒', destination: '深圳分仓', weight: '30%', stock: '100 盒', time: '1.0 天', cold: '否' },
   { code: 'Ct95221', name: '经典风味·农家优选礼盒', destination: '上海分仓', weight: '20%', stock: '50 盒', time: '0.5 天', cold: '否' },
@@ -444,10 +446,10 @@ const distributionData = [
   { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '深圳分仓', weight: '20%', stock: '100 盒', time: '1.0 天', cold: '否' },
   { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '上海分仓', weight: '20%', stock: '80 盒', time: '0.5 天', cold: '否' },
   { code: 'Ct95230', name: '野生干货菌菇礼包', destination: '南京分仓', weight: '20%', stock: '60 盒', time: '1.0 天', cold: '否' }
-]
+])
 
 const filteredDistributionData = computed(() => {
-  return distributionData.filter(item => {
+  return distributionData.value.filter(item => {
     const codeMatch = !distributionSearch.value.code || item.code.toLowerCase().includes(distributionSearch.value.code.toLowerCase())
     const destMatch = !distributionSearch.value.destination || item.destination.includes(distributionSearch.value.destination)
     const coldMatch = !distributionSearch.value.coldChain || item.cold === distributionSearch.value.coldChain
@@ -469,7 +471,8 @@ const resetDistributionSearch = () => {
 // ==================== 需求与产能参数表 ====================
 const selectedTime = ref('T7')
 
-const demandDataByTime = {
+// 需求数据（从 API 加载，包含 T1-T15）
+const demandDataByTime = ref({
   'T1': [
     { code: 'Ct95221', name: '经典风味·农家优选礼盒', demand: 1850, unit: '盒', capacity: '2000套/天', speed: '250套/小时' },
     { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', demand: 1256, unit: '件', capacity: '3000件/天', speed: '375件/小时' },
@@ -494,7 +497,7 @@ const demandDataByTime = {
     { code: 'Ct95229', name: '农家粗粮杂粮大礼包', demand: 1524, unit: '套', capacity: '1200套/天', speed: '150套/小时' },
     { code: 'Ct95230', name: '野生干货菌菇礼包', demand: 200, unit: '盒', capacity: '800盒/天', speed: '100盒/小时' }
   ]
-}
+})
 
 // Seeded PRNG (mulberry32) - 确保相同种子产生相同随机序列
 function mulberry32(seed) {
@@ -507,22 +510,27 @@ function mulberry32(seed) {
   }
 }
 
-// 为其他时间段生成确定性模拟数据（种子绑定年份+时段）
-for (let i = 2; i <= 15; i++) {
-  if (!demandDataByTime[`T${i}`]) {
-    const seed = systemStore.systemYear * 100 + i
-    const rnd = mulberry32(seed)
-    demandDataByTime[`T${i}`] = demandDataByTime['T1'].map(item => ({
-      ...item,
-      demand: Math.round(item.demand * (0.8 + rnd() * 0.4))
-    }))
+// 生成 T2-T15 额外时段数据
+function generateExtraTimeSlots() {
+  for (let i = 2; i <= 15; i++) {
+    if (!demandDataByTime.value[`T${i}`]) {
+      const seed = systemStore.systemYear * 100 + i
+      const rnd = mulberry32(seed)
+      demandDataByTime.value[`T${i}`] = demandDataByTime.value['T1'].map(item => ({
+        ...item,
+        demand: Math.round(item.demand * (0.8 + rnd() * 0.4))
+      }))
+    }
   }
 }
 
-const currentDemandData = ref([...demandDataByTime['T7']])
+// 初始化时生成额外时段
+generateExtraTimeSlots()
+
+const currentDemandData = ref([...demandDataByTime.value['T7']])
 
 const updateDemandData = () => {
-  currentDemandData.value = demandDataByTime[selectedTime.value] || demandDataByTime['T1']
+  currentDemandData.value = demandDataByTime.value[selectedTime.value] || demandDataByTime.value['T1']
 }
 
 // ==================== BOM弹窗 ====================
@@ -530,7 +538,8 @@ const bomModalVisible = ref(false)
 const currentProduct = ref(null)
 const currentBOMData = ref([])
 
-const bomDataMap = {
+// BOM 数据（从 API 加载）
+const bomDataMap = ref({
   'Ct95221': [
     { no: 1, name: '定制礼盒(包材)', spec: '1个', usage: '1个', price: '2元/个', capacity: '2200个' },
     { no: 2, name: '东山虾皮', spec: '250g/袋', usage: '2袋', price: '55元/袋', capacity: '10000袋' },
@@ -598,11 +607,11 @@ const bomDataMap = {
     { no: 4, name: '松茸干', spec: '50g/袋', usage: '1袋', price: '80元/袋', capacity: '1000袋' },
     { no: 5, name: '羊肚菌', spec: '50g/袋', usage: '1袋', price: '120元/袋', capacity: '800袋' }
   ]
-}
+})
 
 const showBOMModal = (product) => {
   currentProduct.value = product
-  currentBOMData.value = bomDataMap[product.code] || []
+  currentBOMData.value = bomDataMap.value[product.code] || []
   bomModalVisible.value = true
 }
 
@@ -610,7 +619,8 @@ const showBOMModal = (product) => {
 const inventoryModalVisible = ref(false)
 const currentInventoryData = ref([])
 
-const inventoryDataMap = {
+// 库存参数数据（从 API 加载）
+const inventoryDataMap = ref({
   'Ct95221': [
     { no: 1, name: '定制礼盒', current: '300个', inTransit: '200个', safety: '100个', leadTime: '3天' },
     { no: 2, name: '东山虾皮', current: '1000袋', inTransit: '1000袋', safety: '500袋', leadTime: '2天' },
@@ -688,11 +698,11 @@ const inventoryDataMap = {
     { no: 5, name: '羊肚菌', current: '80袋', inTransit: '60袋', safety: '40袋', leadTime: '7天' },
     { no: 6, name: '干货菌菇礼包(成品)', current: '0盒', inTransit: '0盒', safety: '0盒', leadTime: '1天(组装周期)' }
   ]
-}
+})
 
 const showInventoryModal = (product) => {
   currentProduct.value = product
-  currentInventoryData.value = inventoryDataMap[product.code] || []
+  currentInventoryData.value = inventoryDataMap.value[product.code] || []
   inventoryModalVisible.value = true
 }
 
@@ -710,6 +720,99 @@ const logisticsShippingData = [
   { type: '连锁超市(B端)', quantity: '1500套', requirement: '需使用4.2米冷链专车，批量发货' },
   { type: '电商散单(C端)', quantity: '1000套', requirement: '需对接快递公司，小件发货' }
 ]
+
+// ==================== 数据加载 ====================
+async function loadData() {
+  loading.value = true
+  try {
+    // 加载产品选项
+    const productsRes = await dbAPI.getSimPlanProducts()
+    if (productsRes.success && productsRes.data) {
+      const products = productsRes.data.items || productsRes.data || []
+      if (Array.isArray(products) && products.length > 0) {
+        productOptions.value = products.map(p => ({
+          code: p.product_code,
+          name: p.product_name,
+          spec: p.unit || '盒'
+        }))
+      }
+    }
+
+    // 加载市场预测数据
+    const forecastsRes = await dbAPI.getSimPlanForecast()
+    if (forecastsRes.success && forecastsRes.data) {
+      const forecasts = forecastsRes.data.items || forecastsRes.data || []
+      if (Array.isArray(forecasts) && forecasts.length > 0) {
+        forecastData.value = forecasts.map(f => ({
+          code: f.product_code,
+          name: f.product_name,
+          unit: f.unit,
+          t1: f.t1,
+          t2: f.t2,
+          t3: f.t3,
+          t4: f.t4,
+          t5: f.t5
+        }))
+      }
+    }
+
+    // 加载区域分布数据
+    const distributionsRes = await dbAPI.getSimPlanDistribution()
+    if (distributionsRes.success && distributionsRes.data) {
+      const distributions = distributionsRes.data.items || distributionsRes.data || []
+      if (Array.isArray(distributions) && distributions.length > 0) {
+        distributionData.value = distributions.map(d => ({
+          code: d.product_code,
+          name: d.product_name,
+          destination: d.destination,
+          weight: d.weight,
+          stock: d.stock,
+          time: d.transport_time,
+          cold: d.cold_chain
+        }))
+      }
+    }
+
+    // 加载需求与产能数据
+    const demandsRes = await dbAPI.getSimPlanDemand()
+    if (demandsRes.success && demandsRes.data) {
+      const demands = demandsRes.data.items || demandsRes.data || []
+      if (Array.isArray(demands) && demands.length > 0) {
+        // 按时间段分组
+        const grouped = {}
+        demands.forEach(d => {
+          const time = d.time_period
+          if (!grouped[time]) grouped[time] = []
+          grouped[time].push({
+            code: d.product_code,
+            name: d.product_name,
+            demand: d.demand,
+            unit: d.unit,
+            capacity: d.capacity,
+            speed: d.speed
+          })
+        })
+        // 更新 demandDataByTime
+        Object.keys(grouped).forEach(time => {
+          demandDataByTime.value[time] = grouped[time]
+        })
+      }
+    }
+
+    // 生成额外时段数据
+    generateExtraTimeSlots()
+    updateDemandData()
+  } catch (error) {
+    console.error('加载计划需求数据失败:', error)
+    // 失败时使用已初始化的默认数据
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadData()
+})
 </script>
 
 <style scoped>

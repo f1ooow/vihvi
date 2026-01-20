@@ -333,99 +333,133 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Plus, Clock, CircleCheck, Box, List, View, Delete, Switch, Right, ArrowLeft
 } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
 
-// 格式化单号（使用系统年份）
-const formatDocId = (prefix, num) => `${prefix}${systemStore.systemYear}${String(num).padStart(4, '0')}`
+// ========== API加载的数据 ==========
+const PRODUCT_CATALOG = ref([])
+const WAREHOUSES = ref([])
+const DEPARTMENTS = ref([])
+const stockData = ref({})
+const apiTransferOrders = ref([])
+const loading = ref(false)
 
-// ========== 常量数据 ==========
-const PRODUCT_CATALOG = [
-  { id: 'P1', name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱' },
-  { id: 'P2', name: '有机芥蓝', code: 'YJJL-02', brand: '绿源有机园', model: '1kg/捆', unit: '捆' },
-  { id: 'P3', name: '东山海产干货', code: 'DSHC-03', brand: '东山海品', model: '礼盒装', unit: '盒' },
-  { id: 'P4', name: '云霄枇杷膏', code: 'YXPP-04', brand: '云霄古方', model: '250ml/瓶', unit: '瓶' },
-  { id: 'P5', name: '名品水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐' }
-]
+// 加载基础数据
+const loadBaseData = async () => {
+  try {
+    const [productsRes, warehousesRes, departmentsRes, stockRes] = await Promise.all([
+      dbAPI.getSimWarehouseProducts(),
+      dbAPI.getSimWarehousesList(),
+      dbAPI.getSimDepartments(),
+      dbAPI.getSimStock()
+    ])
 
-const WAREHOUSES = ['华南分拨中心', '华东配送中心', '华北集散中心', '华中前置仓']
-const DEPARTMENTS = ['物流部', '仓储部', '采购部', '销售部', '运营部', '质检部']
+    if (productsRes.success) {
+      const items = productsRes.data.items || productsRes.data || []
+      console.log('[WarehouseStock] 产品原始数据:', items)
+      PRODUCT_CATALOG.value = items.map((p, idx) => ({
+        id: `P${idx + 1}`,
+        name: p.product_name,
+        code: p.product_code,
+        brand: p.brand,
+        model: p.model,
+        unit: p.unit
+      }))
+      console.log('[WarehouseStock] PRODUCT_CATALOG:', PRODUCT_CATALOG.value)
+    }
 
-// ========== 共享库存数据 ==========
-const stockData = reactive({
-  '华南分拨中心': { 'MYG-01': 8, 'YJJL-02': 500, 'DSHC-03': 85, 'YXPP-04': 400, 'ZZSXC-05': 300 },
-  '华东配送中心': { 'MYG-01': 200, 'YJJL-02': 300, 'DSHC-03': 60, 'YXPP-04': 150, 'ZZSXC-05': 550 }
+    if (warehousesRes.success) {
+      const whData = warehousesRes.data.items || warehousesRes.data || []
+      console.log('[WarehouseStock] 仓库原始数据:', whData)
+      if (Array.isArray(whData)) {
+        WAREHOUSES.value = whData.map(w => w.warehouse_name)
+        console.log('[WarehouseStock] WAREHOUSES:', WAREHOUSES.value)
+      }
+    }
+
+    if (departmentsRes.success) {
+      const deptData = departmentsRes.data.items || departmentsRes.data || []
+      if (Array.isArray(deptData)) {
+        DEPARTMENTS.value = deptData.map(d => d.dept_name)
+      }
+    }
+
+    // 构建库存数据结构
+    if (stockRes.success) {
+      const stockItems = stockRes.data.items || stockRes.data || []
+      console.log('[WarehouseStock] 库存数据:', stockItems)
+      const newStockData = {}
+      stockItems.forEach(s => {
+        if (!newStockData[s.warehouse]) newStockData[s.warehouse] = {}
+        newStockData[s.warehouse][s.product_code] = s.quantity
+      })
+      stockData.value = newStockData
+      console.log('[WarehouseStock] stockData:', JSON.stringify(stockData.value))
+    } else {
+      console.warn('[WarehouseStock] 加载库存失败:', stockRes)
+    }
+  } catch (e) {
+    console.error('加载基础数据失败:', e)
+    ElMessage.error('加载基础数据失败')
+  }
+}
+
+// 加载调拨单数据
+const loadTransferOrders = async () => {
+  loading.value = true
+  try {
+    const res = await dbAPI.getSimTransferList()
+    if (res.success) {
+      const items = res.data.items || res.data || []
+      apiTransferOrders.value = items.map(o => ({
+        id: o.transfer_no,
+        dbId: o.id,
+        type: o.transfer_type,
+        applyDate: o.apply_date,
+        expectDate: o.expect_date,
+        applicant: o.applicant,
+        dept: o.department,
+        fromWh: o.from_warehouse,
+        toWh: o.to_warehouse,
+        items: typeof o.items === 'string' ? JSON.parse(o.items) : (o.items || []),
+        totalQty: o.total_qty,
+        status: o.status === 'completed' ? '调拨完成' : '待调拨'
+      }))
+    }
+  } catch (e) {
+    console.error('加载调拨单失败:', e)
+    ElMessage.error('加载调拨单失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(async () => {
+  await loadBaseData()
+  await loadTransferOrders()
 })
 
-const getStockCount = (wh, code) => stockData[wh]?.[code] || 0
+const getStockCount = (wh, code) => stockData.value[wh]?.[code] || 0
 
 const updatePhysicalStock = (wh, code, qty, op = 'add') => {
-  if (!stockData[wh]) stockData[wh] = {}
-  const current = stockData[wh][code] || 0
-  stockData[wh][code] = op === 'add' ? current + qty : Math.max(0, current - qty)
+  if (!stockData.value[wh]) stockData.value[wh] = {}
+  const current = stockData.value[wh][code] || 0
+  stockData.value[wh][code] = op === 'add' ? current + qty : Math.max(0, current - qty)
 }
 
 // ========== 调拨单数据 ==========
-// 初始假数据（使用 computed 实现动态年份）
-const initialTransferOrders = computed(() => [
-  {
-    id: formatDocId('DB', 1),
-    type: '库存预警',
-    applyDate: systemStore.offsetDate('2024-01-16'),
-    expectDate: systemStore.offsetDate('2024-01-19'),
-    applicant: '张三',
-    dept: '仓储部',
-    fromWh: '华东配送中心',
-    toWh: '华南分拨中心',
-    items: [
-      { name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱', batch: `BT${systemStore.systemYear}0110`, qty: 100 }
-    ],
-    totalQty: 100,
-    status: '调拨完成'
-  },
-  {
-    id: formatDocId('DB', 2),
-    type: '满仓调离',
-    applyDate: systemStore.offsetDate('2024-01-18'),
-    expectDate: systemStore.offsetDate('2024-01-21'),
-    applicant: '李四',
-    dept: '仓储部',
-    fromWh: '华南分拨中心',
-    toWh: '华东配送中心',
-    items: [
-      { name: '有机芥蓝', code: 'YJJL-02', brand: '绿源有机园', model: '1kg/捆', unit: '捆', batch: `BT${systemStore.systemYear}0115`, qty: 200 }
-    ],
-    totalQty: 200,
-    status: '调拨完成'
-  },
-  {
-    id: formatDocId('DB', 3),
-    type: '库存预警',
-    applyDate: systemStore.offsetDate('2024-01-20'),
-    expectDate: systemStore.offsetDate('2024-01-23'),
-    applicant: '王五',
-    dept: '运营部',
-    fromWh: '华南分拨中心',
-    toWh: '华北集散中心',
-    items: [
-      { name: '名品水仙茶', code: 'ZZSXC-05', brand: '水仙名茶', model: '特级250g', unit: '罐', batch: `BT${systemStore.systemYear}0118`, qty: 150 }
-    ],
-    totalQty: 150,
-    status: '待调拨'
-  }
-])
-
 // 用户新增的调拨单
 const userAddedTransfers = ref([])
 
 // 合并显示
-const transferOrders = computed(() => [...userAddedTransfers.value, ...initialTransferOrders.value])
+const transferOrders = computed(() => [...userAddedTransfers.value, ...apiTransferOrders.value])
 const showTransferForm = ref(false)
 const showDetail = ref(false)
 const currentDetail = ref(null)
@@ -485,7 +519,7 @@ const totalQty = computed(() => items.value.reduce((sum, item) => sum + (item.qt
 
 // 选择产品时自动填充
 const onProductSelect = (productName, index) => {
-  const p = PRODUCT_CATALOG.find(x => x.name === productName)
+  const p = PRODUCT_CATALOG.value.find(x => x.name === productName)
   if (p) {
     items.value[index] = {
       ...items.value[index],
@@ -520,7 +554,7 @@ const removeItem = (index) => {
 }
 
 // 提交调拨单
-const submitTransfer = () => {
+const submitTransfer = async () => {
   if (!form.type) {
     ElMessage.warning('请选择调拨类型')
     return
@@ -546,29 +580,63 @@ const submitTransfer = () => {
     return
   }
 
-  const order = {
-    ...form,
-    id: form.orderId,
-    items: items.value.filter(i => i.name),
-    totalQty: totalQty.value,
-    status: '待调拨'
+  const orderItems = items.value.filter(i => i.name)
+  const apiData = {
+    transfer_no: form.orderId,
+    transfer_type: form.type,
+    apply_date: form.applyDate,
+    expect_date: form.expectDate,
+    applicant: form.applicant,
+    department: form.dept,
+    from_warehouse: form.fromWh,
+    to_warehouse: form.toWh,
+    items: orderItems,
+    total_qty: totalQty.value,
+    status: 'pending'
   }
 
-  userAddedTransfers.value.unshift(order)
-  showTransferForm.value = false
-  ElMessage.success('调拨单创建成功')
+  try {
+    const res = await dbAPI.createSimTransfer(apiData)
+    if (res.success) {
+      showTransferForm.value = false
+      ElMessage.success('调拨单创建成功')
+      await loadTransferOrders()
+    } else {
+      ElMessage.error('创建调拨单失败')
+    }
+  } catch (e) {
+    console.error('创建调拨单失败:', e)
+    ElMessage.error('创建调拨单失败')
+  }
 }
 
 // 执行调离
-const executeTransfer = (order) => {
-  order.items.forEach(item => {
-    // 调出仓扣减
-    updatePhysicalStock(order.fromWh, item.code, item.qty, 'sub')
-    // 调入仓增加
-    updatePhysicalStock(order.toWh, item.code, item.qty, 'add')
-  })
-  order.status = '调拨完成'
-  ElMessage.success('实物库存已完成划拨')
+const executeTransfer = async (order) => {
+  try {
+    if (order.dbId) {
+      const res = await dbAPI.updateSimTransfer(order.dbId, { status: 'completed' })
+      if (res.success) {
+        order.items.forEach(item => {
+          updatePhysicalStock(order.fromWh, item.code, item.qty, 'sub')
+          updatePhysicalStock(order.toWh, item.code, item.qty, 'add')
+        })
+        order.status = '调拨完成'
+        ElMessage.success('实物库存已完成划拨')
+      } else {
+        ElMessage.error('执行调离失败')
+      }
+    } else {
+      order.items.forEach(item => {
+        updatePhysicalStock(order.fromWh, item.code, item.qty, 'sub')
+        updatePhysicalStock(order.toWh, item.code, item.qty, 'add')
+      })
+      order.status = '调拨完成'
+      ElMessage.success('实物库存已完成划拨')
+    }
+  } catch (e) {
+    console.error('执行调离失败:', e)
+    ElMessage.error('执行调离失败')
+  }
 }
 
 // 查看详情

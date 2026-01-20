@@ -57,12 +57,13 @@
             <el-date-picker v-model="filters.endDate" type="date" placeholder="选择日期" format="YYYY-MM-DD" value-format="YYYY-MM-DD" style="width: 140px" />
           </el-form-item>
           <el-form-item label="费用类型">
-            <el-select v-model="filters.expenseType" clearable placeholder="全部类型" style="width: 120px">
-              <el-option label="物流费用" value="物流费用" />
-              <el-option label="仓储费用" value="仓储费用" />
-              <el-option label="人工费用" value="人工费用" />
-              <el-option label="采购费用" value="采购费用" />
-              <el-option label="管理费用" value="管理费用" />
+            <el-select v-model="filters.expenseType" clearable placeholder="全部类型" style="width: 130px">
+              <el-option label="运输费" value="运输费" />
+              <el-option label="仓储费" value="仓储费" />
+              <el-option label="人工费" value="人工费" />
+              <el-option label="包装费" value="包装费" />
+              <el-option label="水电费" value="水电费" />
+              <el-option label="设备维护费" value="设备维护费" />
             </el-select>
           </el-form-item>
           <el-form-item label="审批状态">
@@ -171,11 +172,12 @@
         </el-form-item>
         <el-form-item label="费用类型" prop="expense_type">
           <el-select v-model="formData.expense_type" placeholder="请选择费用类型" style="width: 100%">
-            <el-option label="物流费用" value="物流费用" />
-            <el-option label="仓储费用" value="仓储费用" />
-            <el-option label="人工费用" value="人工费用" />
-            <el-option label="采购费用" value="采购费用" />
-            <el-option label="管理费用" value="管理费用" />
+            <el-option label="运输费" value="运输费" />
+            <el-option label="仓储费" value="仓储费" />
+            <el-option label="人工费" value="人工费" />
+            <el-option label="包装费" value="包装费" />
+            <el-option label="水电费" value="水电费" />
+            <el-option label="设备维护费" value="设备维护费" />
           </el-select>
         </el-form-item>
         <el-form-item label="费用科目" prop="expense_category">
@@ -286,7 +288,15 @@ function formatNumber(value) { return (!value && value !== 0) ? '0' : Number(val
 
 function getStatusType(status) { return { '已审批': 'success', '待审批': 'warning', '审批中': 'info' }[status] || 'info' }
 function getTypeTagType(type) {
-  return { '物流费用': '', '仓储费用': 'success', '人工费用': 'warning', '采购费用': 'danger', '管理费用': 'info' }[type] || ''
+  // 费用类型：运输费、仓储费、人工费、包装费、水电费、设备维护费
+  return {
+    '运输费': 'primary',
+    '仓储费': 'success',
+    '人工费': 'warning',
+    '包装费': 'info',
+    '水电费': '',
+    '设备维护费': 'danger'
+  }[type] || 'info'
 }
 
 function calculateDateRange(days) {

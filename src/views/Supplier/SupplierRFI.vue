@@ -240,14 +240,16 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import html2canvas from 'html2canvas'
 import { jsPDF } from 'jspdf'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
+const loading = ref(false)
 
 // 视图状态
 const currentView = ref('list')
@@ -255,36 +257,28 @@ const searchKeyword = ref('')
 const exportLoading = ref(false)
 const docPreviewRef = ref(null)
 
-// 供应商选项（与准入审核一致）
-const supplierOptions = [
-  { value: '阳光生态农场', label: '阳光生态农场 (广州天河)' },
-  { value: '优质农产品合作社', label: '优质农产品合作社 (深圳宝安)' },
-  { value: '绿野家庭农场', label: '绿野家庭农场 (上海浦东)' },
-  { value: '丰收农业发展有限公司', label: '丰收农业发展有限公司 (北京顺义)' },
-  { value: '鲜美农庄', label: '鲜美农庄 (杭州余杭)' },
-  { value: '大地之子农业科技', label: '大地之子农业科技 (南京江宁)' },
-  { value: '田园乐生态农业有限公司', label: '田园乐生态农业有限公司 (成都郫都)' },
-  { value: '四季青农场', label: '四季青农场 (武汉东西湖)' },
-  { value: '绿谷有机合作社', label: '绿谷有机合作社 (西安长安)' },
-  { value: '新希望种植基地', label: '新希望种植基地 (青岛即墨)' }
-]
+// 供应商选项（从AVL名录加载）
+const supplierOptions = ref([])
 
-// 生成 RFI 列表数据
-function buildRFIList() {
-  const prevYear = systemStore.systemYear - 1
-  return [
-    {
-      rfiNo: `RFI-${prevYear}-0901`,
-      title: '年度包装纸箱采购询源',
-      receiver: '厦门宏发包装厂',
-      createDate: `${prevYear}-11-01`,
-      status: 'closed',
-      capacity: '5000 个/日',
-      facilities: '瓦楞生产线、印刷设备',
-      certs: 'ISO9001、FSC认证',
-      client: '永辉超市、盒马鲜生'
+// 加载供应商选项
+async function loadSupplierOptions() {
+  try {
+    const res = await dbAPI.getSimAvlList()
+    if (res.success && res.data) {
+      const list = res.data.items || res.data
+      supplierOptions.value = list.map(s => ({
+        value: s.name,
+        label: `${s.name} (${s.location || '未知地区'})`
+      }))
     }
-  ]
+  } catch (error) {
+    console.error('加载供应商选项失败:', error)
+    // 回退到默认选项
+    supplierOptions.value = [
+      { value: '阳光生态农场', label: '阳光生态农场 (广州天河)' },
+      { value: '优质农产品合作社', label: '优质农产品合作社 (深圳宝安)' }
+    ]
+  }
 }
 
 // 生成 RFI 编号
@@ -293,14 +287,47 @@ function generateRFINo(seq = 12) {
 }
 
 // RFI列表
-const rfiList = ref(buildRFIList())
+const rfiList = ref([])
+
+// 加载RFI列表
+async function loadRfiList() {
+  loading.value = true
+  try {
+    const res = await dbAPI.getSimRfiList()
+    if (res.success && res.data) {
+      const items = res.data.items || res.data
+      rfiList.value = items.map(item => ({
+        id: item.id,
+        rfiNo: item.rfi_no,
+        title: item.title,
+        receiver: item.receiver,
+        createDate: item.create_date,
+        status: item.status,
+        templateType: item.template_type,
+        capacity: item.capacity,
+        facilities: item.facilities,
+        certs: item.certs,
+        client: item.client
+      }))
+    } else {
+      rfiList.value = []
+    }
+    // 更新新建RFI的编号
+    newRFI.value.rfiNo = generateRFINo(12 + rfiList.value.length)
+  } catch (error) {
+    console.error('加载RFI列表失败:', error)
+    rfiList.value = []
+  } finally {
+    loading.value = false
+  }
+}
 
 const filteredRFIList = computed(() => {
   if (!searchKeyword.value) return rfiList.value
   const kw = searchKeyword.value.toLowerCase()
   return rfiList.value.filter(r =>
-    r.rfiNo.toLowerCase().includes(kw) ||
-    r.receiver.toLowerCase().includes(kw)
+    (r.rfiNo || '').toLowerCase().includes(kw) ||
+    (r.receiver || '').toLowerCase().includes(kw)
   )
 })
 
@@ -330,7 +357,7 @@ function viewDetail(row) {
   currentView.value = 'detail'
 }
 
-function submitRFI() {
+async function submitRFI() {
   if (!newRFI.value.receiver) {
     ElMessage.warning('请选择接收方！')
     return
@@ -356,10 +383,10 @@ function submitRFI() {
 
   // 创建新记录
   const newRecord = {
-    rfiNo: newRFI.value.rfiNo,
+    rfi_no: newRFI.value.rfiNo,
     title: '有机蔬菜供应邀请',
     receiver: newRFI.value.receiver,
-    createDate: systemStore.systemDateISO,
+    create_date: systemStore.systemDateISO,
     status: 'waiting',
     capacity: templateData.value.capacity,
     facilities: facilities.join('、') || '无',
@@ -367,27 +394,35 @@ function submitRFI() {
     client: templateData.value.client || '无'
   }
 
-  rfiList.value.unshift(newRecord)
-  ElMessage.success('RFI 发送成功！')
+  try {
+    await dbAPI.createSimRfi(newRecord)
+    ElMessage.success('RFI 发送成功！')
 
-  // 重置表单
-  newRFI.value = {
-    rfiNo: generateRFINo(13 + rfiList.value.length),
-    title: '关于有机蔬菜供应能力的信息邀请',
-    receiver: '',
-    template: ''
-  }
-  templateData.value = {
-    capacity: '',
-    fac1: true,
-    fac2: true,
-    fac3: false,
-    cert1: true,
-    cert2: false,
-    client: ''
-  }
+    // 重新加载列表
+    await loadRfiList()
 
-  currentView.value = 'list'
+    // 重置表单
+    newRFI.value = {
+      rfiNo: generateRFINo(13 + rfiList.value.length),
+      title: '关于有机蔬菜供应能力的信息邀请',
+      receiver: '',
+      template: ''
+    }
+    templateData.value = {
+      capacity: '',
+      fac1: true,
+      fac2: true,
+      fac3: false,
+      cert1: true,
+      cert2: false,
+      client: ''
+    }
+
+    currentView.value = 'list'
+  } catch (error) {
+    console.error('创建RFI失败:', error)
+    ElMessage.error('创建RFI失败，请重试')
+  }
 }
 
 // 上帝模式
@@ -488,8 +523,14 @@ async function exportPDF() {
 
 // 监听系统年份变化
 watch(() => systemStore.systemYear, () => {
-  rfiList.value = buildRFIList()
+  loadRfiList()
   newRFI.value.rfiNo = generateRFINo(12 + rfiList.value.length)
+})
+
+// 初始化
+onMounted(() => {
+  loadSupplierOptions()
+  loadRfiList()
 })
 </script>
 

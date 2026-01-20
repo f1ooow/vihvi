@@ -396,77 +396,116 @@ import {
   QuestionFilled, Close, WarningFilled, House, Shop, Sunrise, View
 } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
+const loading = ref(false)
 
 // 生成带年份的订单ID
 function generateOrderId(seq) {
   return `PO-${systemStore.systemYear}-${seq}`
 }
 
-// 预设数据
-const orders = ref([
-  {
-    id: generateOrderId('0131'),
-    payId: 'PAY-003',
-    supplier: '得力办公用品',
-    item: 'A4打印纸',
-    spec: '70g/500张/包',
-    poVendor: '得力办公用品',
-    dnVendor: '得力办公用品',
-    invVendor: '得力办公用品',
-    poQty: '50 箱',
-    dnQty: '50 箱',
-    invQty: '50 箱',
-    poPrice: '¥ 25.00',
-    invPrice: '¥ 26.00', // 单价陷阱
-    poTotal: '¥ 1,250.00',
-    invTotal: '¥ 1,300.00',
-    remark: '无异常',
-    riskType: 'price',
-    status: 'pending'
-  },
-  {
-    id: generateOrderId('0130'),
-    payId: 'PAY-002',
-    supplier: '优质农产品合作社',
-    item: '有机胡萝卜',
-    spec: '一级/泥胡萝卜',
-    poVendor: '优质农产品合作社',
-    dnVendor: '优质农产品合作社',
-    invVendor: '优质农产品合作社',
-    poQty: '100 箱',
-    dnQty: '100 箱',
-    invQty: '100 箱',
-    poPrice: '¥ 80.00',
-    invPrice: '¥ 80.00',
-    poTotal: '¥ 8,000.00',
-    invTotal: '¥ 8,000.00',
-    remark: '无异常',
-    riskType: 'none', // 无风险
-    status: 'pending'
-  },
-  {
-    id: generateOrderId('0129'),
-    payId: 'PAY-001',
-    supplier: '阳光生态农场',
-    item: '有机西蓝花',
-    spec: '500g/捆',
-    poVendor: '阳光生态农场',
-    dnVendor: '阳光生态农场',
-    invVendor: '阳光生态农场',
-    poQty: '200 箱',
-    dnQty: '198 箱', // 数量陷阱
-    invQty: '200 箱',
-    poPrice: '¥ 30.00',
-    invPrice: '¥ 30.00',
-    poTotal: '¥ 6,000.00',
-    invTotal: '¥ 6,000.00',
-    remark: '2箱因雨水浸泡破损，已做拒收。',
-    riskType: 'qty',
-    status: 'pending'
+// 订单数据
+const orders = ref([])
+
+// 加载订单数据
+async function loadOrders() {
+  loading.value = true
+  try {
+    const res = await dbAPI.getSimThreeWayMatch()
+    if (res.success && res.data) {
+      const list = res.data.items || res.data
+      orders.value = list.map(item => ({
+        id: `PO-${systemStore.systemYear}-${item.order_seq}`,
+        payId: item.pay_id,
+        supplier: item.supplier,
+        item: item.item,
+        spec: item.spec,
+        poVendor: item.po_vendor,
+        dnVendor: item.dn_vendor,
+        invVendor: item.inv_vendor,
+        poQty: item.po_qty,
+        dnQty: item.dn_qty,
+        invQty: item.inv_qty,
+        poPrice: item.po_price,
+        invPrice: item.inv_price,
+        poTotal: item.po_total,
+        invTotal: item.inv_total,
+        remark: item.remark,
+        riskType: item.risk_type,
+        status: item.status || 'pending'
+      }))
+    }
+  } catch (error) {
+    console.error('加载三单匹配数据失败:', error)
+    // 回退到默认数据
+    orders.value = [
+      {
+        id: generateOrderId('0131'),
+        payId: 'PAY-003',
+        supplier: '得力办公用品',
+        item: 'A4打印纸',
+        spec: '70g/500张/包',
+        poVendor: '得力办公用品',
+        dnVendor: '得力办公用品',
+        invVendor: '得力办公用品',
+        poQty: '50 箱',
+        dnQty: '50 箱',
+        invQty: '50 箱',
+        poPrice: '¥ 25.00',
+        invPrice: '¥ 26.00',
+        poTotal: '¥ 1,250.00',
+        invTotal: '¥ 1,300.00',
+        remark: '无异常',
+        riskType: 'price',
+        status: 'pending'
+      },
+      {
+        id: generateOrderId('0130'),
+        payId: 'PAY-002',
+        supplier: '优质农产品合作社',
+        item: '有机胡萝卜',
+        spec: '一级/泥胡萝卜',
+        poVendor: '优质农产品合作社',
+        dnVendor: '优质农产品合作社',
+        invVendor: '优质农产品合作社',
+        poQty: '100 箱',
+        dnQty: '100 箱',
+        invQty: '100 箱',
+        poPrice: '¥ 80.00',
+        invPrice: '¥ 80.00',
+        poTotal: '¥ 8,000.00',
+        invTotal: '¥ 8,000.00',
+        remark: '无异常',
+        riskType: 'none',
+        status: 'pending'
+      },
+      {
+        id: generateOrderId('0129'),
+        payId: 'PAY-001',
+        supplier: '阳光生态农场',
+        item: '有机西蓝花',
+        spec: '500g/捆',
+        poVendor: '阳光生态农场',
+        dnVendor: '阳光生态农场',
+        invVendor: '阳光生态农场',
+        poQty: '200 箱',
+        dnQty: '198 箱',
+        invQty: '200 箱',
+        poPrice: '¥ 30.00',
+        invPrice: '¥ 30.00',
+        poTotal: '¥ 6,000.00',
+        invTotal: '¥ 6,000.00',
+        remark: '2箱因雨水浸泡破损，已做拒收。',
+        riskType: 'qty',
+        status: 'pending'
+      }
+    ]
+  } finally {
+    loading.value = false
   }
-])
+}
 
 // 视图状态
 const currentView = ref('list')
@@ -650,15 +689,16 @@ function updateOrderYears() {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  loadOrders()
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
 })
 
-// 监听系统年份变化，更新订单ID
+// 监听系统年份变化，重新加载数据
 watch(() => systemStore.systemYear, () => {
-  updateOrderYears()
+  loadOrders()
 })
 </script>
 

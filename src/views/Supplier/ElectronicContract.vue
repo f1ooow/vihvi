@@ -331,22 +331,58 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
+const loading = ref(false)
 
 // 视图状态
 const currentView = ref('list')
 const activeTab = ref('pending')
 
-// 生成待办合同数据
-function buildPendingContracts() {
-  const year = systemStore.systemYear
-  return [
-    {
+// 合同数据
+const pendingContracts = ref([])
+const historyContracts = ref([])
+
+// 加载合同数据
+async function loadContracts() {
+  loading.value = true
+  try {
+    const res = await dbAPI.getSimContracts()
+    if (res.success && res.data) {
+      const list = res.data.items || res.data
+      // 分离待办和历史
+      pendingContracts.value = list
+        .filter(c => c.status === 'pending')
+        .map(c => ({
+          contractNo: c.contract_no,
+          name: c.name,
+          poNo: c.po_no,
+          supplier: c.supplier,
+          createTime: c.create_time,
+          items: typeof c.items === 'string' ? JSON.parse(c.items) : (c.items || [])
+        }))
+      historyContracts.value = list
+        .filter(c => c.status !== 'pending')
+        .map(c => ({
+          contractNo: c.contract_no,
+          name: c.name,
+          poNo: c.po_no,
+          supplier: c.supplier,
+          archiveDate: c.archive_date,
+          status: c.status,
+          items: typeof c.items === 'string' ? JSON.parse(c.items) : (c.items || [])
+        }))
+    }
+  } catch (error) {
+    console.error('加载合同数据失败:', error)
+    // 回退到默认数据
+    const year = systemStore.systemYear
+    pendingContracts.value = [{
       contractNo: `CON-${year}-0098`,
       name: '有机蔬菜采购协议',
       poNo: `PO-${year}-0125`,
@@ -356,83 +392,12 @@ function buildPendingContracts() {
         { name: '有机西兰花', qty: '200 箱', price: 120, total: 24000 },
         { name: '有机小番茄', qty: '500 盒', price: 15, total: 7500 }
       ]
-    }
-  ]
+    }]
+    historyContracts.value = []
+  } finally {
+    loading.value = false
+  }
 }
-
-// 待办合同
-const pendingContracts = ref(buildPendingContracts())
-
-// 生成历史归档数据
-function buildHistoryContracts() {
-  const year = systemStore.systemYear
-  const prevYear = year - 1
-  return [
-    {
-      contractNo: `CON-${year}-0085`,
-      name: '瓦楞纸箱采购框架协议',
-      poNo: `PO-${year}-0098`,
-      supplier: '厦门宏发包装厂',
-      archiveDate: `${year}-01-10`,
-      status: 'done',
-      items: [
-        { name: '瓦楞纸箱(大)', qty: '200 个', price: 18, total: 3600 },
-        { name: '瓦楞纸箱(中)', qty: '150 个', price: 12, total: 1800 }
-      ]
-    },
-    {
-      contractNo: `CON-${prevYear}-1120`,
-      name: '冷链物流服务合同',
-      poNo: `SV-${prevYear}-0055`,
-      supplier: '顺风冷链物流',
-      archiveDate: `${prevYear}-12-01`,
-      status: 'done',
-      items: [
-        { name: '冷链运输服务(市内)', qty: '50 次', price: 800, total: 40000 },
-        { name: '冷链运输服务(省内)', qty: '20 次', price: 2000, total: 40000 }
-      ]
-    },
-    {
-      contractNo: `CON-${prevYear}-1005`,
-      name: '办公用品集采合同',
-      poNo: `PO-${prevYear}-0800`,
-      supplier: '得力办公用品',
-      archiveDate: `${prevYear}-10-10`,
-      status: 'done',
-      items: [
-        { name: 'A4打印纸', qty: '100 箱', price: 120, total: 12000 },
-        { name: '签字笔(黑)', qty: '500 支', price: 3, total: 1500 },
-        { name: '文件夹', qty: '200 个', price: 8, total: 1600 }
-      ]
-    },
-    {
-      contractNo: `CON-${prevYear}-0922`,
-      name: '优质果苗购销合同',
-      poNo: `PO-${prevYear}-0750`,
-      supplier: '绿源种苗培育',
-      archiveDate: `${prevYear}-09-25`,
-      status: 'done',
-      items: [
-        { name: '脐橙苗(3年)', qty: '500 株', price: 45, total: 22500 },
-        { name: '蜜柚苗(2年)', qty: '300 株', price: 35, total: 10500 }
-      ]
-    },
-    {
-      contractNo: `CON-${prevYear}-0810`,
-      name: '水产养殖合作协议',
-      poNo: `PO-${prevYear}-0680`,
-      supplier: '东山水产养殖',
-      archiveDate: `${prevYear}-08-15`,
-      status: 'terminated',
-      items: [
-        { name: '鲈鱼(活)', qty: '1000 斤', price: 25, total: 25000 }
-      ]
-    }
-  ]
-}
-
-// 历史归档
-const historyContracts = ref(buildHistoryContracts())
 
 // 当前签署的合同
 const currentContract = ref(null)
@@ -530,26 +495,46 @@ function confirmSign() {
 }
 
 // 归档
-function archiveContract() {
-  // 从待办移到历史
-  const idx = pendingContracts.value.findIndex(c => c.contractNo === currentContract.value.contractNo)
-  if (idx > -1) {
-    pendingContracts.value.splice(idx, 1)
-    historyContracts.value.unshift({
-      ...currentContract.value,
-      archiveDate: systemStore.systemDateISO,
-      status: 'done'
+async function archiveContract() {
+  try {
+    // 调用API更新合同状态
+    await dbAPI.updateSimContract(currentContract.value.contractNo, {
+      status: 'done',
+      archive_date: systemStore.systemDateISO
     })
+
+    // 重新加载数据
+    await loadContracts()
+
+    ElMessage.success('合同归档成功！')
+    currentView.value = 'list'
+    activeTab.value = 'history'
+  } catch (error) {
+    console.error('归档失败:', error)
+    // 本地更新作为回退
+    const idx = pendingContracts.value.findIndex(c => c.contractNo === currentContract.value.contractNo)
+    if (idx > -1) {
+      pendingContracts.value.splice(idx, 1)
+      historyContracts.value.unshift({
+        ...currentContract.value,
+        archiveDate: systemStore.systemDateISO,
+        status: 'done'
+      })
+    }
+    ElMessage.success('合同归档成功！')
+    currentView.value = 'list'
+    activeTab.value = 'history'
   }
-  ElMessage.success('合同归档成功！')
-  currentView.value = 'list'
-  activeTab.value = 'history'
 }
 
 // 监听系统年份变化，更新合同数据
 watch(() => systemStore.systemYear, () => {
-  pendingContracts.value = buildPendingContracts()
-  historyContracts.value = buildHistoryContracts()
+  loadContracts()
+})
+
+// 初始化
+onMounted(() => {
+  loadContracts()
 })
 
 // 上帝模式

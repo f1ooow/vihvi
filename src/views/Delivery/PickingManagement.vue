@@ -14,7 +14,7 @@
       <!-- 任务标题 -->
       <div class="task-header">
         <div class="status-tag" :class="statusClass">{{ statusText }}</div>
-        <h3>当前任务：PK-{{ systemStore.systemYear }}-001</h3>
+        <h3>当前任务：{{ currentTask.taskNo }}</h3>
       </div>
 
       <div class="content-grid">
@@ -26,23 +26,23 @@
             <div class="info-list">
               <div class="info-row">
                 <span class="label">商品名称</span>
-                <span class="value">蜜柚干</span>
+                <span class="value">{{ currentItem.name }}</span>
               </div>
               <div class="info-row">
                 <span class="label">规格</span>
-                <span class="value">2500g/箱</span>
+                <span class="value">{{ currentItem.spec }}</span>
               </div>
               <div class="info-row">
                 <span class="label">库位</span>
-                <span class="value location-badge">A-01-02</span>
+                <span class="value location-badge">{{ currentItem.location }}</span>
               </div>
               <div class="info-row">
                 <span class="label">批次</span>
-                <span class="value batch-code">BT{{ systemStore.systemYear }}0115</span>
+                <span class="value batch-code">{{ currentItem.batch }}</span>
               </div>
               <div class="info-row quantity-row">
                 <span class="label">待拣总数</span>
-                <span class="value quantity">10 <small>箱</small></span>
+                <span class="value quantity">{{ currentItem.quantity }} <small>箱</small></span>
               </div>
             </div>
 
@@ -171,12 +171,27 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 import { Camera, ShoppingCart, CircleCheckFilled } from '@element-plus/icons-vue'
 
 const systemStore = useSystemStore()
+
+// 当前任务数据（从API加载或使用默认值）
+const currentTask = ref({
+  id: null,
+  dbId: null,
+  taskNo: `PK-${systemStore.systemYear}-001`,
+  orderNo: '',
+  warehouse: '',
+  picker: '',
+  status: 'pending',
+  items: [
+    { name: '蜜柚干', spec: '2500g/箱', location: 'A-01-02', batch: `BT${systemStore.systemYear}0115`, quantity: 10 }
+  ]
+})
 
 // 状态
 const currentTime = ref('')
@@ -196,6 +211,11 @@ const fileInput = ref(null)
 // 计时器
 let pickingTimer = null
 let timeTimer = null
+
+const currentItem = computed(() => {
+  const items = currentTask.value.items || []
+  return items[0] || { name: '蜜柚干', spec: '2500g/箱', location: 'A-01-02', batch: `BT${systemStore.systemYear}0115`, quantity: 10 }
+})
 
 // 计算属性
 const statusClass = computed(() => {
@@ -245,7 +265,7 @@ const startPicking = () => {
   }, 2000)
 }
 
-const finishPicking = () => {
+const finishPicking = async () => {
   if (pickingTimer) {
     clearInterval(pickingTimer)
     pickingTimer = null
@@ -254,6 +274,20 @@ const finishPicking = () => {
   progress.value = 100
   isPicking.value = false
   isCompleted.value = true
+
+  // 更新任务状态到数据库
+  if (currentTask.value.dbId) {
+    try {
+      const res = await dbAPI.updateSimPickingTask(currentTask.value.dbId, { status: 'completed' })
+      if (res.success) {
+        currentTask.value.status = 'completed'
+      } else {
+        console.error('更新拣货任务状态失败:', res.error)
+      }
+    } catch (e) {
+      console.error('更新拣货任务状态失败:', e)
+    }
+  }
 
   ElMessage.success('拣货作业已完成，请上传凭证')
 }
@@ -282,10 +316,38 @@ const onFileChange = (e) => {
   e.target.value = ''
 }
 
+// 加载拣货任务
+const loadTask = async () => {
+  try {
+    const res = await dbAPI.getSimPickingTasks({ status: 'pending', page_size: 1 })
+    if (res.success && res.data) {
+      // 兼容 Electron ({ success, data: [] }) 和 HTTP ({ success, data: { items: [] } })
+      const taskList = res.data.items || res.data || []
+      if (Array.isArray(taskList) && taskList.length > 0) {
+        const task = taskList[0]
+        const items = typeof task.items === 'string' ? JSON.parse(task.items) : (task.items || [])
+        currentTask.value = {
+          id: task.id,
+          dbId: task.id,
+          taskNo: task.task_no || `PK-${systemStore.systemYear}-001`,
+          orderNo: task.order_no || '',
+          warehouse: task.warehouse || '',
+          picker: task.picker || '',
+          status: task.status || 'pending',
+          items: items.length > 0 ? items : currentTask.value.items
+        }
+      }
+    }
+  } catch (e) {
+    console.error('加载拣货任务失败:', e)
+  }
+}
+
 // 生命周期
-onMounted(() => {
+onMounted(async () => {
   updateTime()
   timeTimer = setInterval(updateTime, 1000)
+  await loadTask()
 })
 
 onUnmounted(() => {

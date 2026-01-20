@@ -30,10 +30,21 @@
               </div>
             </div>
           </el-popover>
-          <div class="user-info">
-            <el-icon :size="32" class="avatar"><Avatar /></el-icon>
-            <span>供应链管理专员</span>
-          </div>
+          <el-dropdown trigger="click" @command="handleUserCommand">
+            <div class="user-info" tabindex="0" role="button" aria-label="用户菜单">
+              <el-icon :size="32" class="avatar"><Avatar /></el-icon>
+              <span>供应链管理专员</span>
+              <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="data-management">
+                  <el-icon><Coin /></el-icon>
+                  数据管理
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </header>
 
@@ -172,6 +183,9 @@
         </main>
       </div>
     </div>
+
+    <!-- 数据管理弹窗 -->
+    <DataManagementDialog v-model="showDataManagement" />
   </el-config-provider>
 </template>
 
@@ -179,8 +193,9 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
-import { Menu, HomeFilled } from '@element-plus/icons-vue'
+import { Menu, HomeFilled, Coin, ArrowDown } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
+import DataManagementDialog from '@/components/DataManagementDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -220,6 +235,9 @@ const isFullscreenPage = computed(() => {
 // 侧边栏悬浮状态
 const sidebarHovering = ref(false)
 
+// 数据管理弹窗
+const showDataManagement = ref(false)
+
 // 侧边栏样式类
 const sidebarClass = computed(() => ({
   collapsed: isFullscreenPage.value && !sidebarHovering.value,
@@ -243,6 +261,13 @@ const onSidebarLeave = () => {
 // 返回首页
 const goHome = () => {
   router.push('/')
+}
+
+// 用户下拉菜单命令处理
+const handleUserCommand = (command) => {
+  if (command === 'data-management') {
+    showDataManagement.value = true
+  }
 }
 
 </script>
@@ -347,6 +372,12 @@ const goHome = () => {
 
 .user-info:hover {
   background: rgba(255,255,255,0.1);
+}
+
+.dropdown-arrow {
+  font-size: 12px;
+  margin-left: 4px;
+  opacity: 0.8;
 }
 
 .avatar {

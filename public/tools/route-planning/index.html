@@ -34,18 +34,18 @@
                 <label>查看时段:</label>
                 <select id="timeViewSelect">
                     <option value="current">当前时间</option>
-                    <option value="morning">早高峰 (07:00-09:00)</option>
+                    <option value="morning" selected>早高峰 (07:00-09:00)</option>
                     <option value="evening">晚高峰 (17:00-19:00)</option>
                     <option value="normal">非高峰时段</option>
                 </select>
                 <div class="time-slider-container">
-                    <input type="range" id="timeSlider" min="360" max="1200" value="360" step="10">
-                    <span class="time-display" id="sliderTimeDisplay">06:00</span>
+                    <input type="range" id="timeSlider" min="360" max="1200" value="480" step="10">
+                    <span class="time-display" id="sliderTimeDisplay">08:00</span>
                 </div>
             </div>
         </div>
         <div class="header-right">
-            <span class="sim-time" id="simTime">当前时间: 06:00</span>
+            <span class="sim-time" id="simTime">当前时间: 08:00</span>
         </div>
     </header>
 

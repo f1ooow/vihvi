@@ -383,6 +383,7 @@ import {
   Check, CircleCheckFilled
 } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
 
@@ -468,6 +469,8 @@ const canProceed = computed(() => {
 const getStatusType = (status) => {
   const types = {
     '待处理': 'warning',
+    '装车中': 'info',
+    '配送中': '',
     '已完成': 'success',
     '配送异常': 'danger'
   }
@@ -508,12 +511,23 @@ const handleUpload = (file, type) => {
   reader.readAsDataURL(file.raw)
 }
 
-const nextStep = () => {
+const nextStep = async () => {
   // 步骤1 -> 步骤2：装车环节验证
   if (currentStep.value === 1) {
     if (!photos.value.loading) {
       ElMessage.warning('请先上传装车实物照片')
       return
+    }
+    // 更新数据库装车状态
+    if (currentOrder.value.dbId) {
+      try {
+        const res = await dbAPI.updateSimDispatchLoading(currentOrder.value.dbId, { loading_photo: photos.value.loading })
+        if (!res.success) {
+          console.error('更新装车状态失败:', res.error)
+        }
+      } catch (e) {
+        console.error('更新装车状态失败:', e)
+      }
     }
     currentStep.value++
     return
@@ -528,8 +542,19 @@ const nextStep = () => {
   }
 }
 
-const confirmArrival = () => {
+const confirmArrival = async () => {
   arrivalConfirmed.value = true
+  // 更新数据库配送中状态
+  if (currentOrder.value.dbId) {
+    try {
+      const res = await dbAPI.updateSimDispatchDelivering(currentOrder.value.dbId)
+      if (!res.success) {
+        console.error('更新配送状态失败:', res.error)
+      }
+    } catch (e) {
+      console.error('更新配送状态失败:', e)
+    }
+  }
   ElMessage.success('已确认到达目的地')
   nextStep()
 }
@@ -548,15 +573,35 @@ const markDelivered = () => {
   isDelivered.value = true
 }
 
-const completeOrder = (isAnomaly) => {
+const completeOrder = async (isAnomaly) => {
   // 异常签收验证
   if (isAnomaly && !anomalyNote.value.trim()) {
     ElMessage.warning('请填写异议详情描述')
     return
   }
 
-  currentOrder.value.status = isAnomaly ? '配送异常' : '已完成'
-  currentOrder.value.anomalyReason = isAnomaly ? anomalyNote.value : ''
+  const newStatus = isAnomaly ? '配送异常' : '已完成'
+  const anomalyReason = isAnomaly ? anomalyNote.value : ''
+
+  // 更新数据库
+  if (currentOrder.value.dbId) {
+    try {
+      let res
+      if (isAnomaly) {
+        res = await dbAPI.updateSimDispatchException(currentOrder.value.dbId, { anomaly_reason: anomalyReason })
+      } else {
+        res = await dbAPI.updateSimDispatchSigned(currentOrder.value.dbId, { sign_photo: photos.value.sign })
+      }
+      if (!res.success) {
+        console.error('更新配送订单状态失败:', res.error)
+      }
+    } catch (e) {
+      console.error('更新配送订单状态失败:', e)
+    }
+  }
+
+  currentOrder.value.status = newStatus
+  currentOrder.value.anomalyReason = anomalyReason
 
   ElMessage.success(isAnomaly ? '已标记为配送异常' : '订单已完成归档')
   backToList()
@@ -567,31 +612,92 @@ const showImportDialog = () => {
   importDialogVisible.value = true
 }
 
-const submitImport = () => {
+const submitImport = async () => {
   if (!importForm.value.cargo || !importForm.value.customer || !importForm.value.address) {
     ElMessage.warning('请填写完整信息')
     return
   }
 
-  const newOrder = {
-    id: formatOrderId(String(Math.floor(Math.random() * 90000 + 10000))),
-    cargo: `${importForm.value.cargo} ${importForm.value.quantity}`,
-    customer: importForm.value.customer,
-    address: importForm.value.address,
-    time: importForm.value.time,
-    status: '待处理',
-    anomalyReason: ''
-  }
+  const dispatchNo = formatOrderId(String(Math.floor(Math.random() * 90000 + 10000)))
 
-  userAddedOrders.value.unshift(newOrder)
-  importDialogVisible.value = false
-  ElMessage.success('订单已录入')
+  // 保存到数据库
+  try {
+    const res = await dbAPI.createSimDispatchOrder({
+      dispatch_no: dispatchNo,
+      cargo: `${importForm.value.cargo} ${importForm.value.quantity}`,
+      customer: importForm.value.customer,
+      address: importForm.value.address,
+      dispatch_time: importForm.value.time,
+      status: 'pending'
+    })
+
+    if (!res.success) {
+      ElMessage.error('录入失败')
+      return
+    }
+
+    const newOrder = {
+      dbId: res.data?.id,
+      id: dispatchNo,
+      cargo: `${importForm.value.cargo} ${importForm.value.quantity}`,
+      customer: importForm.value.customer,
+      address: importForm.value.address,
+      time: importForm.value.time,
+      status: '待处理',
+      anomalyReason: ''
+    }
+
+    userAddedOrders.value.unshift(newOrder)
+    importDialogVisible.value = false
+    ElMessage.success('订单已录入')
+  } catch (e) {
+    console.error('创建配送调度订单失败:', e)
+    ElMessage.error('录入失败')
+  }
 }
 
 const showAnomalyDetail = (order) => {
   selectedAnomaly.value = order
   anomalyDialogVisible.value = true
 }
+
+// 状态映射：后端状态 -> 前端显示
+const statusMap = {
+  pending: '待处理',
+  loading: '装车中',
+  delivering: '配送中',
+  signed: '已完成',
+  exception: '配送异常'
+}
+
+// 加载配送调度订单
+const loadDispatchOrders = async () => {
+  try {
+    const res = await dbAPI.getSimDispatchOrders()
+    if (res.success && res.data) {
+      // 兼容 Electron ({ success, data: [] }) 和 HTTP ({ success, data: { items: [] } })
+      const items = res.data.items || res.data || []
+      if (Array.isArray(items)) {
+        userAddedOrders.value = items.map(o => ({
+          dbId: o.id,
+          id: o.dispatch_no,
+          cargo: o.cargo || '',
+          customer: o.customer || '',
+          address: o.address || '',
+          time: o.dispatch_time || '当日达',
+          status: statusMap[o.status] || o.status,
+          anomalyReason: o.anomaly_reason || ''
+        }))
+      }
+    }
+  } catch (e) {
+    console.error('加载配送调度订单失败:', e)
+  }
+}
+
+onMounted(() => {
+  loadDispatchOrders()
+})
 </script>
 
 <style scoped>

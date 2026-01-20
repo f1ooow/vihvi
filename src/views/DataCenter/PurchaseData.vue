@@ -95,10 +95,12 @@
           </el-form-item>
           <el-form-item label="一级类目" v-if="activeTab === 'items'">
             <el-select v-model="filters.category" clearable placeholder="全部类目" style="width: 120px">
-              <el-option label="生鲜食品" value="生鲜食品" />
-              <el-option label="粮油调味" value="粮油调味" />
-              <el-option label="干货特产" value="干货特产" />
-              <el-option label="加工食品" value="加工食品" />
+              <el-option label="南北干货" value="南北干货" />
+              <el-option label="新鲜水果" value="新鲜水果" />
+              <el-option label="新鲜蔬菜" value="新鲜蔬菜" />
+              <el-option label="水产海鲜" value="水产海鲜" />
+              <el-option label="粮油米面" value="粮油米面" />
+              <el-option label="肉禽蛋品" value="肉禽蛋品" />
             </el-select>
           </el-form-item>
           <el-form-item label="订单状态" v-if="activeTab === 'orders'">

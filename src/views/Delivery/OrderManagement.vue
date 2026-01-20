@@ -50,7 +50,7 @@
         </div>
       </template>
 
-      <el-table :data="orders" stripe border>
+      <el-table :data="displayOrders" stripe border>
         <el-table-column prop="id" label="订单编号" min-width="120">
           <template #default="{ row }">
             <span class="order-id">{{ row.id }}</span>
@@ -544,9 +544,10 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive, watch } from 'vue'
+import { ref, computed, reactive, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 import {
   Clock, CircleCheck, Connection, List, Refresh, Document, Check, Delete, Plus,
   Box, OfficeBuilding, CircleCheckFilled, Warning, UploadFilled, Link, Printer
@@ -558,8 +559,11 @@ const systemStore = useSystemStore()
 // 格式化订单ID（使用系统年份后两位）
 const formatOrderId = (num) => `ORD${String(systemStore.systemYear).slice(-2)}${String(num).padStart(3, '0')}`
 
-// 订单原始数据
-const ordersRaw = [
+// 订单数据（从API加载）
+const orders = ref([])
+
+// 初始假数据（用于初始展示和兼容）
+const initialOrders = computed(() => [
   { num: 1, name: '张大龙', phone: '13800001234', addr: '广东省广州市天河区软件园二期', channel: 'APP' },
   { num: 2, name: '张大龙', phone: '13800001234', addr: '广东省广州市天河区软件园二期', channel: '小程序' },
   { num: 3, name: '李美玲', phone: '13911223344', addr: '上海市浦东新区张江镇', channel: '网页' },
@@ -568,10 +572,7 @@ const ordersRaw = [
   { num: 6, name: '孙建国', phone: '18899887766', addr: '江苏省南京市江宁区高新区', channel: '网页' },
   { num: 7, name: '陈文华', phone: '13344556677', addr: '四川省成都市武侯区万达广场', channel: 'APP' },
   { num: 8, name: '周雪梅', phone: '13111222333', addr: '湖北省武汉市洪山区商业街', channel: '小程序' }
-]
-
-// 订单数据（使用 ref 存储可变状态，支持状态修改）
-const orders = ref(ordersRaw.map(o => ({
+].map(o => ({
   id: formatOrderId(o.num),
   name: o.name,
   phone: o.phone,
@@ -580,32 +581,24 @@ const orders = ref(ordersRaw.map(o => ({
   status: '待处理'
 })))
 
-// 监听年份变化，更新订单ID
-watch(() => systemStore.systemYear, () => {
-  orders.value.forEach((order, index) => {
-    order.id = formatOrderId(index + 1)
-  })
-})
+// 合并显示（API数据 + 初始假数据）
+const displayOrders = computed(() => [...orders.value, ...initialOrders.value])
 
-// 仓库数据
-const warehouses = ref([
-  { name: '华南分拨中心', stock: 1240 },
-  { name: '华东配送中心', stock: 450 },
-  { name: '华北集散中心', stock: 320 }
-])
+// 仓库数据（从API加载）
+const warehouses = ref([])
 
-// 订单商品明细
-const orderItems = [
+// 订单商品明细（当前订单的items）
+const orderItems = ref([
   { name: '蜜柚干', spec: '2.5kg/箱', price: 29.90, quantity: 10 }
-]
+])
 
 // 步骤
 const steps = ['订单解析', '合规审核', '拆分合并', '库存分配', '拣货同步']
 
 // 状态统计
-const pendingCount = computed(() => orders.value.filter(o => o.status === '待处理').length)
-const successCount = computed(() => orders.value.filter(o => o.status === '处理成功').length)
-const mergedCount = computed(() => orders.value.filter(o => o.status === '已合并').length)
+const pendingCount = computed(() => displayOrders.value.filter(o => o.status === '待处理').length)
+const successCount = computed(() => displayOrders.value.filter(o => o.status === '处理成功').length)
+const mergedCount = computed(() => displayOrders.value.filter(o => o.status === '已合并').length)
 
 // 当前处理
 const showProcessDrawer = ref(false)
@@ -658,7 +651,7 @@ const allAuditPassed = computed(() => auditItems.value.every(item => item.result
 
 const mergeCandidates = computed(() => {
   if (!currentOrder.value.id) return []
-  return orders.value
+  return displayOrders.value
     .filter(o =>
       o.id !== currentOrder.value.id &&
       o.name === currentOrder.value.name &&
@@ -688,7 +681,8 @@ const getStatusType = (status) => {
   return map[status] || 'info'
 }
 
-const refreshData = () => {
+const refreshData = async () => {
+  await loadOrders()
   ElMessage.success('数据已刷新')
 }
 
@@ -807,16 +801,25 @@ const nextStep = () => {
     if (wh) wh.stock -= qty
 
     // 更新订单状态
-    const order = orders.value.find(o => o.id === currentOrder.value.id)
+    const order = displayOrders.value.find(o => o.id === currentOrder.value.id)
     if (order) {
       order.status = '处理成功'
       order.pickQty = qty
+      // 如果有数据库记录则同步更新
+      if (order.dbId) {
+        dbAPI.updateSimDeliveryOrder(order.dbId, { status: 'success' }).catch(console.error)
+      }
     }
 
     // 处理合并订单
     if (selectedMergeId.value) {
-      const mergeOrder = orders.value.find(o => o.id === selectedMergeId.value)
-      if (mergeOrder) mergeOrder.status = '已合并'
+      const mergeOrder = displayOrders.value.find(o => o.id === selectedMergeId.value)
+      if (mergeOrder) {
+        mergeOrder.status = '已合并'
+        if (mergeOrder.dbId) {
+          dbAPI.updateSimDeliveryOrder(mergeOrder.dbId, { status: 'merged' }).catch(console.error)
+        }
+      }
     }
 
     ElMessage.success('全流程订单处理指令已同步')
@@ -842,6 +845,74 @@ const viewPickingList = (order) => {
 const printPicking = () => {
   ElMessage.info('正在准备打印拣货单...')
 }
+
+// ========== 数据加载 ==========
+const loadOrders = async () => {
+  try {
+    const res = await dbAPI.getSimDeliveryOrders()
+    // 兼容 Electron ({ success, data }) 和直接返回 ({ items }) 格式
+    const resData = res?.success ? res.data : res
+    const items = resData?.items || resData || []
+    if (Array.isArray(items)) {
+      orders.value = items.map(o => {
+        // 解析 items 和 audit_items JSON 字段
+        const orderItems = typeof o.items === 'string' ? JSON.parse(o.items) : (o.items || [])
+        const auditItems = typeof o.audit_items === 'string' ? JSON.parse(o.audit_items) : (o.audit_items || [])
+        return {
+          dbId: o.id,
+          id: o.order_no,
+          name: o.customer,
+          phone: '', // API中没有phone字段
+          addr: o.address,
+          channel: o.channel,
+          status: o.status === 'success' ? '处理成功' : (o.status === 'merged' ? '已合并' : '待处理'),
+          pickQty: orderItems.reduce((sum, i) => sum + (i.quantity || 0), 0) || 0,
+          items: orderItems,
+          auditItems: auditItems
+        }
+      })
+    }
+  } catch (e) {
+    console.error('加载订单列表失败:', e)
+  }
+}
+
+const loadWarehouses = async () => {
+  try {
+    const res = await dbAPI.getSimWarehouses()
+    // 兼容 Electron ({ success, data }) 和直接返回数组格式
+    const resData = res?.success ? res.data : res
+    const items = resData?.items || resData || []
+    if (Array.isArray(items) && items.length > 0) {
+      warehouses.value = items.map(w => ({
+        name: w.warehouse_name,
+        stock: 500 // 模拟库存数量
+      }))
+    } else {
+      // 使用默认仓库数据
+      warehouses.value = [
+        { name: '华南分拨中心', stock: 1240 },
+        { name: '华东配送中心', stock: 450 },
+        { name: '华北集散中心', stock: 320 }
+      ]
+    }
+  } catch (e) {
+    console.error('加载仓库列表失败:', e)
+    warehouses.value = [
+      { name: '华南分拨中心', stock: 1240 },
+      { name: '华东配送中心', stock: 450 },
+      { name: '华北集散中心', stock: 320 }
+    ]
+  }
+}
+
+// 页面初始化
+onMounted(async () => {
+  await Promise.all([
+    loadOrders(),
+    loadWarehouses()
+  ])
+})
 </script>
 
 <style scoped>

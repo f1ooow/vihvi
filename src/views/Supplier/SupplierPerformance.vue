@@ -438,9 +438,11 @@ import {
   CircleCheckFilled, CircleCloseFilled, Cpu, TrendCharts, WarningFilled, Check, View, Top, Bottom, Right
 } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
 const year = computed(() => systemStore.systemYear)
+const loading = ref(false)
 
 // 视图状态
 const currentView = ref('setup')
@@ -489,40 +491,67 @@ const miniChartD = ref(null)
 const miniChartQ = ref(null)
 
 // 预设数据
-const deliveryLog = [
-  { orderId: 'PO-001', supplier: '阳光生态农场', promisedDate: '01-05', actualDate: '01-05', status: '准时' },
-  { orderId: 'PO-003', supplier: '阳光生态农场', promisedDate: '01-12', actualDate: '01-12', status: '准时' },
-  { orderId: 'PO-005', supplier: '阳光生态农场', promisedDate: '01-20', actualDate: '01-21', status: '延误' },
-  { orderId: 'PO-008', supplier: '阳光生态农场', promisedDate: '01-25', actualDate: '01-25', status: '准时' },
-  { orderId: 'PO-012', supplier: '阳光生态农场', promisedDate: '02-02', actualDate: '02-02', status: '准时' },
-  { orderId: 'PO-015', supplier: '阳光生态农场', promisedDate: '02-10', actualDate: '02-11', status: '延误' },
-  { orderId: 'PO-018', supplier: '阳光生态农场', promisedDate: '02-15', actualDate: '02-15', status: '准时' },
-  { orderId: 'PO-022', supplier: '阳光生态农场', promisedDate: '02-20', actualDate: '02-20', status: '准时' },
-  { orderId: 'PO-025', supplier: '阳光生态农场', promisedDate: '03-05', actualDate: '03-05', status: '准时' },
-  { orderId: 'PO-028', supplier: '阳光生态农场', promisedDate: '03-10', actualDate: '03-10', status: '准时' }
-]
+const deliveryLog = ref([])
+const qcReport = ref([])
+const priceEvents = ref([])
+const monthlyScores = ref([])
 
-const qcReport = [
-  { batchId: 'QC-001', supplier: '阳光生态农场', material: '有机芹菜', result: '合格', action: '入库' },
-  { batchId: 'QC-004', supplier: '阳光生态农场', material: '有机胡萝卜', result: '合格', action: '入库' },
-  { batchId: 'QC-007', supplier: '阳光生态农场', material: '有机番茄', result: '合格', action: '入库' },
-  { batchId: 'QC-011', supplier: '阳光生态农场', material: '有机生菜', result: '合格', action: '入库' },
-  { batchId: 'QC-015', supplier: '阳光生态农场', material: '有机黄瓜', result: '合格', action: '入库' },
-  { batchId: 'QC-018', supplier: '阳光生态农场', material: '有机芹菜', result: '不合格', action: '退货' },
-  { batchId: 'QC-022', supplier: '阳光生态农场', material: '有机白菜', result: '合格', action: '入库' },
-  { batchId: 'QC-025', supplier: '阳光生态农场', material: '有机菠菜', result: '合格', action: '入库' },
-  { batchId: 'QC-028', supplier: '阳光生态农场', material: '有机菜心', result: '合格', action: '入库' },
-  { batchId: 'QC-030', supplier: '阳光生态农场', material: '有机茄子', result: '合格', action: '入库' }
-]
-
-const priceEvents = [
-  { date: '1月10日', orderId: 'PO-001', price: '120元/箱', marketPrice: '125元/箱', eventType: '-', eventDesc: '-', responseTime: '' },
-  { date: '2月15日', orderId: 'PO-025', price: '122元/箱', marketPrice: '128元/箱', eventType: '质量异常', eventDesc: '1箱西兰花黄叶', responseTime: '1.5小时' }
-]
-
-const monthlyScores = [
-  { label: '综合加权总分', jan: '92.0', feb: '89.5', mar: '91.0' }
-]
+// 加载绩效数据
+async function loadPerformanceData() {
+  loading.value = true
+  try {
+    const res = await dbAPI.getSimPerformanceData()
+    if (res.success && res.data) {
+      // 数据库返回的是记录数组，取第一条
+      const items = res.data.items || res.data || []
+      const record = Array.isArray(items) && items.length > 0 ? items[0] : null
+      if (record) {
+        // 解析 JSON 字段
+        const parseJson = (val) => typeof val === 'string' ? JSON.parse(val) : (val || [])
+        deliveryLog.value = parseJson(record.delivery_log)
+        qcReport.value = parseJson(record.qc_report)
+        priceEvents.value = parseJson(record.price_events)
+        monthlyScores.value = parseJson(record.monthly_scores)
+      }
+    }
+  } catch (error) {
+    console.error('加载绩效数据失败:', error)
+    // 回退到默认数据
+    deliveryLog.value = [
+      { orderId: 'PO-001', supplier: '阳光生态农场', promisedDate: '01-05', actualDate: '01-05', status: '准时' },
+      { orderId: 'PO-003', supplier: '阳光生态农场', promisedDate: '01-12', actualDate: '01-12', status: '准时' },
+      { orderId: 'PO-005', supplier: '阳光生态农场', promisedDate: '01-20', actualDate: '01-21', status: '延误' },
+      { orderId: 'PO-008', supplier: '阳光生态农场', promisedDate: '01-25', actualDate: '01-25', status: '准时' },
+      { orderId: 'PO-012', supplier: '阳光生态农场', promisedDate: '02-02', actualDate: '02-02', status: '准时' },
+      { orderId: 'PO-015', supplier: '阳光生态农场', promisedDate: '02-10', actualDate: '02-11', status: '延误' },
+      { orderId: 'PO-018', supplier: '阳光生态农场', promisedDate: '02-15', actualDate: '02-15', status: '准时' },
+      { orderId: 'PO-022', supplier: '阳光生态农场', promisedDate: '02-20', actualDate: '02-20', status: '准时' },
+      { orderId: 'PO-025', supplier: '阳光生态农场', promisedDate: '03-05', actualDate: '03-05', status: '准时' },
+      { orderId: 'PO-028', supplier: '阳光生态农场', promisedDate: '03-10', actualDate: '03-10', status: '准时' }
+    ]
+    qcReport.value = [
+      { batchId: 'QC-001', supplier: '阳光生态农场', material: '有机芹菜', result: '合格', action: '入库' },
+      { batchId: 'QC-004', supplier: '阳光生态农场', material: '有机胡萝卜', result: '合格', action: '入库' },
+      { batchId: 'QC-007', supplier: '阳光生态农场', material: '有机番茄', result: '合格', action: '入库' },
+      { batchId: 'QC-011', supplier: '阳光生态农场', material: '有机生菜', result: '合格', action: '入库' },
+      { batchId: 'QC-015', supplier: '阳光生态农场', material: '有机黄瓜', result: '合格', action: '入库' },
+      { batchId: 'QC-018', supplier: '阳光生态农场', material: '有机芹菜', result: '不合格', action: '退货' },
+      { batchId: 'QC-022', supplier: '阳光生态农场', material: '有机白菜', result: '合格', action: '入库' },
+      { batchId: 'QC-025', supplier: '阳光生态农场', material: '有机菠菜', result: '合格', action: '入库' },
+      { batchId: 'QC-028', supplier: '阳光生态农场', material: '有机菜心', result: '合格', action: '入库' },
+      { batchId: 'QC-030', supplier: '阳光生态农场', material: '有机茄子', result: '合格', action: '入库' }
+    ]
+    priceEvents.value = [
+      { date: '1月10日', orderId: 'PO-001', price: '120元/箱', marketPrice: '125元/箱', eventType: '-', eventDesc: '-', responseTime: '' },
+      { date: '2月15日', orderId: 'PO-025', price: '122元/箱', marketPrice: '128元/箱', eventType: '质量异常', eventDesc: '1箱西兰花黄叶', responseTime: '1.5小时' }
+    ]
+    monthlyScores.value = [
+      { label: '综合加权总分', jan: '92.0', feb: '89.5', mar: '91.0' }
+    ]
+  } finally {
+    loading.value = false
+  }
+}
 
 // 计算属性
 const trendText = computed(() => {
@@ -720,6 +749,7 @@ function handleKeydown(e) {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  loadPerformanceData()
 })
 
 onUnmounted(() => {

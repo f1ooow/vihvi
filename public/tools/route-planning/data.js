@@ -15,6 +15,7 @@ var depot = {
     name: '绿鲜源物流中心',
     location: '龙文区蓝田工业园区',
     coordinates: { x: 180, y: 350 },
+    geoCoordinates: { lat: 24.46, lon: 117.60 },
     operatingHours: { start: '05:30', end: '20:00' }
 };
 
@@ -351,6 +352,10 @@ var congestionZones = [
             topLeft: { x: 520, y: 50 },
             bottomRight: { x: 680, y: 130 }
         },
+        geoCoordinates: {
+            topLeft: { lat: 24.58, lon: 117.70 },
+            bottomRight: { lat: 24.55, lon: 117.74 }
+        },
         timeSlots: [
             {
                 period: '早高峰',
@@ -377,6 +382,10 @@ var congestionZones = [
         region: {
             topLeft: { x: 330, y: 60 },
             bottomRight: { x: 440, y: 150 }
+        },
+        geoCoordinates: {
+            topLeft: { lat: 24.58, lon: 117.64 },
+            bottomRight: { lat: 24.54, lon: 117.67 }
         },
         timeSlots: [
             {
@@ -405,6 +414,10 @@ var congestionZones = [
             topLeft: { x: 220, y: 210 },
             bottomRight: { x: 320, y: 310 }
         },
+        geoCoordinates: {
+            topLeft: { lat: 24.52, lon: 117.61 },
+            bottomRight: { lat: 24.48, lon: 117.64 }
+        },
         timeSlots: [
             {
                 period: '早高峰',
@@ -423,6 +436,10 @@ var congestionZones = [
         region: {
             topLeft: { x: 450, y: 250 },
             bottomRight: { x: 550, y: 340 }
+        },
+        geoCoordinates: {
+            topLeft: { lat: 24.50, lon: 117.68 },
+            bottomRight: { lat: 24.46, lon: 117.71 }
         },
         timeSlots: [
             {
@@ -451,6 +468,10 @@ var congestionZones = [
             topLeft: { x: 540, y: 160 },
             bottomRight: { x: 620, y: 200 }
         },
+        geoCoordinates: {
+            topLeft: { lat: 24.54, lon: 117.70 },
+            bottomRight: { lat: 24.52, lon: 117.73 }
+        },
         timeSlots: [
             {
                 period: '早高峰',
@@ -469,6 +490,10 @@ var congestionZones = [
         region: {
             topLeft: { x: 280, y: 110 },
             bottomRight: { x: 380, y: 160 }
+        },
+        geoCoordinates: {
+            topLeft: { lat: 24.56, lon: 117.63 },
+            bottomRight: { lat: 24.54, lon: 117.66 }
         },
         timeSlots: [
             {
@@ -489,6 +514,10 @@ var congestionZones = [
             topLeft: { x: 480, y: 80 },
             bottomRight: { x: 560, y: 120 }
         },
+        geoCoordinates: {
+            topLeft: { lat: 24.57, lon: 117.69 },
+            bottomRight: { lat: 24.55, lon: 117.71 }
+        },
         timeSlots: [
             {
                 period: '晚高峰',
@@ -507,6 +536,10 @@ var congestionZones = [
         region: {
             topLeft: { x: 280, y: 180 },
             bottomRight: { x: 380, y: 240 }
+        },
+        geoCoordinates: {
+            topLeft: { lat: 24.53, lon: 117.63 },
+            bottomRight: { lat: 24.50, lon: 117.66 }
         },
         timeSlots: [
             {
@@ -527,6 +560,10 @@ var congestionZones = [
             topLeft: { x: 400, y: 190 },
             bottomRight: { x: 480, y: 240 }
         },
+        geoCoordinates: {
+            topLeft: { lat: 24.52, lon: 117.66 },
+            bottomRight: { lat: 24.50, lon: 117.69 }
+        },
         timeSlots: [
             {
                 period: '晚高峰',
@@ -545,6 +582,10 @@ var congestionZones = [
         region: {
             topLeft: { x: 340, y: 280 },
             bottomRight: { x: 420, y: 330 }
+        },
+        geoCoordinates: {
+            topLeft: { lat: 24.49, lon: 117.64 },
+            bottomRight: { lat: 24.47, lon: 117.67 }
         },
         timeSlots: [
             {
@@ -568,6 +609,10 @@ var restrictedZones = [
         region: {
             topLeft: { x: 360, y: 100 },
             bottomRight: { x: 500, y: 180 }
+        },
+        geoCoordinates: {
+            topLeft: { lat: 24.56, lon: 117.65 },
+            bottomRight: { lat: 24.53, lon: 117.69 }
         },
         timeSlots: ['07:00-09:00', '17:00-19:00'],
         vehicleType: '1.5吨以上货车',

@@ -13,7 +13,7 @@ async def get_customers(
     region: Optional[str] = None,
     keyword: Optional[str] = None,
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=100)
+    page_size: int = Query(50, ge=1, le=1000)
 ):
     """获取客户列表"""
     offset = (page - 1) * page_size

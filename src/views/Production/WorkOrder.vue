@@ -448,15 +448,17 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { Plus, Delete, Document, Check, Download, View, Edit, Printer } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 import * as XLSX from 'xlsx'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 
 const systemStore = useSystemStore()
+const loading = ref(false)
 const defaultDate = computed(() => systemStore.systemDate)
 
 // 工单列表（提前声明，供工单编号计算使用）
@@ -496,8 +498,8 @@ const generatedOrderNo = computed(() => {
   return `WO${datePart.value}${String(nextSeq.value).padStart(4, '0')}`
 })
 
-// 产品选项
-const productOptions = [
+// 产品选项（从 API 加载）
+const productOptions = ref([
   { code: 'Ct95221', name: '经典风味·农家优选礼盒', unit: '盒' },
   { code: 'Ct95222', name: '黄金砂糖橘·如意分享装', unit: '件' },
   { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)', unit: '箱' },
@@ -508,15 +510,15 @@ const productOptions = [
   { code: 'Ct95228', name: '半成品净菜组合', unit: '箱' },
   { code: 'Ct95229', name: '农家粗粮杂粮大礼包', unit: '套' },
   { code: 'Ct95230', name: '野生干货菌菇礼包', unit: '盒' }
-]
+])
 
 // 计划选项（动态响应年份变化）
 const planOptions = computed(() => [
   { planNo: `SCP${systemStore.systemYear}01220001`, planName: '年货节礼盒计划', productCode: 'Ct95221' }
 ])
 
-// 物料选项
-const materialOptions = [
+// 物料选项（从 API 加载）
+const materialOptions = ref([
   { name: '定制礼盒(包材)', spec: '1个', unitQty: 1, stock: 500 },
   { name: '东山虾皮', spec: '250g/袋', unitQty: 2, stock: 3000 },
   { name: '头水紫菜', spec: '100g/包', unitQty: 2, stock: 2500 },
@@ -525,13 +527,13 @@ const materialOptions = [
   { name: '智利车厘子JJ级', spec: '500g/盒', unitQty: 4, stock: 2000 },
   { name: '农家土鸡蛋', spec: '30枚/盒', unitQty: 2, stock: 3000 },
   { name: '五谷杂粮包', spec: '500g/袋', unitQty: 3, stock: 4000 }
-]
+])
 
-// 工序选项
-const processOptions = ['原料验收入库', '原料清洗消毒', '原料切配加工', '产品分拣称重', '产品真空包装', '产品冷链包装', '礼盒组装打包', '成品质量检验', '成品入库上架', '成品出库发货']
+// 工序选项（从 API 加载）
+const processOptions = ref(['原料验收入库', '原料清洗消毒', '原料切配加工', '产品分拣称重', '产品真空包装', '产品冷链包装', '礼盒组装打包', '成品质量检验', '成品入库上架', '成品出库发货'])
 
-// 工作中心选项
-const workCenterOptions = ['原料清洗区', '切配加工区', '包装生产线A', '包装生产线B', '冷链包装区', '质检区']
+// 工作中心选项（从 API 加载）
+const workCenterOptions = ref(['原料清洗区', '切配加工区', '包装生产线A', '包装生产线B', '冷链包装区', '质检区'])
 
 // 工单表单
 const workOrderForm = ref({
@@ -563,7 +565,7 @@ const onPlanChange = () => {
 }
 
 const onProductChange = () => {
-  const product = productOptions.find(p => p.code === workOrderForm.value.productCode)
+  const product = productOptions.value.find(p => p.code === workOrderForm.value.productCode)
   if (product) {
     workOrderForm.value.productName = product.name
     workOrderForm.value.unit = product.unit
@@ -584,7 +586,7 @@ const removeMaterialRow = (index) => {
 }
 
 const onMaterialSelect = (row) => {
-  const material = materialOptions.find(m => m.name === row.materialName)
+  const material = materialOptions.value.find(m => m.name === row.materialName)
   if (material) {
     row.spec = material.spec
     row.unitQty = material.unitQty
@@ -766,6 +768,62 @@ const exportWorkOrders = () => {
   XLSX.writeFile(wb, fileName)
   ElMessage.success(`已导出: ${fileName}`)
 }
+
+// ==================== 数据加载 ====================
+async function loadData() {
+  loading.value = true
+  try {
+    // 加载产品选项
+    const productsRes = await dbAPI.getSimPlanProducts()
+    if (productsRes.success && productsRes.data) {
+      const products = productsRes.data.items || productsRes.data || []
+      if (Array.isArray(products) && products.length > 0) {
+        productOptions.value = products.map(p => ({
+          code: p.product_code,
+          name: p.product_name,
+          unit: p.unit || '套'
+        }))
+      }
+    }
+
+    // 加载工作中心选项
+    const centersRes = await dbAPI.getSimWorkCenters()
+    if (centersRes.success && centersRes.data) {
+      const centers = centersRes.data.items || centersRes.data || []
+      if (Array.isArray(centers) && centers.length > 0) {
+        workCenterOptions.value = centers.map(c => c.name)
+      }
+    }
+
+    // 加载已有的工单列表
+    const ordersRes = await dbAPI.getSimWorkOrders()
+    if (ordersRes.success && ordersRes.data) {
+      const orders = ordersRes.data.items || ordersRes.data || []
+      if (Array.isArray(orders) && orders.length > 0) {
+        workOrderList.value = orders.map(o => ({
+          orderNo: o.order_no,
+          planNo: o.plan_no || '-',
+          productName: o.product_name,
+          quantity: o.quantity,
+          completed: o.completed || 0,
+          team: o.team,
+          createTime: o.create_time,
+          status: o.status
+        }))
+        filterWorkOrders()
+      }
+    }
+  } catch (error) {
+    console.error('加载工单数据失败:', error)
+    // 失败时使用已初始化的默认数据
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadData()
+})
 </script>
 
 <style scoped>

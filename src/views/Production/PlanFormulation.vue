@@ -214,10 +214,9 @@
             <el-tag :type="getStatusType(row.status)" size="small">{{ row.status }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" min-width="180" align="center" fixed="right">
+        <el-table-column label="操作" min-width="120" align="center" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="viewReport(row)"><el-icon><View /></el-icon> 查看</el-button>
-            <el-button type="warning" link @click="editReport(row)"><el-icon><Edit /></el-icon> 编辑</el-button>
             <el-button type="danger" link @click="deleteReport(row)"><el-icon><Delete /></el-icon> 删除</el-button>
           </template>
         </el-table-column>
@@ -251,13 +250,15 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Plus, Delete, Document, Check, Download, View, Edit } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as XLSX from 'xlsx'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
+const loading = ref(false)
 
 // 默认日期
 const defaultDate = computed(() => systemStore.systemDate)
@@ -270,8 +271,8 @@ const generatedPlanNo = computed(() => {
   return `SCP${year}${month}${day}0001`
 })
 
-// 产品选项
-const productOptions = [
+// 产品选项（从 API 加载）
+const productOptions = ref([
   { code: 'Ct95221', name: '经典风味·农家优选礼盒' },
   { code: 'Ct95222', name: '黄金砂糖橘·如意分享装' },
   { code: 'Ct95223', name: '智利进口车厘子 (双J双斤装)' },
@@ -282,10 +283,10 @@ const productOptions = [
   { code: 'Ct95228', name: '半成品净菜组合' },
   { code: 'Ct95229', name: '农家粗粮杂粮大礼包' },
   { code: 'Ct95230', name: '野生干货菌菇礼包' }
-]
+])
 
-// 物料分组
-const materialGroups = [
+// 物料分组（从 API 加载）
+const materialGroups = ref([
   { label: '成品', options: ['经典风味·农家优选礼盒', '黄金砂糖橘·如意分享装', '智利进口车厘子 (双J双斤装)', '农家土鸡蛋·五谷杂粮组合', '团圆福气全家欢蔬菜大礼包', '精选有机时令蔬菜篮 (8味)', '蜜香红柚·红红火火礼盒', '半成品净菜组合', '农家粗粮杂粮大礼包', '野生干货菌菇礼包'] },
   { label: '包材', options: ['定制礼盒(包材)', '定制包装盒(包材)', '泡沫保温箱', '环保纸箱(包材)', '竹编菜篮(包材)', '气调保鲜盒(包材)', '保鲜袋', '冰袋', '防震垫', '冷链保鲜袋', '防震网套', '冷链保温袋', '蛋托'] },
   { label: '水果类', options: ['黄金砂糖橘', '智利车厘子JJ级', '蜜香红柚'] },
@@ -293,10 +294,10 @@ const materialGroups = [
   { label: '蛋类', options: ['诏安富硒蛋', '农家土鸡蛋'] },
   { label: '蔬菜类', options: ['有机白菜', '有机萝卜', '有机青菜', '有机西红柿', '有机生菜', '有机菠菜', '有机芹菜', '有机小白菜', '有机油菜', '净菜土豆丝', '净菜芹菜段', '净菜胡萝卜片', '净菜青椒丝'] },
   { label: '粗粮杂粮类', options: ['五谷杂粮包', '黑米', '红豆', '绿豆', '燕麦', '藜麦'] }
-]
+])
 
-// 区域选项
-const areaOptions = ['广州中心仓', '深圳分仓', '上海分仓', '北京分仓', '杭州分仓', '成都分仓', '武汉分仓', '西安分仓', '南京分仓']
+// 区域选项（从 API 加载）
+const areaOptions = ref(['广州中心仓', '深圳分仓', '上海分仓', '北京分仓', '杭州分仓', '成都分仓', '武汉分仓', '西安分仓', '南京分仓'])
 
 // 基本信息表单
 const basicForm = ref({
@@ -413,7 +414,7 @@ const submitPlan = () => {
     ElMessage.warning('请填写完整的基本信息')
     return
   }
-  const product = productOptions.find(p => p.code === basicForm.value.productCode)
+  const product = productOptions.value.find(p => p.code === basicForm.value.productCode)
   const now = new Date()
   const newReport = {
     planNo: generatedPlanNo.value,
@@ -484,6 +485,70 @@ const exportReports = () => {
   XLSX.writeFile(wb, `供应链计划报告_${systemStore.systemDateISO}.xlsx`)
   ElMessage.success('导出成功')
 }
+
+// ==================== 数据加载 ====================
+async function loadData() {
+  loading.value = true
+  try {
+    // 加载产品选项
+    const productsRes = await dbAPI.getSimPlanProducts()
+    if (productsRes.success && productsRes.data) {
+      const products = productsRes.data.items || productsRes.data || []
+      if (Array.isArray(products) && products.length > 0) {
+        productOptions.value = products.map(p => ({
+          code: p.product_code,
+          name: p.product_name
+        }))
+      }
+    }
+
+    // 加载物料分组
+    const groupsRes = await dbAPI.getSimMaterialGroups()
+    if (groupsRes.success && groupsRes.data) {
+      const groups = groupsRes.data.items || groupsRes.data || []
+      if (Array.isArray(groups) && groups.length > 0) {
+        materialGroups.value = groups.map(g => ({
+          label: g.label,
+          options: g.options ? g.options.split(',') : []
+        }))
+      }
+    }
+
+    // 加载工作中心（区域选项）
+    const centersRes = await dbAPI.getSimWorkCenters()
+    if (centersRes.success && centersRes.data) {
+      const centers = centersRes.data.items || centersRes.data || []
+      if (Array.isArray(centers) && centers.length > 0) {
+        areaOptions.value = centers.map(c => c.name)
+      }
+    }
+
+    // 加载已有的计划报告
+    const plansRes = await dbAPI.getSimPlans()
+    if (plansRes.success && plansRes.data) {
+      const plans = plansRes.data.items || plansRes.data || []
+      if (Array.isArray(plans) && plans.length > 0) {
+        reportData.value = plans.map(p => ({
+          planNo: p.plan_no,
+          planName: p.plan_name,
+          productName: p.product_name,
+          manager: p.manager,
+          createTime: p.create_time,
+          status: p.status
+        }))
+      }
+    }
+  } catch (error) {
+    console.error('加载生产计划数据失败:', error)
+    // 失败时使用已初始化的默认数据
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadData()
+})
 </script>
 
 <style scoped>

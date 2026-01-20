@@ -5,9 +5,6 @@
       <div class="header-left">
         <span class="header-title">合格供应商名录 (AVL)</span>
       </div>
-      <button class="btn-add" disabled>
-        + 新增供应商
-      </button>
     </div>
 
     <!-- 操作提示 -->
@@ -197,33 +194,56 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useSystemStore } from '@/stores/system'
+import dbAPI from '@/api/db'
 
 const systemStore = useSystemStore()
 
-// 供应商数据（15条：10任务组 + 5背景组）
-const vendors = ref([
-  // 核心任务组 (10家) - 初始状态 pending
-  { id: 'VEN-001', name: '阳光生态农场', category: '蔬菜种植', loc: '广东广州', rating: 'A', status: 'pending', note: '品质稳定，价格高', detail: { rep:'王大阳', cap:'200万', date:'2018-03-12', prod:'有机生菜、西兰花', tel:'1390596****', addr:'广州市天河区现代农业园区18号', scores:[95,80,90,85], certs:['营业执照','有机认证'] } },
-  { id: 'VEN-002', name: '优质农产品合作社', category: '蔬菜种植', loc: '广东深圳', rating: 'B', status: 'pending', note: '表现均衡', detail: { rep:'林建国', cap:'50万', date:'2021-06-01', prod:'普通蔬菜、根茎类', tel:'1380000****', addr:'深圳市宝安区农业产业园', scores:[85,88,85,80], certs:['营业执照','农产品产地证'] } },
-  { id: 'VEN-003', name: '绿野家庭农场', category: '蔬菜种植', loc: '上海浦东', rating: 'C', status: 'pending', note: '价格低，品质差', detail: { rep:'陈绿野', cap:'10万', date:'2022-01-01', prod:'低价蔬菜', tel:'1360000****', addr:'上海市浦东新区惠南镇', scores:[70,95,65,70], certs:['营业执照'] } },
-  { id: 'VEN-004', name: '丰收农业发展有限公司', category: '蔬菜种植', loc: '北京顺义', rating: 'D', status: 'pending', note: '诚信问题(伪造认证)', detail: { rep:'张丰收', cap:'500万', date:'2015-11-11', prod:'大宗蔬菜批发', tel:'1360000****', addr:'北京市顺义区杨镇农业园', scores:[50,70,60,60], certs:['营业执照'] } },
-  { id: 'VEN-005', name: '鲜美农庄', category: '禽肉养殖', loc: '浙江杭州', rating: 'B', status: 'pending', note: '表现良好', detail: { rep:'刘鲜美', cap:'300万', date:'2019-08-20', prod:'土鸡、鸡蛋', tel:'0571-555****', addr:'杭州市余杭区良渚镇', scores:[88,82,80,85], certs:['养殖许可证'] } },
-  { id: 'VEN-006', name: '大地之子农业科技', category: '科技农产', loc: '江苏南京', rating: 'A', status: 'pending', note: '技术好，服务差', detail: { rep:'赵大地', cap:'8000万', date:'2010-04-15', prod:'水培蔬菜', tel:'400-888-****', addr:'南京市江宁区科技园', scores:[92,75,88,80], certs:['高新企业','ISO9001'] } },
-  { id: 'VEN-007', name: '田园乐生态农业', category: '农业旅游', loc: '四川成都', rating: 'D', status: 'pending', note: '资质未通过', detail: { rep:'李四', cap:'10万', date:'2025-11-15', prod:'观光采摘', tel:'1390000****', addr:'成都市郫都区犀浦镇', scores:[45,80,50,55], certs:['营业执照(范围不符)'] } },
-  { id: 'VEN-008', name: '四季青农场', category: '蔬菜种植', loc: '湖北武汉', rating: 'B', status: 'pending', note: '服务好，无成本优势', detail: { rep:'孙四季', cap:'300万', date:'2016-09-09', prod:'反季节蔬菜', tel:'1370000****', addr:'武汉市东西湖区走马岭', scores:[78,75,82,88], certs:['绿色食品'] } },
-  { id: 'VEN-009', name: '绿谷有机合作社', category: '蔬菜种植', loc: '陕西西安', rating: 'C', status: 'pending', note: '产能不足', detail: { rep:'周绿谷', cap:'50万', date:'2020-01-01', prod:'叶菜类', tel:'029-888****', addr:'西安市长安区引镇', scores:[65,85,70,60], certs:['有机认证'] } },
-  { id: 'VEN-010', name: '新希望种植基地', category: '粮食种植', loc: '山东青岛', rating: 'B', status: 'pending', note: '交付延迟', detail: { rep:'吴希望', cap:'200万', date:'2022-05-20', prod:'水稻、玉米', tel:'1350000****', addr:'青岛市即墨区蓝村镇', scores:[80,80,78,75], certs:['营业执照'] } },
+// 供应商数据 - 从 API 加载
+const vendors = ref([])
+const loading = ref(false)
 
-  // 背景组 (5家) - 已有正确状态
-  { id: 'VEN-901', name: '厦门宏发包装厂', category: '包装材料', loc: '辽宁大连', rating: 'A', status: 'approved', note: '战略合作', detail: { rep:'林志宏', cap:'1200万', date:'2015-08-20', prod:'纸箱、胶带', tel:'0411-555****', addr:'大连市金州区工业园', scores:[95,90,95,90], certs:['ISO9001'] } },
-  { id: 'VEN-902', name: '顺风冷链物流', category: '物流运输', loc: '河南郑州', rating: 'A', status: 'approved', note: '核心物流商', detail: { rep:'王速达', cap:'8000万', date:'2010-04-15', prod:'干线冷链', tel:'400-888****', addr:'郑州市经开区物流园', scores:[98,80,98,95], certs:['道路运输'] } },
-  { id: 'VEN-903', name: '东山水产养殖', category: '水产海鲜', loc: '湖南长沙', rating: 'C', status: 'frozen', note: '整改中', detail: { rep:'张海', cap:'100万', date:'2020-07-20', prod:'对虾', tel:'1300000****', addr:'长沙市望城区乔口镇', scores:[70,80,60,65], certs:['养殖证'] } },
-  { id: 'VEN-904', name: '老王化肥厂', category: '农业物资', loc: '安徽合肥', rating: 'D', status: 'rejected', note: '环保违规', detail: { rep:'王大', cap:'10万', date:'2010-01-01', prod:'复合肥', tel:'1310000****', addr:'合肥市肥东县撮镇', scores:[40,95,50,40], certs:['营业执照'] } },
-  { id: 'VEN-905', name: '永辉超市供应链', category: '零售渠道', loc: '江西南昌', rating: 'B', status: 'approved', note: '正常合作', detail: { rep:'张永', cap:'10亿', date:'2000-01-01', prod:'零售', tel:'0791-888****', addr:'南昌市红谷滩区', scores:[90,85,85,90], certs:['ISO14001'] } }
-])
+// 加载数据
+async function loadData() {
+  loading.value = true
+  try {
+    const res = await dbAPI.getSimAVLList({ page_size: 50 })
+    if (res.success && res.data) {
+      const items = res.data.items || res.data
+      vendors.value = items.map(item => ({
+        id: item.vendor_code,
+        dbId: item.id,  // 保存数据库 ID 用于更新
+        name: item.name,
+        category: item.category,
+        loc: item.location,
+        rating: item.rating,
+        status: item.status,
+        note: item.note,
+        detail: {
+          rep: item.detail_rep,
+          cap: item.detail_cap,
+          date: item.detail_date,
+          prod: item.detail_prod,
+          tel: item.detail_tel,
+          addr: item.detail_addr,
+          scores: typeof item.detail_scores === 'string' ? JSON.parse(item.detail_scores) : (item.detail_scores || []),
+          certs: typeof item.detail_certs === 'string' ? JSON.parse(item.detail_certs) : (item.detail_certs || [])
+        }
+      }))
+    }
+  } catch (e) {
+    console.error('加载 AVL 数据失败:', e)
+    ElMessage.error('加载数据失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadData()
+})
 
 // 状态
 const activeFilter = ref('all')
@@ -297,8 +317,14 @@ const setFilter = (value) => {
   activeFilter.value = value
 }
 
-const onStatusChange = (row) => {
-  ElMessage.success(row.status === 'rejected' ? '已拉入黑名单' : '状态已更新')
+const onStatusChange = async (row) => {
+  try {
+    await dbAPI.updateSimAVL(row.dbId, { status: row.status })
+    ElMessage.success(row.status === 'rejected' ? '已拉入黑名单' : '状态已更新')
+  } catch (e) {
+    console.error('更新状态失败:', e)
+    ElMessage.error('更新失败')
+  }
 }
 
 const openProfile = (vendor) => {

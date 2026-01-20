@@ -246,36 +246,10 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 
 const systemStore = useSystemStore()
-
-// 供应商数据（与 SupplierAudit.vue 共用，含教学陷阱）
-const SUPPLIERS = [
-  { id: 1, name: "阳光生态农场", category: "蔬菜" },
-  { id: 2, name: "优质农产品合作社", category: "综合" },
-  { id: 3, name: "绿野家庭农场", category: "蔬菜" },
-  { id: 4, name: "丰收农业发展有限公司", category: "水果" },
-  { id: 5, name: "鲜美农庄", category: "禽肉" },
-  { id: 6, name: "大地之子农业科技", category: "科技农产" },
-  { id: 7, name: "田园乐生态农业有限公司", category: "蔬菜" },
-  { id: 8, name: "四季青农场", category: "蔬菜" },
-  { id: 9, name: "绿谷有机合作社", category: "有机蔬菜" },
-  { id: 10, name: "新希望种植基地", category: "粮食" }
-]
-
-// 预设的标准答案数据（含教学陷阱）
-const PRESET_DATA = {
-  1: { q: 95, c: 80, d: 90, s: 85, note: '品质稳定，价格偏高，表现优秀' },
-  2: { q: 85, c: 88, d: 85, s: 80, note: '表现均衡，正常续约' },
-  3: { q: 70, c: 95, d: 65, s: 70, note: '价格低但品质差，需限期整改' },
-  4: { q: 50, c: 70, d: 60, s: 60, note: '诚信问题(伪造认证)' },  // 陷阱 - 一票否决
-  5: { q: 88, c: 82, d: 80, s: 85, note: '表现良好' },
-  6: { q: 92, c: 75, d: 88, s: 80, note: '技术好，但服务态度一般' },
-  7: { q: 45, c: 80, d: 50, s: 55, note: '资质未通过' },  // 陷阱 - 一票否决
-  8: { q: 78, c: 75, d: 82, s: 88, note: '服务好，但无成本优势' },
-  9: { q: 65, c: 85, d: 70, s: 60, note: '产能不足，勉强合格' },
-  10: { q: 80, c: 80, d: 78, s: 75, note: '交付偶尔延迟' }
-}
+const loading = ref(false)
 
 // 状态
 const allSuppliers = ref([])
@@ -292,17 +266,38 @@ const ratingResults = ref([])
 let godModeClicks = 0
 let godModeTimer = null
 
-// 方法
-const initSuppliers = () => {
-  // 为每个供应商附加标准答案和备注
-  allSuppliers.value = SUPPLIERS.map(s => {
-    const preset = PRESET_DATA[s.id]
-    return {
-      ...s,
-      stdScores: preset || { q: 75, c: 75, d: 75, s: 75 },
-      note: preset?.note || '表现正常'
+// 加载供应商数据
+async function loadSuppliers() {
+  loading.value = true
+  try {
+    const res = await dbAPI.getSimRatingList()
+    if (res.success && res.data) {
+      const items = res.data.items || res.data || []
+      if (Array.isArray(items)) {
+        allSuppliers.value = items.map(s => ({
+          id: s.id,
+          name: s.name,
+          category: s.category || '综合',
+          stdScores: {
+            q: s.q_score,
+            c: s.c_score,
+            d: s.d_score,
+            s: s.s_score
+          },
+          note: s.note || '表现正常'
+        }))
+      }
     }
-  })
+  } catch (error) {
+    console.error('加载供应商数据失败:', error)
+    // 回退到默认数据
+    allSuppliers.value = [
+      { id: 1, name: '阳光生态农场', category: '蔬菜', stdScores: { q: 95, c: 80, d: 90, s: 85 }, note: '品质稳定' },
+      { id: 2, name: '优质农产品合作社', category: '综合', stdScores: { q: 85, c: 88, d: 85, s: 80 }, note: '表现均衡' }
+    ]
+  } finally {
+    loading.value = false
+  }
 }
 
 const isImported = (id) => {
@@ -453,7 +448,7 @@ const autoFillGod = () => {
 }
 
 onMounted(() => {
-  initSuppliers()
+  loadSuppliers()
 })
 </script>
 

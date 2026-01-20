@@ -19,6 +19,7 @@ import uvicorn
 
 from database import init_db
 from api import products, suppliers, customers, sales, purchases, inventory, deliveries, expenses, system, kpi
+from api import sim_supplier, sim_production, sim_warehouse, sim_delivery
 
 app = FastAPI(
     title="智慧物流与供应链仿真平台 API",
@@ -46,6 +47,12 @@ app.include_router(deliveries.router, prefix="/api/v1/deliveries", tags=["配送
 app.include_router(expenses.router, prefix="/api/v1/expenses", tags=["费用"])
 app.include_router(system.router, prefix="/api/v1/system", tags=["系统"])
 app.include_router(kpi.router, prefix="/api/v1/kpi", tags=["绩效"])
+
+# 模拟数据 API（供前端仿真页面使用）
+app.include_router(sim_supplier.router, prefix="/api/v1/sim/supplier", tags=["模拟-供应商管理"])
+app.include_router(sim_production.router, prefix="/api/v1/sim/production", tags=["模拟-生产计划"])
+app.include_router(sim_warehouse.router, prefix="/api/v1/sim/warehouse", tags=["模拟-仓储管理"])
+app.include_router(sim_delivery.router, prefix="/api/v1/sim/delivery", tags=["模拟-配送管理"])
 
 @app.on_event("startup")
 async def startup():

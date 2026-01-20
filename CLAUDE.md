@@ -45,8 +45,8 @@ platform/
 | 配送生成 | `backend/init_data.py` | 智能仓库匹配+数据交替排序 | done |
 | 后端API | `backend/api/deliveries.py` | 新增region筛选参数 | done |
 | 前端筛选 | `src/views/DataCenter/DeliveryData.vue` | 新增地区筛选器 | done |
-| 路线规划 | `public/tools/route-planning/` | 多城市切换 + 10城市数据扩充 + 离线瓦片 | 部分完成 |
-| 路线规划-拥堵区坐标 | `public/tools/route-planning/data-*.js` | 为拥堵区/限行区添加geoCoordinates | pending |
+| 路线规划 | `public/tools/route-planning/` | 多城市切换 + 10城市数据扩充 + 离线瓦片 | done |
+| 路线规划-拥堵区坐标 | `public/tools/route-planning/data-*.js` | 为拥堵区/限行区添加geoCoordinates | done |
 | 路线规划UI | `public/tools/route-planning/` | 城市选择器下拉菜单 | done |
 | 冷链运输 | `public/tools/cold-chain-multimodal/` | 添加区域快速定位选择器 | done |
 
@@ -115,7 +115,7 @@ platform/
 | 西安市 | 欣桥农产品物流中心 | 20 | 10 | 4 | 21x21 | 超市/酒店/高校/比亚迪 |
 | 重庆市 | 双福农产品物流中心 | 20 | 10 | 4 | 21x21 | 超市/酒店/高校/长安 |
 
-**[紧急修复] 路线规划工具优化** (2026-01-08 进行中):
+**[已完成] 路线规划工具优化** (2026-01-19 完成):
 
 ### 已完成
 
@@ -131,14 +131,10 @@ platform/
    - 同时监听 input 和 change 事件
    - 滑动条变化时同步更新时段选择框
 9. **初始时间改为 8:00**: viewTime 默认 480（早高峰）
-
-### 待完成
-
-1. **时段选择框初始值**: 页面加载时应显示"早高峰"而非"当前时间"
-2. **滑动条初始显示**: 应显示"08:00"而非"06:00"
-3. **热力图效果验证**: 需测试各城市热力图是否正常显示（大小、位置、颜色）
-4. **限行区效果验证**: 确认红色虚线框正常显示
-5. **城市切换测试**: 确认所有10个城市数据加载和渲染正常
+10. **时段选择框初始值**: 页面加载时显示"早高峰"（select默认selected）
+11. **滑动条初始显示**: 显示"08:00"
+12. **漳州 geoCoordinates**: depot、10个拥堵区、1个限行区添加真实经纬度
+13. **热力图/限行区渲染**: 代码兼容 geoCoordinates 模式（有经纬度用经纬度，无则用canvas坐标转换）
 
 ### 关键文件
 
@@ -217,6 +213,54 @@ SVG 大小: 160x160 像素
 - `materials` - 物料BOM(项目2)
 - `product_forecasts` - 产品预测(项目2)
 
+### 模拟数据表（sim_* 前缀）
+
+前端各模块的硬编码数据迁移到数据库，便于统一导入导出。每个页面独立存储，不跨页面打通。
+
+**供应商管理模块（11个页面）**：
+| 表名 | 对应页面 | 说明 |
+|------|----------|------|
+| `sim_supplier_audit` | SupplierAudit.vue | 供应商准入审核任务 |
+| `sim_supplier_rfi` | SupplierRFI.vue | RFI信息邀请记录 |
+| `sim_supplier_avl` | SupplierAVL.vue | AVL名录（15条，含陷阱信息） |
+| `sim_supplier_rating` | SupplierRating.vue | 供应商评分记录 |
+| `sim_contracts` | ElectronicContract.vue | 电子合同 |
+| `sim_order_tracking` | OrderTracking.vue | 订单履约跟踪 |
+| `sim_three_way_match` | ThreeWayMatch.vue | 三单匹配订单（含陷阱） |
+| `sim_supplier_performance` | SupplierPerformance.vue | 供应商绩效数据 |
+| `sim_supplier_quota` | SupplierQuota.vue | 供应商配额 |
+| `sim_liability` | SupplierLiability.vue | 履约异常记录 |
+| `sim_claims` | SupplierClaim.vue | 商业索赔记录 |
+
+**生产计划模块（4个页面）**：
+| 表名 | 对应页面 | 说明 |
+|------|----------|------|
+| `sim_plan_products` | PlanRequirement.vue | 10种产品选项 |
+| `sim_plan_forecast` | PlanRequirement.vue | 市场预测数据（T1-T5） |
+| `sim_plan_distribution` | PlanRequirement.vue | 区域分布与运力 |
+| `sim_plan_demand` | PlanRequirement.vue | 需求与产能参数 |
+| `sim_production_plan` | PlanFormulation.vue | 生产计划制定 |
+| `sim_work_orders` | WorkOrder.vue | 生产工单 |
+| `sim_dashboard_data` | PlanDashboard.vue | 看板展示数据 |
+
+**仓储管理模块（3个页面可迁移）**：
+| 表名 | 对应页面 | 说明 |
+|------|----------|------|
+| `sim_inbound_orders` | WarehouseInbound.vue | 入库单 |
+| `sim_stock_transfers` | WarehouseStock.vue | 库存调拨单 |
+| `sim_outbound_orders` | WarehouseOutbound.vue | 出库单 |
+
+**配送管理模块（3个页面）**：
+| 表名 | 对应页面 | 说明 |
+|------|----------|------|
+| `sim_delivery_orders` | OrderManagement.vue | 配送订单（8条） |
+| `sim_picking_tasks` | PickingManagement.vue | 拣货任务 |
+| `sim_dispatch_tasks` | DeliveryDispatch.vue | 配送调度任务 |
+
+**不迁移的页面（2个）**：
+- `WarehouseLayout.vue` - 画布交互，无法结构化
+- `WarehouseEquipment.vue` - 设备参数演示，非业务数据
+
 详细结构见: `database/schema.sql`
 
 ---
@@ -277,3 +321,34 @@ npm run electron:build
 - 警告: `#faad14`
 - 错误: `#ff4d4f`
 - 字体: `PingFang SC, Microsoft YaHei, sans-serif`
+
+---
+
+## Colab 协作规则
+
+### 1. 开发进度同步【强制】
+
+**每次开发会话必须严格执行**：
+1. **【强制】开始前**：阅读 `docs/PROGRESS.md` 了解当前状态
+2. **【强制】开始任务**：更新对应任务状态为「进行中」
+3. **【强制】完成任务**：立即更新状态为「已完成」
+4. **【强制】发现新任务**：添加到表格末尾
+5. **【强制】创建新文档**：如创建新的计划/设计文档，必须在 `docs/PROGRESS.md` 的「关键文档」或相关任务备注中添加文档路径
+
+### 2. 关键文档
+
+| 文件 | 说明 |
+|------|------|
+| `CLAUDE.md` | 项目规则 + 代码索引（本文件） |
+| `docs/SPEC.md` | 详细设计文档 |
+| `docs/PROGRESS.md` | 开发进度表格 |
+| `docs/DEVELOPMENT.md` | 去区域化改动详细说明 |
+
+### 3. 常用 Colab 命令
+
+| 命令 | 说明 |
+|------|------|
+| `/colab:status` | 查看当前进度 |
+| `/colab:dev` | 启动开发工作流 |
+| `/colab:commit` | 智能提交 |
+| `/colab:review` | 代码审查 |

@@ -286,26 +286,48 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { useSystemStore } from '@/stores/system'
+import dbAPI from '@/api/db'
 
 const systemStore = useSystemStore()
 
-// 供应商数据（含陷阱）
-const suppliers = ref([
-  { id: 1, name: "阳光生态农场", location: "广州天河", owner: "王大阳", type: "normal" },
-  { id: 2, name: "优质农产品合作社", location: "深圳宝安", owner: "林建国", type: "normal" },
-  { id: 3, name: "绿野家庭农场", location: "上海浦东", owner: "陈绿野", type: "normal" },
-  { id: 4, name: "丰收农业发展有限公司", location: "北京顺义", owner: "张丰收", type: "trap_expired" },
-  { id: 5, name: "鲜美农庄", location: "杭州余杭", owner: "刘鲜美", type: "normal" },
-  { id: 6, name: "大地之子农业科技", location: "南京江宁", owner: "赵大地", type: "normal" },
-  { id: 7, name: "田园乐生态农业有限公司", location: "成都郫都", owner: "李四", type: "trap_scope", reason: "经营范围无蔬菜种植" },
-  { id: 8, name: "四季青农场", location: "武汉东西湖", owner: "孙四季", type: "normal" },
-  { id: 9, name: "绿谷有机合作社", location: "西安长安", owner: "周绿谷", type: "normal" },
-  { id: 10, name: "新希望种植基地", location: "青岛即墨", owner: "吴希望", type: "normal" }
-])
+// 供应商数据（从 API 加载）
+const suppliers = ref([])
+const loading = ref(false)
+
+// 加载供应商列表
+async function loadSuppliers() {
+  loading.value = true
+  try {
+    const res = await dbAPI.getSimAuditList()
+    if (res.success && res.data) {
+      // 映射数据库字段到前端使用的结构
+      const items = res.data.items || res.data || []
+      if (Array.isArray(items)) {
+        suppliers.value = items.map(item => ({
+          id: item.id,
+          name: item.name,
+          location: item.location,
+          owner: item.owner,
+          type: item.trap_type || 'normal',
+          reason: item.trap_reason
+        }))
+      }
+    }
+  } catch (e) {
+    console.error('加载供应商列表失败:', e)
+    ElMessage.error('加载数据失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadSuppliers()
+})
 
 // 状态管理
 const listStatus = ref({})

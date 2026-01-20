@@ -57,6 +57,7 @@ import OrderManagement from '../views/Delivery/OrderManagement.vue'
 import PickingManagement from '../views/Delivery/PickingManagement.vue'
 import DeliveryDispatch from '../views/Delivery/DeliveryDispatch.vue'
 import MarketSandbox from '../views/Sandbox/MarketSandbox.vue'
+import DataManagement from '../views/System/DataManagement.vue'
 
 const routes = [
   // 首页 - 项目/任务/活动导航
@@ -294,6 +295,14 @@ const routes = [
     name: 'DeliveryDispatch',
     component: DeliveryDispatch,
     meta: { title: '配送管理' }
+  },
+
+  // 系统设置
+  {
+    path: '/system/data-management',
+    name: 'DataManagement',
+    component: DataManagement,
+    meta: { title: '数据管理' }
   }
 ]
 

@@ -203,7 +203,7 @@ class LogisticsSimulation {
             selectedCustomer: null,
             hoveredCustomer: null,
             hoveredSegment: null,
-            viewTime: 360, // 查看时段（分钟），默认6:00非高峰
+            viewTime: 480, // 查看时段（分钟），默认8:00早高峰
             simulationTime: 360,
             simulationSpeed: 1,
             isPaused: false,

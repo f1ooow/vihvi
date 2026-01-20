@@ -367,12 +367,14 @@ import { ref, shallowRef, computed, onMounted, onUnmounted, watch, nextTick } fr
 import { Search, RefreshLeft, Download, Document, Check, View, Edit, Loading, CircleCheckFilled, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useSystemStore } from '@/stores/system'
+import { dbAPI } from '@/api/db'
 import * as XLSX from 'xlsx'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 import * as echarts from 'echarts'
 
 const systemStore = useSystemStore()
+const loading = ref(false)
 
 // Tab切换
 const activeTab = ref('progress')
@@ -382,26 +384,47 @@ const filterForm = ref({ code: '', name: '' })
 const searchProgress = () => {}
 const resetFilter = () => { filterForm.value = { code: '', name: '' } }
 
-// 统计数据
+// 统计数据（从 API 加载）
 const stats = ref({ totalPlans: 12, inProgress: 5, completed: 6, delayed: 1 })
 
 // 趋势图
 const trendChartRef = ref(null)
 const trendChart = shallowRef(null)
 
+// 趋势数据（从 API 加载）
+const trendData = ref([
+  { day_offset: 0, plan_qty: 2000, actual_qty: 1850 },
+  { day_offset: 1, plan_qty: 2000, actual_qty: 1950 },
+  { day_offset: 2, plan_qty: 2000, actual_qty: 2100 },
+  { day_offset: 3, plan_qty: 2000, actual_qty: 1800 },
+  { day_offset: 4, plan_qty: 2000, actual_qty: 2050 },
+  { day_offset: 5, plan_qty: 2000, actual_qty: 1900 },
+  { day_offset: 6, plan_qty: 2000, actual_qty: 2000 },
+])
+
 // 预警报告打印容器
 const alertReportRef = ref(null)
 
 // 构建趋势图配置
 function buildTrendOption(year) {
+  // 根据 day_offset 计算日期
+  const baseDate = new Date(`${year}-01-18`)
+  const dates = trendData.value.map(d => {
+    const date = new Date(baseDate)
+    date.setDate(date.getDate() + d.day_offset)
+    return date.toISOString().slice(0, 10)
+  })
+  const planQty = trendData.value.map(d => d.plan_qty)
+  const actualQty = trendData.value.map(d => d.actual_qty)
+
   return {
     tooltip: { trigger: 'axis' },
     legend: { data: ['计划产量', '实际产量'] },
-    xAxis: { type: 'category', data: [`${year}-01-18`, `${year}-01-19`, `${year}-01-20`, `${year}-01-21`, `${year}-01-22`, `${year}-01-23`, `${year}-01-24`] },
+    xAxis: { type: 'category', data: dates },
     yAxis: { type: 'value', name: '产量(套)' },
     series: [
-      { name: '计划产量', type: 'line', data: [2000, 2000, 2000, 2000, 2000, 2000, 2000], smooth: true },
-      { name: '实际产量', type: 'line', data: [1850, 1950, 2100, 1800, 2050, 1900, 2000], smooth: true }
+      { name: '计划产量', type: 'line', data: planQty, smooth: true },
+      { name: '实际产量', type: 'line', data: actualQty, smooth: true }
     ]
   }
 }
@@ -422,7 +445,134 @@ function renderTrend() {
 // 处理窗口resize
 const handleResize = () => trendChart.value?.resize()
 
+// 从 API 加载数据
+async function loadData() {
+  loading.value = true
+  try {
+    // 并行加载所有数据
+    const [
+      statsRes,
+      trendRes,
+      detailRes,
+      monitorRes,
+      lineStatusRes,
+      materialStatusRes,
+      decisionRes,
+      materialRes
+    ] = await Promise.all([
+      dbAPI.getSimDashboardStats(),
+      dbAPI.getSimDashboardTrend(),
+      dbAPI.getSimDashboardDetail(),
+      dbAPI.getSimDashboardMonitor(),
+      dbAPI.getSimDashboardLineStatus(),
+      dbAPI.getSimDashboardMaterialStatus(),
+      dbAPI.getSimDashboardDecision(),
+      dbAPI.getSimDashboardMaterial()
+    ])
+
+    // 统计数据
+    if (statsRes.success && statsRes.data) {
+      stats.value = {
+        totalPlans: statsRes.data.total_plans ?? 12,
+        inProgress: statsRes.data.in_progress ?? 5,
+        completed: statsRes.data.completed ?? 6,
+        delayed: statsRes.data.delayed ?? 1
+      }
+    }
+
+    // 趋势数据
+    if (trendRes.success && trendRes.data) {
+      const trend = trendRes.data.items || trendRes.data || []
+      if (Array.isArray(trend) && trend.length > 0) {
+        trendData.value = trend
+      }
+    }
+
+    // 明细数据
+    if (detailRes.success && detailRes.data) {
+      const detail = detailRes.data.items || detailRes.data || []
+      if (Array.isArray(detail) && detail.length > 0) {
+        rawDetailData.value = detail
+      }
+    }
+
+    // 监控数据
+    if (monitorRes.success && monitorRes.data) {
+      const monitor = monitorRes.data.items || monitorRes.data || []
+      if (Array.isArray(monitor) && monitor.length > 0) {
+        monitorData.value = monitor.map(r => ({
+          productCode: r.product_code,
+          productName: r.product_name,
+          planDemand: r.plan_demand,
+          actualDemand: r.actual_demand,
+          unit: r.unit,
+          demandIncreased: r.demand_increased,
+          lineStatus: r.line_status,
+          materialStatus: r.material_status,
+          emergencyPlan: r.emergency_plan
+        }))
+      }
+    }
+
+    // 生产线状态
+    if (lineStatusRes.success && lineStatusRes.data) {
+      const lineStatus = lineStatusRes.data.items || lineStatusRes.data || []
+      if (Array.isArray(lineStatus) && lineStatus.length > 0) {
+        lineStatusData.value = lineStatus.map(r => ({
+          item: r.item,
+          planValue: r.plan_value,
+          actualValue: r.actual_value,
+          remark: r.remark
+        }))
+      }
+    }
+
+    // 原材料余量
+    if (materialStatusRes.success && materialStatusRes.data) {
+      const matStatus = materialStatusRes.data.items || materialStatusRes.data || []
+      if (Array.isArray(matStatus) && matStatus.length > 0) {
+        materialStatusData.value = matStatus.map(r => ({
+          item: r.item,
+          planValue: r.plan_value,
+          actualValue: r.actual_value,
+          remark: r.remark
+        }))
+      }
+    }
+
+    // 决策数据
+    if (decisionRes.success && decisionRes.data) {
+      const decision = decisionRes.data.items || decisionRes.data || []
+      if (Array.isArray(decision) && decision.length > 0) {
+        decisionData.value = decision
+      }
+    }
+
+    // 物资参数
+    if (materialRes.success && materialRes.data) {
+      const material = materialRes.data.items || materialRes.data || []
+      if (Array.isArray(material) && material.length > 0) {
+        materialData.value = material.map(r => ({
+          id: r.material_id,
+          name: r.name,
+          unit: r.unit,
+          dailyConsume: r.daily_consume,
+          safetyStock: r.safety_stock,
+          warehouseCapacity: r.warehouse_capacity,
+          lineCapacity: r.line_capacity,
+          leadTime: r.lead_time
+        }))
+      }
+    }
+  } catch (e) {
+    console.error('加载看板数据失败:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
 onMounted(async () => {
+  await loadData()
   await ensureChart()
   renderTrend()
   window.addEventListener('resize', handleResize)
@@ -440,15 +590,35 @@ watch(() => systemStore.systemYear, async () => {
   renderTrend()
 }, { flush: 'post' })
 
-// 构建明细数据
+// 原始明细数据（从 API 加载）
+const rawDetailData = ref([
+  { plan_no_suffix: '01220001', product_code: 'Ct95221', product_name: '经典风味·农家优选礼盒', plan_qty: 2500, actual_qty: 2100, rate: 84, start_offset: 0, end_offset: 4, status: '进行中' },
+  { plan_no_suffix: '01220002', product_code: 'Ct95222', product_name: '黄金砂糖橘·如意分享装', plan_qty: 1875, actual_qty: 1875, rate: 100, start_offset: 0, end_offset: 3, status: '已完成' },
+  { plan_no_suffix: '01220003', product_code: 'Ct95223', product_name: '智利进口车厘子 (双J双斤装)', plan_qty: 912, actual_qty: 750, rate: 82, start_offset: 1, end_offset: 5, status: '进行中' },
+  { plan_no_suffix: '01220004', product_code: 'Ct95225', product_name: '团圆福气全家欢蔬菜大礼包', plan_qty: 2155, actual_qty: 2155, rate: 100, start_offset: -1, end_offset: 2, status: '已完成' },
+  { plan_no_suffix: '01220005', product_code: 'Ct95228', product_name: '半成品净菜组合', plan_qty: 2922, actual_qty: 1500, rate: 51, start_offset: 2, end_offset: 7, status: '延误' },
+])
+
+// 构建明细数据（根据年份动态生成日期）
 function buildDetailData(year) {
-  return [
-    { planNo: `SCP${year}01220001`, productCode: 'Ct95221', productName: '经典风味·农家优选礼盒', planQty: 2500, actualQty: 2100, rate: 84, startDate: `${year}-01-18`, endDate: `${year}-01-22`, status: '进行中' },
-    { planNo: `SCP${year}01220002`, productCode: 'Ct95222', productName: '黄金砂糖橘·如意分享装', planQty: 1875, actualQty: 1875, rate: 100, startDate: `${year}-01-18`, endDate: `${year}-01-21`, status: '已完成' },
-    { planNo: `SCP${year}01220003`, productCode: 'Ct95223', productName: '智利进口车厘子 (双J双斤装)', planQty: 912, actualQty: 750, rate: 82, startDate: `${year}-01-19`, endDate: `${year}-01-23`, status: '进行中' },
-    { planNo: `SCP${year}01220004`, productCode: 'Ct95225', productName: '团圆福气全家欢蔬菜大礼包', planQty: 2155, actualQty: 2155, rate: 100, startDate: `${year}-01-17`, endDate: `${year}-01-20`, status: '已完成' },
-    { planNo: `SCP${year}01220005`, productCode: 'Ct95228', productName: '半成品净菜组合', planQty: 2922, actualQty: 1500, rate: 51, startDate: `${year}-01-20`, endDate: `${year}-01-25`, status: '延误' }
-  ]
+  const baseDate = new Date(`${year}-01-18`)
+  return rawDetailData.value.map(item => {
+    const startDate = new Date(baseDate)
+    startDate.setDate(startDate.getDate() + item.start_offset)
+    const endDate = new Date(baseDate)
+    endDate.setDate(endDate.getDate() + item.end_offset)
+    return {
+      planNo: `SCP${year}${item.plan_no_suffix}`,
+      productCode: item.product_code,
+      productName: item.product_name,
+      planQty: item.plan_qty,
+      actualQty: item.actual_qty,
+      rate: item.rate,
+      startDate: startDate.toISOString().slice(0, 10),
+      endDate: endDate.toISOString().slice(0, 10),
+      status: item.status
+    }
+  })
 }
 
 // 明细数据（响应年份变化）

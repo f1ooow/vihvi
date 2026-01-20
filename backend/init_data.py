@@ -6,6 +6,7 @@ import random
 from datetime import datetime, timedelta
 from database import execute_many, execute_query
 from product_data_realistic import PRODUCTS, NATIONAL_ORIGINS
+from init_sim_data import init_all_sim_data
 
 # =====================================================
 # 固定数据 - 不可修改（老师出题依据）
@@ -781,6 +782,9 @@ def init_all_data():
     ]
     execute_many(warehouse_sql, warehouses)
     print(f"  已插入 {len(warehouses)} 条仓库数据")
+
+    # 14. 初始化模拟数据 (sim_* 表)
+    init_all_sim_data()
 
     print("\n数据初始化完成!")
     print(f"总计: 产品 {len(products)} 条, 供应商 {len(SUPPLIERS)} 条, 客户 {len(CUSTOMERS)} 条, 配送记录 {len(deliveries)} 条")

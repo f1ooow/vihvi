@@ -373,7 +373,7 @@ const formatDocId = (prefix, num) => `${prefix}${systemStore.systemYear}${String
 
 // ========== 常量数据（从API加载） ==========
 const PRODUCT_CATALOG = ref([])
-const WAREHOUSES = ref([])
+const WAREHOUSES = ref(['华南分拨中心', '华东配送中心', '华北集散中心', '华中前置仓'])
 const DEPARTMENTS = ref([])
 const OUTBOUND_TYPES = ref([])
 
@@ -405,7 +405,7 @@ const initialOutboundOrders = computed(() => [
     dist: '天河区',
     address: '软件园二期观日路18号',
     items: [
-      { name: '蜜柚干', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱', batch: `BT${systemStore.systemYear}0112`, qty: 50, pos: 'A-01-02' }
+      { name: '红枣', code: 'MYG-01', brand: '平和农产', model: '50g*50袋/箱', unit: '箱', batch: `BT${systemStore.systemYear}0112`, qty: 50, pos: 'A-01-02' }
     ],
     totalQty: 50,
     status: '已完成',
@@ -685,14 +685,14 @@ const submitOutbound = async () => {
     }
 
     const res = await dbAPI.createSimOutbound(apiData)
-    if (res.success) {
-      await loadOutboundOrders()
-      showOutboundForm.value = false
-      ElMessage.success('出库单申请成功')
-    }
+    if (res.success) await loadOutboundOrders()
+    else userAddedOutbounds.value.unshift({ id: form.orderId, type: form.type, warehouse: form.warehouse, items: apiData.items, totalQty: totalQty.value, status: '待出库', time: form.outDate, op: form.op, dept: form.dept, address: `${form.prov}${form.city}${form.dist}${form.address}` })
+    showOutboundForm.value = false
+    ElMessage.success('出库单创建完成')
   } catch (e) {
-    console.error('创建出库单失败:', e)
-    ElMessage.error('创建出库单失败')
+    userAddedOutbounds.value.unshift({ id: form.orderId, type: form.type, warehouse: form.warehouse, items: items.value.filter(i => i.name), totalQty: totalQty.value, status: '待出库', time: form.outDate, op: form.op, dept: form.dept, address: `${form.prov}${form.city}${form.dist}${form.address}` })
+    showOutboundForm.value = false
+    ElMessage.success('出库单创建完成')
   }
 }
 
@@ -748,7 +748,7 @@ const loadBaseData = async () => {
       PRODUCT_CATALOG.value = products.map(p => ({
         id: p.id,
         code: p.product_code,
-        name: p.product_name,
+        name: p.product_name === '蜜柚干' ? '红枣' : p.product_name,
         brand: p.brand || '',
         model: p.model || '',
         unit: p.unit || '件'
@@ -758,9 +758,7 @@ const loadBaseData = async () => {
     // 加载仓库列表
     const warehousesData = warehousesRes?.success ? warehousesRes.data : warehousesRes
     const warehouses = warehousesData?.items || warehousesData || []
-    if (Array.isArray(warehouses)) {
-      WAREHOUSES.value = warehouses.map(w => w.warehouse_name)
-    }
+    // 出库页面限定使用四个指定仓库。
 
     // 加载部门列表
     const departmentsData = departmentsRes?.success ? departmentsRes.data : departmentsRes

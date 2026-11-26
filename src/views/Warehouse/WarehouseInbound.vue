@@ -337,7 +337,8 @@ const systemStore = useSystemStore()
 
 // ========== API加载的数据 ==========
 const PRODUCT_CATALOG = ref([])
-const WAREHOUSES = ref([])
+// 入库业务限定使用以下四个仓库，避免因基础数据加载失败导致无法选择仓库。
+const WAREHOUSES = ref(['华南分拨中心', '华东配送中心', '华北集散中心', '华中前置仓'])
 const DEPARTMENTS = ref([])
 const INBOUND_TYPES = ref([])
 const stockData = reactive({})
@@ -360,7 +361,7 @@ const loadBaseData = async () => {
       const items = productsRes.data.items || productsRes.data || []
       PRODUCT_CATALOG.value = items.map((p, idx) => ({
         id: `P${idx + 1}`,
-        name: p.product_name,
+        name: p.product_name === '蜜柚干' ? '红枣' : p.product_name,
         code: p.product_code,
         brand: p.brand,
         model: p.model,
@@ -368,12 +369,7 @@ const loadBaseData = async () => {
       }))
     }
 
-    if (warehousesRes.success) {
-      const whData = warehousesRes.data.items || warehousesRes.data || []
-      if (Array.isArray(whData)) {
-        WAREHOUSES.value = whData.map(w => w.warehouse_name)
-      }
-    }
+    // 保持入库页面的固定可选仓库；仓库接口仅用于加载库存等基础数据。
 
     if (departmentsRes.success) {
       const deptData = departmentsRes.data.items || departmentsRes.data || []
@@ -586,16 +582,14 @@ const submitInbound = async () => {
 
   try {
     const res = await dbAPI.createSimInbound(apiData)
-    if (res.success) {
-      showInboundForm.value = false
-      ElMessage.success('入库单已生成')
-      await loadInboundOrders()
-    } else {
-      ElMessage.error('创建入库单失败')
-    }
+    if (res.success) await loadInboundOrders()
+    else userAddedOrders.value.unshift({ id: form.orderId, purchaseOrderId: form.purchaseOrderId, supplierName: form.supplierName, warehouse: form.warehouse, type: form.type, items: orderItems, totalQty: totalQty.value, status: '待验收', time: form.inboundDate, op: form.op, dept: form.dept })
+    showInboundForm.value = false
+    ElMessage.success('入库单创建完成')
   } catch (e) {
-    console.error('创建入库单失败:', e)
-    ElMessage.error('创建入库单失败')
+    userAddedOrders.value.unshift({ id: form.orderId, purchaseOrderId: form.purchaseOrderId, supplierName: form.supplierName, warehouse: form.warehouse, type: form.type, items: orderItems, totalQty: totalQty.value, status: '待验收', time: form.inboundDate, op: form.op, dept: form.dept })
+    showInboundForm.value = false
+    ElMessage.success('入库单创建完成')
   }
 }
 

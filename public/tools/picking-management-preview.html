@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>拣货管理 · 智慧仓储</title>
+  <style>
+    :root { --ink:#13263f; --muted:#6d7d91; --blue:#1769e0; --blue2:#0d4fae; --line:#dce5ef; --wash:#f4f8fc; --yellow:#ffc84c; --green:#20ae71; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:1120px; color:var(--ink); font-family:"Microsoft YaHei", "PingFang SC", sans-serif; background:#e9f0f7; }
+    .topbar { height:74px; padding:0 42px; display:flex; align-items:center; justify-content:space-between; color:white; background:linear-gradient(100deg,#0b315c,#1265bb); box-shadow:0 2px 12px #15325255; }
+    .brand { display:flex; align-items:center; gap:14px; font-size:20px; font-weight:700; letter-spacing:1px; }
+    .brand-mark { display:grid; place-items:center; width:38px; height:38px; border:2px solid #8fd1ff; border-radius:11px; font-size:22px; }
+    .top-info { display:flex; gap:30px; align-items:center; color:#ddecff; font-size:14px; } .top-info b{color:#fff;font-size:15px;}
+    main { max-width:1480px; margin:26px auto; padding:0 30px; }
+    .crumb { margin:0 0 18px; font-size:14px; color:#718198; } .crumb strong{color:#38506b;}
+    .panel { border-radius:18px; overflow:hidden; background:#fff; box-shadow:0 12px 32px #1d46651c; }
+    .panel-head { min-height:84px; padding:20px 30px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; }
+    h1 { margin:0; font-size:24px; } .sub { margin-top:7px; color:var(--muted); font-size:14px; }
+    .status { padding:9px 14px; border-radius:20px; color:#0b7e50; background:#e8faf2; font-size:13px; font-weight:700; }
+    .workspace { display:grid; grid-template-columns:270px minmax(360px,1fr) 390px; min-height:560px; }
+    .scanner { padding:30px 25px; background:linear-gradient(180deg,#f2f8ff,#f9fcff); border-right:1px solid var(--line); }
+    .section-label { margin:0 0 14px; font-size:15px; font-weight:700; }
+    .scanner-frame { position:relative; height:220px; display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:16px; background:linear-gradient(125deg,#292e32 0%,#aeb9b9 27%,#525e65 61%,#161d22 100%); box-shadow:inset 0 0 28px #000b,0 8px 20px #183c5733; }
+    .scanner-frame:before{content:"";position:absolute;inset:0;opacity:.34;background:repeating-linear-gradient(105deg,#fff0 0 17px,#fff2 18px 19px,#0002 20px 34px),radial-gradient(ellipse at 25% 20%,#ffe5b466,#0000 30%);mix-blend-mode:screen}
+    .box { width:130px; height:114px; position:relative; z-index:1; border-radius:4px; border:2px solid #8b572c; background:linear-gradient(135deg,#e2b66e 2%,#b97936 45%,#e1ac62 100%); box-shadow:14px 15px 17px #0009; transform:rotate(-5deg) translate(20px,18px); }
+    .box:before { content:""; position:absolute; left:50%; top:0; width:23px; height:100%; background:linear-gradient(90deg,#d29342,#f3ca7d,#c88739); transform:translateX(-50%); } .box:after { content:"▥▦▥▦\A-2108"; white-space:pre; position:absolute; left:16px; top:28px; z-index:2; padding:8px; line-height:1.2; letter-spacing:1px; color:#18242d; font:13px monospace; font-weight:bold; background:#f8f6ed; box-shadow:1px 2px 4px #0005; }
+    .scanner-gun{position:absolute;z-index:2;left:20px;top:31px;width:90px;height:55px;border-radius:13px 31px 12px 17px;background:linear-gradient(145deg,#3d464c,#101820 58%,#59646a);box-shadow:7px 10px 15px #000a;transform:rotate(19deg);transform-origin:80% 50%;animation:gun 2.35s ease-in-out infinite}.scanner-gun:before{content:"";position:absolute;right:-28px;top:13px;width:36px;height:26px;border-radius:4px 20px 20px 4px;background:#172027;box-shadow:inset 0 0 4px #94a2a6}.scanner-gun:after{content:"";position:absolute;left:25px;bottom:-41px;width:30px;height:51px;border-radius:4px 4px 13px 15px;background:linear-gradient(90deg,#131b21,#4c585d);transform:skew(-13deg)}@keyframes gun{0%,100%{transform:rotate(16deg) translate(0,0)}50%{transform:rotate(20deg) translate(8px,9px)}}
+    .scan-beam{position:absolute;z-index:2;left:88px;top:78px;width:124px;height:3px;opacity:.55;background:#ff3844;transform:rotate(26deg);transform-origin:left;box-shadow:0 0 7px 3px #f33,0 0 20px #f33;animation:beam 2.35s ease-in-out infinite}@keyframes beam{0%,100%{opacity:.1}47%,60%{opacity:.9}}
+    .scanner-note{margin:16px 0 0; line-height:1.7; color:#607389; font-size:13px}.pulse{display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#24c787;box-shadow:0 0 0 0 #24c787;animation:pulse 1.4s infinite}@keyframes pulse{70%{box-shadow:0 0 0 8px #24c78700}100%{box-shadow:0 0 0 0 #24c78700}}
+    .search-area { padding:30px; border-right:1px solid var(--line); } .search-row { display:flex; gap:10px; } input { width:100%; height:48px; padding:0 16px; border:1px solid #cdd9e7; border-radius:10px; outline:none; font:14px inherit; transition:.2s; }input:focus{border-color:#3686ed;box-shadow:0 0 0 3px #3686ed1c}.search-btn,.primary{border:0;border-radius:10px;color:white;background:var(--blue);font:14px "Microsoft YaHei";font-weight:700;cursor:pointer;transition:.18s}.search-btn{width:86px}.search-btn:hover,.primary:hover{background:var(--blue2);transform:translateY(-1px)}
+    .hint { margin:0 0 21px; min-height:0; color:#7990a8; font-size:12px; } .result { display:none; border:1px solid #d6e3f1; border-radius:15px; overflow:hidden; } .result.show{display:block;animation:appear .3s ease both}@keyframes appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}.product { display:flex; gap:18px; align-items:center; padding:20px; background:#f8fbff; }.product-img{position:relative;display:grid;place-items:center;overflow:hidden;flex:0 0 90px;height:90px;border-radius:14px;background:linear-gradient(145deg,#e9f1ff,#91bff1);font-size:36px;box-shadow:inset 0 0 0 1px #78a6d3}.product-img small{position:absolute;right:5px;bottom:5px;left:5px;overflow:hidden;color:#fff;text-align:center;text-overflow:ellipsis;white-space:nowrap;font-size:10px;text-shadow:0 1px 2px #1f4f7c}.product h2{margin:0 0 9px;font-size:19px}.product p{margin:4px 0;color:#687b91;font-size:13px}.tag{display:inline-block;padding:4px 8px;border-radius:5px;color:#976100;background:#fff0cc;font-size:12px}.location{display:flex;justify-content:space-between;align-items:center;padding:17px 20px;border-top:1px dashed #dce5ef}.location small{display:block;margin-bottom:5px;color:#73869b}.location b{font-size:20px;color:#165fbe}.route{margin:20px 0 0;padding:15px;border-radius:9px;color:#33618e;background:#eef6ff;font-size:13px;line-height:1.7}.route b{color:#1769e0}
+    .map { padding:30px; background:#fbfdff; }.map-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.map-title span{font-size:13px;color:#657a91}.legend{display:flex;gap:11px;align-items:center;color:#71869b;font-size:11px}.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:3px;background:#ccd8e4}.dot.target{background:#ffb42a}.shelves{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:20px 14px;padding:18px 12px;border-radius:15px;background:#f0f5fa;min-height:340px}.aisle{position:absolute;left:0;right:0;top:50%;border-top:2px dashed #d3dfe9}.rack{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;align-content:start;padding:5px;border:2px solid #92a9bd;border-radius:5px;background:#69859d}.bin{height:28px;border-radius:2px;background:#d5e3ec}.bin.occupied{background:#8cc5d9}.bin.active{background:#ffc34f;box-shadow:0 0 0 3px #ffdd8d,0 0 14px #f2a20d;animation:blink 1s infinite}.rack-label{text-align:center;grid-column:1/-1;color:white;font:10px Arial;margin-top:2px}@keyframes blink{50%{filter:brightness(1.14)}}.map-foot{margin:17px 0 0;padding-top:16px;border-top:1px solid var(--line);color:#657b91;font-size:13px}.map-foot b{color:#1c609e}
+    .action-bar{display:none;align-items:center;justify-content:space-between;gap:25px;padding:22px 30px;border-top:1px solid var(--line);background:#fff}.action-bar.show{display:flex}.action-bar p{margin:0;color:#60748a;font-size:14px}.primary{min-width:200px;height:46px}.primary[disabled]{cursor:default;background:#acb9c7}.toast{position:fixed;right:26px;bottom:26px;z-index:3;padding:15px 21px;border-radius:10px;color:white;background:#183d65;box-shadow:0 10px 26px #0c294466;opacity:0;transform:translateY(18px);transition:.3s}.toast.show{opacity:1;transform:none}
+    /* immersive warehouse override */
+    body{min-height:100vh;color:#edf7ff;background:linear-gradient(180deg,#1b4a70aa 0 10%,#0000 34%),linear-gradient(90deg,#10283bcc,#0002 49%,#10283bcc),url('warehouse-3d-bg.svg') center/cover fixed,#17364c}
+    .crumb{color:#d5e8f6;text-shadow:0 1px 2px #001b33}.crumb strong{color:#fff}.panel{border:1px solid #b9d9ed7a;background:#102d43e8;box-shadow:0 16px 40px #06131caa;backdrop-filter:blur(6px)}.panel-head{border-color:#8db2ca66}.sub{color:#bed5e5}
+    .workspace{grid-template-columns:310px minmax(290px,.75fr) minmax(530px,1.55fr)}.scanner{background:#071d2dcc;border-color:#7da6c366}.search-area{padding:30px 20px;background:#0c2638bb;border-color:#7da6c366}.map{background:#102f43cc}.map .section-label,.map-title span{color:#eef8ff}.shelves{background:#183f55}.scanner-note,.map-foot{color:#c0d7e7}.map-foot{border-color:#7da6c366}.action-bar{background:#0a2437;border-color:#7da6c366}.action-bar p{color:#d2e6f4}
+    .scanner-frame{height:330px;background:#0b1218;border-radius:12px}.scanner-frame:before,.box,.scanner-gun{display:none}.scanner-photo{width:100%;height:100%;object-fit:cover;object-position:left center;animation:none}.scan-beam{display:none}.scanner-frame:after{content:'扫码枪正在识别货物二维码';position:absolute;left:12px;bottom:12px;z-index:3;padding:6px 9px;border-radius:4px;background:#06131aa8;color:#d9f4ff;font-size:11px;letter-spacing:1px}.result{border-color:#628eab}.product{background:#15384d}.product h2,.product p,.location small{color:#e6f3fb}.location{border-color:#7194aa}.location b{display:block;white-space:nowrap;font-size:14px;letter-spacing:-.35px}.route{background:#12364d;color:#d3e9f7}.route b{color:#70b5ff}.panel,.search-area,.map,.scanner,.action-bar{background-color:transparent;background-image:linear-gradient(120deg,#0d293a66,#164c6344)}.product-img{background:#1c4c68}.product-img img{width:100%;height:100%;object-fit:cover;display:block}.primary.picked{background:#536675;color:#d7e0e8;box-shadow:none;transform:none}
+    body { min-width:0; }
+    main { padding-inline:clamp(12px,2vw,30px); }
+    .workspace { grid-template-columns:minmax(165px,.8fr) minmax(245px,1fr) minmax(310px,1.45fr); }
+    .workspace > *, .product > *, .search-row input { min-width:0; }
+    .scanner,.search-area,.map { padding:clamp(14px,1.7vw,26px); }
+    .map-title,.legend { flex-wrap:wrap; gap:8px 14px; }
+    .legend > span { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+    .shelves { grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px clamp(5px,1vw,14px); }
+    .rack { min-width:0; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .product { gap:12px; padding:14px; }
+    .product h2,.action-bar b { overflow-wrap:anywhere; }
+    .product-img { flex:0 0 80px; height:88px; display:flex; flex-direction:column; background:#ecf4f5; color:#335362; box-shadow:none; }
+    .product-img img { display:block; width:100%; height:100%; object-fit:cover; }
+    .product-img small { position:static; font-size:10px; line-height:17px; color:#3f6070; text-shadow:none; }
+    .product-img[data-empty] { align-items:center; justify-content:center; }
+    .product-img[data-empty]::before { content:""; width:27px; height:22px; margin-bottom:5px; border:2px dashed #97acb5; border-radius:3px; }
+    @media (max-width:830px) {
+      .workspace { grid-template-columns:minmax(150px,.75fr) minmax(0,1.25fr); min-height:0; }
+      .map { grid-column:1/-1; }
+      .scanner-frame { height:235px; }
+      .search-area { border-right:0; }
+    }
+    @media (max-width:540px) {
+      .topbar,.panel-head,.action-bar { flex-wrap:wrap; gap:10px; padding:12px 16px; height:auto; }
+      .top-info { gap:8px 18px; flex-wrap:wrap; }
+      .workspace { grid-template-columns:minmax(0,1fr); }
+      .scanner { border-right:0; } .scanner-frame { height:160px; }
+      .location b { white-space:normal; } .primary { min-width:0; width:100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="brand-mark">▦</span>智慧仓储物流仿真系统</div><div class="top-info"><span>当前任务：<b>订单 SO-20260726-001</b></span><span>拣货员：<b>王小明</b></span></div></header>
+  <main><p class="crumb">配送管理 / <strong>拣货管理</strong></p><section class="panel"><div class="panel-head"><div><h1>拣货管理</h1><p class="sub">扫描外包装二维码或输入商品名称，系统将智能定位待拣货商品的存放库位。</p></div><span class="status">● 扫码设备已连接</span></div>
+    <div class="workspace">
+      <aside class="scanner"><p class="section-label">扫描货物外包装</p><div class="scanner-frame"><div class="box"></div><div class="scanner-gun"></div><div class="scan-beam"></div></div><p class="scanner-note"><span class="pulse"></span>扫码枪正在识别纸箱二维码<br>也可在右侧手动搜索商品。</p></aside>
+      <section class="search-area"><p class="section-label">搜索待拣货商品</p><div class="search-row"><input id="query" autocomplete="off" placeholder="请输入任意货物名称" /><button class="search-btn" id="search">搜索</button></div><p class="hint" id="hint"></p><div class="result" id="result"><div class="product"><div class="product-img" id="emoji">📦<small id="picLabel"></small></div><div><h2 id="productName">商品名称</h2><p>商品编码：<span id="sku">--</span></p><span class="tag">待拣货 × <span id="count">--</span></span></div></div><div class="location"><div><small>建议拣货库位</small><b id="location">--</b></div><span style="font-size:25px">⌖</span></div></div><p class="route" id="route"><b>智能路径：</b>请输入货物名称后，系统将展示最短行走路线。</p></section>
+      <aside class="map"><div class="map-title"><p class="section-label" style="margin:0">库位定位图</p><span class="legend"><span><i class="dot"></i>普通库位</span><span><i class="dot target"></i>目标库位</span></span></div><div class="shelves" id="shelves"></div><p class="map-foot">当前位置：<b>分拣台 P-01</b><br>目标库位将以黄色高亮显示。</p></aside>
+    </div><div class="action-bar" id="action"><p>已定位商品 <b id="actionName">蓝牙耳机</b>，请前往指定库位完成拣货。</p><button class="primary" id="start">到达库位，开始拣货</button></div>
+  </section></main><div class="toast" id="toast">已开始拣货，请按指引前往目标库位。</div>
+  <script src="picking-photo-search.js" defer></script>
+  <script>
+    document.querySelector('.scanner-frame').innerHTML='<img class="scanner-photo" src="scanner-qr-animation.gif" alt="扫码枪扫描货物二维码动图">';
+    function showProductImage(name) { window.pickingPhotoSearch.show(name); }
+    const hash=s=>Array.from(s).reduce((n,c)=>((n<<5)-n+c.charCodeAt(0))|0,0)>>>0;
+    const shelves=document.querySelector('#shelves');for(let r=0;r<8;r++){const rack=document.createElement('div');rack.className='rack';rack.dataset.rack=r;for(let b=0;b<8;b++){const cell=document.createElement('i');cell.className='bin '+(b%3?'occupied':'');cell.dataset.bin=b;rack.append(cell)}const l=document.createElement('span');l.className='rack-label';l.textContent=(r<4?'A':'B')+'-'+String(r%4+1).padStart(2,'0');rack.append(l);shelves.append(rack)}
+    const q=document.querySelector('#query'),find=document.querySelector('#search'),result=document.querySelector('#result'),action=document.querySelector('#action'),hint=document.querySelector('#hint');
+    function search(){const key=q.value.trim();if(!key){q.focus();return}const n=hash(key),rack=n%8,bin=(n>>>3)%8,zone=rack<4?'A':'B',rackNo=String(rack%4+1).padStart(2,'0'),level=String((n>>>6)%4+1).padStart(2,'0'),grid=String(bin%4+1).padStart(2,'0'),loc=zone+'区-'+rackNo+'货架-'+level+'层-'+grid+'格',sku='SP-'+String(100000+n%900000),count=n%5+1,order='SO-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+String(n%1000).padStart(3,'0');showProductImage(key);document.querySelector('#productName').textContent=key;document.querySelector('#sku').textContent=sku;document.querySelector('#count').textContent=count;document.querySelector('#location').textContent=loc;document.querySelector('#location').previousElementSibling.textContent='拣货库位';document.querySelector('#actionName').textContent=key;document.querySelector('#route').innerHTML='<b>订单 '+order+' · 智能路径：</b>从分拣台 P-01 出发，沿主通道直行 '+(12+n%17)+' 米，在 '+zone+'区通道右转，即可到达目标库位。';document.querySelectorAll('.bin.active').forEach(e=>e.classList.remove('active'));document.querySelector('.rack[data-rack="'+rack+'"]').querySelector('.bin[data-bin="'+bin+'"]').classList.add('active');result.classList.add('show');action.classList.add('show');hint.textContent='';}
+    const resetStart=()=>document.querySelector('#start').classList.remove('picked');find.onclick=()=>{resetStart();search()};q.addEventListener('keydown',e=>{if(e.key==='Enter'){resetStart();search()}});document.querySelector('#start').onclick=e=>{e.currentTarget.classList.add('picked')};
+  </script>
+</body></html>

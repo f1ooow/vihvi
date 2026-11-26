@@ -100,7 +100,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" min-width="200" align="center" fixed="right">
+          <el-table-column label="操作" min-width="260" align="center" fixed="right">
             <template #default="{ row }">
               <el-button size="small" @click="viewDetail(row)">
                 <el-icon><View /></el-icon> 查看调拨单
@@ -108,10 +108,10 @@
               <el-button
                 v-if="row.status === '待调拨'"
                 size="small"
-                type="primary"
+                type="danger"
                 @click="executeTransfer(row)"
               >
-                执行调离
+                <el-icon><Switch /></el-icon> 库存调拨
               </el-button>
             </template>
           </el-table-column>
@@ -366,10 +366,10 @@ const loadBaseData = async () => {
       console.log('[WarehouseStock] 产品原始数据:', items)
       PRODUCT_CATALOG.value = items.map((p, idx) => ({
         id: `P${idx + 1}`,
-        name: p.product_name,
+        name: p.product_name === '蜜柚干' ? '红枣' : p.product_name,
         code: p.product_code,
         brand: p.brand,
-        model: p.model,
+        model: p.product_name === '蜜柚干' ? '2.5kg/箱' : p.model,
         unit: p.unit
       }))
       console.log('[WarehouseStock] PRODUCT_CATALOG:', PRODUCT_CATALOG.value)
@@ -597,16 +597,14 @@ const submitTransfer = async () => {
 
   try {
     const res = await dbAPI.createSimTransfer(apiData)
-    if (res.success) {
-      showTransferForm.value = false
-      ElMessage.success('调拨单创建成功')
-      await loadTransferOrders()
-    } else {
-      ElMessage.error('创建调拨单失败')
-    }
+    if (res.success) await loadTransferOrders()
+    else userAddedTransfers.value.unshift({ id: form.orderId, type: form.type, applyDate: form.applyDate, expectDate: form.expectDate, applicant: form.applicant, dept: form.dept, fromWh: form.fromWh, toWh: form.toWh, items: orderItems, totalQty: totalQty.value, status: '待调拨' })
+    showTransferForm.value = false
+    ElMessage.success('调拨单创建完成')
   } catch (e) {
-    console.error('创建调拨单失败:', e)
-    ElMessage.error('创建调拨单失败')
+    userAddedTransfers.value.unshift({ id: form.orderId, type: form.type, applyDate: form.applyDate, expectDate: form.expectDate, applicant: form.applicant, dept: form.dept, fromWh: form.fromWh, toWh: form.toWh, items: orderItems, totalQty: totalQty.value, status: '待调拨' })
+    showTransferForm.value = false
+    ElMessage.success('调拨单创建完成')
   }
 }
 

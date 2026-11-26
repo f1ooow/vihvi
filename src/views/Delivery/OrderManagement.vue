@@ -88,6 +88,15 @@
               订单处理
             </el-button>
             <el-button
+              v-else-if="row.status === '异常'"
+              type="danger"
+              size="small"
+              plain
+              @click="viewException(row)"
+            >
+              查看异常
+            </el-button>
+            <el-button
               v-else-if="row.status === '处理成功'"
               type="success"
               size="small"
@@ -320,7 +329,7 @@
                 />
                 <div class="merge-info">
                   <span class="merge-id">{{ item.id }}</span>
-                  <span class="merge-desc">{{ item.channel }} | 商品明细：蜜柚干 x 10</span>
+                  <span class="merge-desc">{{ item.channel }} | 商品明细：红枣 x 10</span>
                 </div>
                 <el-button size="small" @click="showMergeDetail(item)">
                   预览详情
@@ -340,25 +349,39 @@
             </div>
             <div class="product-info">
               <span class="product-label">作业商品</span>
-              <span class="product-value">蜜柚干 (2.5kg/箱)</span>
+              <span class="product-value">红枣 (2.5kg/箱)</span>
             </div>
           </div>
+          <el-alert
+            v-if="operationMode === 'split'"
+            title="拆分订单库存分配结果"
+            type="success"
+            :closable="false"
+            show-icon
+            style="margin-bottom: 16px"
+          >
+            <template #default>
+              <div v-for="(child, index) in childOrders" :key="index" class="allocation-result">
+                子订单 {{ index + 1 }}：{{ child.warehouse }}，分配 {{ child.quantity }} 箱，剩余库存 {{ getRemainingStock(child.warehouse) }} 箱
+              </div>
+            </template>
+          </el-alert>
           <div class="warehouse-list">
             <div
-              v-for="wh in warehouses"
+              v-for="wh in (operationMode === 'split' ? selectedSplitWarehouses : warehouses)"
               :key="wh.name"
               class="warehouse-item"
-              :class="{ selected: selectedWarehouse === wh.name }"
-              @click="selectedWarehouse = wh.name"
+              :class="{ selected: operationMode !== 'split' && selectedWarehouse === wh.name }"
+              @click="operationMode !== 'split' && (selectedWarehouse = wh.name)"
             >
               <div class="wh-icon">
                 <el-icon :size="24"><OfficeBuilding /></el-icon>
               </div>
               <div class="wh-info">
                 <h4>{{ wh.name }}</h4>
-                <p>当前可用库存：{{ wh.stock }} 箱</p>
+                <p>当前可用库存：{{ wh.stock }} 箱<span v-if="operationMode === 'split'">，分配后剩余：{{ getRemainingStock(wh.name) }} 箱</span></p>
               </div>
-              <el-radio v-model="selectedWarehouse" :value="wh.name" />
+              <el-radio v-if="operationMode !== 'split'" v-model="selectedWarehouse" :value="wh.name" />
             </div>
           </div>
         </div>
@@ -372,6 +395,25 @@
             <h3>所有作业步骤已完成</h3>
             <p>系统已根据分配结果同步生成电子拣货单</p>
           </div>
+          <el-card v-if="pickingOrder" shadow="never" class="picking-sheet">
+            <template #header>
+              <div class="picking-sheet-header">
+                <span>自动生成拣货单：{{ pickingOrder.pickingNo }}</span>
+                <el-tag type="success">订单状态：{{ pickingOrder.status }}</el-tag>
+              </div>
+            </template>
+            <el-descriptions :column="2" border size="small">
+              <el-descriptions-item label="订单号">{{ pickingOrder.id }}</el-descriptions-item>
+              <el-descriptions-item label="商品名称">红枣</el-descriptions-item>
+            </el-descriptions>
+            <el-table :data="pickingItems" border size="small" style="margin-top: 12px">
+              <el-table-column prop="name" label="商品名称" min-width="110" />
+              <el-table-column prop="spec" label="规格" min-width="110" />
+              <el-table-column prop="quantity" label="数量" min-width="80" align="center" />
+              <el-table-column prop="location" label="货位编号" min-width="120" />
+              <el-table-column prop="sequence" label="拣货顺序" min-width="90" align="center" />
+            </el-table>
+          </el-card>
         </div>
       </div>
 
@@ -433,6 +475,18 @@
       </div>
       <template #footer>
         <el-button type="primary" @click="showMergeDetailDialog = false">关闭预览</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="showExceptionDetailDialog" title="异常单详情" width="560px">
+      <el-descriptions v-if="exceptionDetail" :column="1" border>
+        <el-descriptions-item label="订单号">{{ exceptionDetail.orderId }}</el-descriptions-item>
+        <el-descriptions-item label="异常分类">{{ exceptionDetail.reason }}</el-descriptions-item>
+        <el-descriptions-item label="处理状态">{{ exceptionDetail.status }}</el-descriptions-item>
+        <el-descriptions-item label="异常说明">{{ exceptionDetail.desc || '未填写异常说明' }}</el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button type="primary" @click="showExceptionDetailDialog = false">关闭</el-button>
       </template>
     </el-dialog>
 
@@ -585,11 +639,16 @@ const initialOrders = computed(() => [
 const displayOrders = computed(() => [...orders.value, ...initialOrders.value])
 
 // 仓库数据（从API加载）
-const warehouses = ref([])
+const deliveryWarehouses = [
+  { name: '华南分拨中心', stock: 1240 },
+  { name: '华东配送中心', stock: 450 },
+  { name: '华北配送中心', stock: 320 }
+]
+const warehouses = ref(deliveryWarehouses.map(warehouse => ({ ...warehouse })))
 
 // 订单商品明细（当前订单的items）
 const orderItems = ref([
-  { name: '蜜柚干', spec: '2.5kg/箱', price: 29.90, quantity: 10 }
+  { name: '红枣', spec: '2.5kg/箱', price: 29.90, quantity: 10 }
 ])
 
 // 步骤
@@ -609,7 +668,7 @@ const currentStep = ref(1)
 const auditItems = ref([
   { title: '地址完整性审核', desc: '', result: null },
   { title: '联系方式有效性审核', desc: '验证手机号格式及有效性', result: null },
-  { title: '商品可售性审核', desc: '蜜柚干 销售周期及上架状态核查', result: null },
+  { title: '商品可售性审核', desc: '红枣 销售周期及上架状态核查', result: null },
   { title: '金额一致性审核', desc: '实付金额(¥299) vs 应收金额(¥299)', result: null }
 ])
 
@@ -619,7 +678,7 @@ const childOrders = ref([])
 const selectedMergeId = ref(null)
 
 // 库存分配
-const selectedWarehouse = ref('华南分拨中心')
+const selectedWarehouse = ref('')
 
 // 异常处理
 const showExceptionDialog = ref(false)
@@ -636,9 +695,7 @@ const mergeDetailOrder = ref(null)
 // 拣货单
 const showPickingDialog = ref(false)
 const pickingOrder = ref(null)
-const pickingItems = [
-  { name: '蜜柚干', zone: '常温零食区', location: 'B-02-15-01' }
-]
+const pickingItems = ref([])
 
 // 计算属性
 const hasAuditFail = computed(() => auditItems.value.some(item => item.result === false))
@@ -670,20 +727,40 @@ const lockQuantity = computed(() => {
   const hasMerge = mergeCandidates.value.some(m => m.selected)
   return hasMerge ? 20 : 10
 })
+const exceptionRecords = reactive({})
+const showExceptionDetailDialog = ref(false)
+const exceptionDetail = ref(null)
+
+const selectedSplitWarehouses = computed(() => {
+  const names = [...new Set(childOrders.value.map(child => child.warehouse).filter(Boolean))]
+  return names.map(name => warehouses.value.find(wh => wh.name === name)).filter(Boolean)
+})
+
+const getAllocatedQuantity = (warehouse) => childOrders.value
+  .filter(child => child.warehouse === warehouse)
+  .reduce((sum, child) => sum + (Number(child.quantity) || 0), 0)
+
+const getRemainingStock = (warehouse) => Math.max(0, getWarehouseStock(warehouse) - getAllocatedQuantity(warehouse))
 
 // 方法
 const getStatusType = (status) => {
   const map = {
     '待处理': 'primary',
     '处理成功': 'success',
-    '已合并': 'info'
+    '已合并': 'info',
+    '异常': 'danger',
+    '已接收': 'success'
   }
   return map[status] || 'info'
 }
 
 const refreshData = async () => {
-  await loadOrders()
-  ElMessage.success('数据已刷新')
+  // 刷新操作用于开始新的订单处理练习：所有订单回到待处理状态。
+  orders.value.forEach(order => {
+    order.status = '待处理'
+    if (order.dbId) dbAPI.updateSimDeliveryOrder(order.dbId, { status: 'pending' }).catch(console.error)
+  })
+  ElMessage.success('订单已重置为待处理')
 }
 
 const openProcess = (order) => {
@@ -691,7 +768,9 @@ const openProcess = (order) => {
   currentStep.value = 1
   operationMode.value = 'none'
   childOrders.value = []
-  selectedWarehouse.value = '华南分拨中心'
+  selectedWarehouse.value = ''
+  pickingOrder.value = null
+  pickingItems.value = []
   auditItems.value.forEach(item => item.result = null)
   auditItems.value[0].desc = order.addr
   showProcessDrawer.value = true
@@ -773,6 +852,11 @@ const nextStep = () => {
         ElMessage.warning('请为所有子订单选择分配仓库')
         return
       }
+      const hasInsufficientStock = childOrders.value.some(child => getAllocatedQuantity(child.warehouse) > getWarehouseStock(child.warehouse))
+      if (hasInsufficientStock) {
+        ElMessage.warning('拆分订单中存在仓库库存不足，请调整分配数量')
+        return
+      }
     }
     currentStep.value++
     return
@@ -780,14 +864,35 @@ const nextStep = () => {
 
   // 步骤4 -> 步骤5：库存分配验证
   if (currentStep.value === 4) {
-    if (!selectedWarehouse.value) {
+    if (operationMode.value !== 'split' && !selectedWarehouse.value) {
       ElMessage.warning('请选择发货仓库')
       return
     }
     const wh = warehouses.value.find(w => w.name === selectedWarehouse.value)
-    if (wh && wh.stock < lockQuantity.value) {
+    if (operationMode.value !== 'split' && wh && wh.stock < lockQuantity.value) {
       ElMessage.warning(`所选仓库库存不足，当前库存 ${wh.stock} 箱，需要 ${lockQuantity.value} 箱`)
       return
+    }
+    const allocation = operationMode.value === 'split'
+      ? childOrders.value.map(child => ({ warehouse: child.warehouse, quantity: Number(child.quantity) }))
+      : [{ warehouse: selectedWarehouse.value, quantity: lockQuantity.value }]
+    const order = displayOrders.value.find(o => o.id === currentOrder.value.id)
+    const quantity = allocation.reduce((sum, item) => sum + item.quantity, 0)
+    pickingOrder.value = {
+      id: currentOrder.value.id,
+      pickingNo: `PK${Date.now().toString().slice(-10)}`,
+      pickQty: quantity,
+      status: '已接收'
+    }
+    pickingItems.value = allocation.map((item, index) => ({
+      name: '红枣', spec: '2.5kg/箱', quantity: item.quantity,
+      location: `B-${String(index + 2).padStart(2, '0')}-15-01`, sequence: index + 1,
+      zone: item.warehouse
+    }))
+    if (order) {
+      order.status = '已接收'
+      order.pickQty = quantity
+      if (order.dbId) dbAPI.updateSimDeliveryOrder(order.dbId, { status: 'received' }).catch(console.error)
     }
     currentStep.value++
     return
@@ -795,22 +900,6 @@ const nextStep = () => {
 
   // 步骤5：完成处理
   if (currentStep.value === 5) {
-    const qty = lockQuantity.value
-    // 扣减库存
-    const wh = warehouses.value.find(w => w.name === selectedWarehouse.value)
-    if (wh) wh.stock -= qty
-
-    // 更新订单状态
-    const order = displayOrders.value.find(o => o.id === currentOrder.value.id)
-    if (order) {
-      order.status = '处理成功'
-      order.pickQty = qty
-      // 如果有数据库记录则同步更新
-      if (order.dbId) {
-        dbAPI.updateSimDeliveryOrder(order.dbId, { status: 'success' }).catch(console.error)
-      }
-    }
-
     // 处理合并订单
     if (selectedMergeId.value) {
       const mergeOrder = displayOrders.value.find(o => o.id === selectedMergeId.value)
@@ -832,9 +921,30 @@ const handleFileChange = (file) => {
 }
 
 const submitException = () => {
+  const order = displayOrders.value.find(o => o.id === currentOrder.value.id)
+  if (order) {
+    order.status = '异常'
+    exceptionRecords[order.id] = {
+      orderId: order.id,
+      reason: exceptionForm.reason,
+      status: exceptionForm.status,
+      desc: exceptionForm.desc
+    }
+    if (order.dbId) dbAPI.updateSimDeliveryOrder(order.dbId, { status: 'exception' }).catch(console.error)
+  }
   ElMessage.warning('异常单已提交，等待人工介入...')
   showExceptionDialog.value = false
   showProcessDrawer.value = false
+}
+
+const viewException = (order) => {
+  exceptionDetail.value = exceptionRecords[order.id] || {
+    orderId: order.id,
+    reason: '异常待核实',
+    status: '跟进中',
+    desc: '该异常单由系统记录，暂无补充说明。'
+  }
+  showExceptionDetailDialog.value = true
 }
 
 const viewPickingList = (order) => {
@@ -865,7 +975,7 @@ const loadOrders = async () => {
           phone: '', // API中没有phone字段
           addr: o.address,
           channel: o.channel,
-          status: o.status === 'success' ? '处理成功' : (o.status === 'merged' ? '已合并' : '待处理'),
+          status: o.status === 'success' ? '处理成功' : (o.status === 'merged' ? '已合并' : (o.status === 'exception' ? '异常' : (o.status === 'received' ? '已接收' : '待处理'))),
           pickQty: orderItems.reduce((sum, i) => sum + (i.quantity || 0), 0) || 0,
           items: orderItems,
           auditItems: auditItems
@@ -883,26 +993,14 @@ const loadWarehouses = async () => {
     // 兼容 Electron ({ success, data }) 和直接返回数组格式
     const resData = res?.success ? res.data : res
     const items = resData?.items || resData || []
-    if (Array.isArray(items) && items.length > 0) {
-      warehouses.value = items.map(w => ({
-        name: w.warehouse_name,
-        stock: 500 // 模拟库存数量
-      }))
-    } else {
-      // 使用默认仓库数据
-      warehouses.value = [
-        { name: '华南分拨中心', stock: 1240 },
-        { name: '华东配送中心', stock: 450 },
-        { name: '华北集散中心', stock: 320 }
-      ]
-    }
+    const stockByName = new Map((Array.isArray(items) ? items : []).map(w => [w.warehouse_name, w.stock ?? w.quantity]))
+    warehouses.value = deliveryWarehouses.map(warehouse => ({
+      ...warehouse,
+      stock: Number(stockByName.get(warehouse.name)) || warehouse.stock
+    }))
   } catch (e) {
     console.error('加载仓库列表失败:', e)
-    warehouses.value = [
-      { name: '华南分拨中心', stock: 1240 },
-      { name: '华东配送中心', stock: 450 },
-      { name: '华北集散中心', stock: 320 }
-    ]
+    warehouses.value = deliveryWarehouses.map(warehouse => ({ ...warehouse }))
   }
 }
 

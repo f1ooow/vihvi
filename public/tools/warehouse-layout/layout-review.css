@@ -1,0 +1,36 @@
+html, body { width:100%; height:100%; min-width:0; overflow:hidden; }
+.app { height:100%; min-height:0; grid-template-columns:clamp(132px,19vw,240px) minmax(0,1fr); }
+.main,.lib { min-height:0; }
+.tools { flex:0 0 auto; flex-wrap:wrap; min-height:0; gap:5px 6px; padding:8px; align-content:flex-start; }
+.tools .tool-group { display:contents; }
+.tools .tool-group-title { display:none; }
+.tools .primary { margin-left:0; }
+.tools button,.tools summary { white-space:nowrap; }
+.tools #savePlan { background:#176dc2; color:white; border-color:#176dc2; }
+.work { padding:10px; }
+.sheet-viewport { min-height:0; min-width:0; flex:1; overflow:auto; overscroll-behavior:contain; }
+#board { box-sizing:content-box; width:1000px; height:1000px; flex:none; min-height:0; }
+.sheet-viewport { overflow:scroll; }
+.plan-form { width:min(370px,90vw); padding:20px; border:1px solid #bccfdf; border-radius:7px; color:#243f55; }
+.plan-form::backdrop { background:#071d2b88; }
+.plan-form h2 { margin:0 0 14px; font-size:18px; }
+.plan-form label,.plan-form input { display:block; width:100%; }
+.plan-form input { margin-top:6px; padding:8px; border:1px solid #a2bacb; border-radius:4px; font:inherit; }
+.plan-form footer { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+.plan-form button { cursor:pointer; padding:7px 12px; border:1px solid #b1c4d4; border-radius:4px; }
+.plan-form button[type="submit"] { background:#176dc2; color:white; border-color:#176dc2; }
+.plan-form p:empty {display:none}
+.hint { margin:0; }
+.shape-menu { z-index:300; max-width:calc(100vw - 16px); max-height:calc(100vh - 16px); overscroll-behavior:contain; scrollbar-gutter:stable; }
+.shape-grid { grid-template-columns:repeat(auto-fill,minmax(36px,1fr)); }
+.shape-btn { height:36px!important; }
+.shape-group { margin-bottom:8px; }
+.shape-group h4 { margin:0 0 4px; padding-bottom:2px; }
+.asset b { overflow-wrap:anywhere; }
+#checkModal .dialog { width:min(860px,96vw); max-height:94vh; overflow:auto; }
+#checkModal h2 { margin-top:0; }
+#checkModal table { width:100%; border-collapse:collapse; margin:.8em 0; }
+#checkModal th,#checkModal td { text-align:left; padding:7px; border-bottom:1px solid #dce6eb; vertical-align:top; }
+#checkModal th { background:#f1f5f7; }
+#result { font-weight:700; } #result[data-pass="true"] { color:#167749; } #result[data-pass="false"] { color:#974715; }
+#tips { padding-left:20px; } #tips li { margin:4px 0; }
